@@ -79,6 +79,7 @@ public final class GameAnimator {
     private int displayedMaxHp;
     private int displayedExp;
     private int displayedLevel;
+    private int displayedMana, displayedMaxMana, displayedWishdomPoints, displayedPendingAttackBonus;
 
     // HUD delta badges & flash feedback
     private double hpDamageFlash = 0.0;
@@ -143,6 +144,22 @@ public final class GameAnimator {
         return 10 + 5 * (lv - 1);
     }
 
+    public int getDisplayedMana(Player player) {
+        return useStagedHud ? displayedMana : player.getMana();
+    }
+
+    public int getDisplayedMaxMana(Player player) {
+        return useStagedHud ? displayedMaxMana : player.getMaxMana();
+    }
+
+    public int getDisplayedWishdomPoints(Player player) {
+        return useStagedHud ? displayedWishdomPoints : player.getWishdomPoints();
+    }
+
+    public int getDisplayedPendingAttackBonus(Player player) {
+        return useStagedHud ? displayedPendingAttackBonus : player.getPendingAttackBonus();
+    }
+
     public double getHpDamageFlash() {
         return hpDamageFlash;
     }
@@ -191,6 +208,10 @@ public final class GameAnimator {
         displayedMaxHp = p.getMaxHp();
         displayedExp = p.getExp();
         displayedLevel = p.getLevel();
+        displayedMana = p.getMana();
+        displayedMaxMana = p.getMaxMana();
+        displayedWishdomPoints = p.getWishdomPoints();
+        displayedPendingAttackBonus = p.getPendingAttackBonus();
         hpDamageFlash = 0.0;
         hpHealFlash = 0.0;
         hpDeltaLabel = null;
@@ -332,6 +353,10 @@ public final class GameAnimator {
         displayedMaxHp = outcome.beforeMaxHp;
         displayedExp = outcome.beforeExp;
         displayedLevel = outcome.beforeLevel;
+        displayedMana = outcome.beforeMana;
+        displayedMaxMana = outcome.beforeMaxMana;
+        displayedWishdomPoints = outcome.beforeWishdomPoints;
+        displayedPendingAttackBonus = outcome.beforePendingAttackBonus;
 
         if (outcome.playerDefeated) {
             endOverlayReady = false;
@@ -506,6 +531,11 @@ public final class GameAnimator {
             // IMPACT BEAT: apply visual enemy HP drop and floating damage ONCE
             if (presentation.combatEnemy != null && activeOutcome != null) {
                 presentation.combatEnemy.hp = activeOutcome.enemyAfterHp;
+                displayedPendingAttackBonus = activeOutcome.afterPendingAttackBonus;
+                displayedMana = activeOutcome.enemyDefeated
+                        ? Math.min(activeOutcome.beforeMaxMana, activeOutcome.beforeMana
+                                + (activeOutcome.beforePendingAttackBonus == 0 ? 2 : 0))
+                        : activeOutcome.afterMana;
                 setFloatingText(
                         "-" + activeOutcome.enemyDamageDealt,
                         COLOR_DAMAGE,
@@ -533,6 +563,9 @@ public final class GameAnimator {
                 displayedExp = activeOutcome.afterExp;
                 displayedLevel = activeOutcome.afterLevel;
                 displayedMaxHp = activeOutcome.afterMaxHp;
+                displayedMana = activeOutcome.afterMana;
+                displayedMaxMana = activeOutcome.afterMaxMana;
+                displayedWishdomPoints = activeOutcome.afterWishdomPoints;
                 String expText = activeOutcome.levelsGained > 0
                         ? "+" + activeOutcome.expGained + " EXP  LV UP!"
                         : "+" + activeOutcome.expGained + " EXP";

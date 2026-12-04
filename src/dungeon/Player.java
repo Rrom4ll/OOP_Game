@@ -3,6 +3,8 @@ package dungeon;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 
 public class Player {
     private static final int START_LEVEL = 1;
@@ -16,6 +18,12 @@ public class Player {
     private int hp;
     private int maxHp;
     private int exp;
+    private int mana = 10;
+    private int maxMana = 10;
+    private int wishdomPoints;
+    private final Set<String> learnedSkillIds = new HashSet<>();
+    private final Set<String> viewedSkillIds = new HashSet<>();
+    private PendingSkillEffect pendingSkillEffect;
     private Weapon equippedWeapon;
     private Armor equippedArmor;
     private final ArrayList<Item> inventory;
@@ -87,6 +95,91 @@ public class Player {
         return getBaseAttack() + bonus;
     }
 
+    public int getMana() { return mana; }
+    public int getMaxMana() { return maxMana; }
+    public int getWishdomPoints() { return wishdomPoints; }
+    public PendingSkillEffect getPendingSkillEffect() { return pendingSkillEffect; }
+
+    public int getPendingAttackBonus() {
+        return pendingSkillEffect == null ? 0 : pendingSkillEffect.getAttackBonus();
+    }
+
+    public String getAttackDisplay() {
+        int bonus = getPendingAttackBonus();
+        return Integer.toString(getAttack()) + (bonus > 0 ? " (+" + bonus + ")" : "");
+    }
+
+    public int restoreMana(int amount) {
+        if (!isAlive() || amount <= 0) return 0;
+        int restored = Math.min(amount, maxMana - mana);
+        mana += restored;
+        return restored;
+    }
+
+    public boolean spendMana(int amount) {
+        if (!isAlive() || amount < 0 || amount > mana) return false;
+        mana -= amount;
+        return true;
+    }
+
+    public void addWishdomPoints(int amount) {
+        if (isAlive() && amount > 0) wishdomPoints += amount;
+    }
+
+    public List<Skill> getAvailableSkills() {
+        List<Skill> available = new ArrayList<>();
+        for (Skill skill : SkillCatalog.getAll()) {
+            if (level >= skill.getRequiredLevel()) available.add(skill);
+        }
+        return Collections.unmodifiableList(available);
+    }
+
+    public List<Skill> getLearnedSkills() {
+        List<Skill> learned = new ArrayList<>();
+        for (Skill skill : SkillCatalog.getAll()) {
+            if (hasLearnedSkill(skill)) learned.add(skill);
+        }
+        return Collections.unmodifiableList(learned);
+    }
+
+    public boolean hasLearnedSkill(Skill skill) {
+        return skill != null && learnedSkillIds.contains(skill.getId());
+    }
+
+    public boolean hasViewedSkill(Skill skill) {
+        return skill != null && viewedSkillIds.contains(skill.getId());
+    }
+
+    public void markSkillViewed(Skill skill) {
+        if (isAlive() && skill != null && level >= skill.getRequiredLevel()
+                && SkillCatalog.findById(skill.getId()) == skill) viewedSkillIds.add(skill.getId());
+    }
+
+    public boolean learnSkill(Skill skill) {
+        if (!isAlive() || skill == null || SkillCatalog.findById(skill.getId()) != skill
+                || level < skill.getRequiredLevel() || hasLearnedSkill(skill)
+                || wishdomPoints < skill.getWpCost()) return false;
+        wishdomPoints -= skill.getWpCost();
+        learnedSkillIds.add(skill.getId());
+        return true;
+    }
+
+    public boolean activateSkill(Skill skill) {
+        if (!isAlive() || skill == null || SkillCatalog.findById(skill.getId()) != skill
+                || !hasLearnedSkill(skill) || pendingSkillEffect != null || mana < skill.getManaCost()) return false;
+        PendingSkillEffect effect = skill.createEffect();
+        if (!spendMana(skill.getManaCost())) return false;
+        pendingSkillEffect = effect;
+        return true;
+    }
+
+    /** Only Game.resolveCombat calls this, after checking that a living enemy is attacked. */
+    public int consumePendingAttackBonus() {
+        int bonus = getPendingAttackBonus();
+        pendingSkillEffect = null;
+        return bonus;
+    }
+
     public int getDefense() {
         return equippedArmor != null ? equippedArmor.getDefenseBonus() : 0;
     }
@@ -131,6 +224,7 @@ public class Player {
         }
         int actual = Math.min(rawDamage, hp);
         hp = Math.max(0, hp - actual);
+        if (!isAlive()) pendingSkillEffect = null;
         return actual;
     }
 
@@ -157,6 +251,9 @@ public class Player {
             exp -= getExpThreshold();
             level++;
             maxHp += 5;
+            maxMana += 2;
+            restoreMana(5);
+            addWishdomPoints(1);
             levelsGained++;
         }
         return levelsGained;

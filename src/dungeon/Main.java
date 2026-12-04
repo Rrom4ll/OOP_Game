@@ -135,5 +135,7 @@ public class Main {
         System.out.println("  --state          Print final live game state as JSON");
         System.out.println("  --dump-frame     Print only the final rendered frame");
         System.out.println("  --show-frames    Also print intermediate frames when --state/--dump-frame is set");
+        System.out.println("Skills: E lists level-eligible skills; LEARN <id> spends WP; CAST <id> spends Mana.");
+        System.out.println("VIEW <id> reads skill details. Surge: Level 2, 3 WP to unlock, 5 Mana to prepare ATK +5.");
     }
 }

@@ -11,9 +11,12 @@ import dungeon.Item;
 import dungeon.KeyItem;
 import dungeon.Player;
 import dungeon.Potion;
+import dungeon.ManaPotion;
+import dungeon.Skill;
 import dungeon.Weapon;
 
 import java.awt.Color;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -49,6 +52,8 @@ public final class GameController implements GameAnimator.BeatListener {
     private int pauseSelectionIndex = 0;
     private int journalScrollFromBottom = 0;
     private String lastInventoryFeedback = "";
+    private String selectedSkillId;
+    private String lastSkillFeedback = "";
 
     private boolean quitRequested = false;
     private Runnable quitHandler;
@@ -74,6 +79,8 @@ public final class GameController implements GameAnimator.BeatListener {
         pauseSelectionIndex = 0;
         journalScrollFromBottom = 0;
         lastInventoryFeedback = "";
+        selectedSkillId = null;
+        lastSkillFeedback = "";
         feed.clear();
         feed.recordJournalOnly(
                 "Entered Floor 1: The Sunken Ward. Reach the stairs down at (28, 3).",
@@ -179,6 +186,11 @@ public final class GameController implements GameAnimator.BeatListener {
 
         syncEndOverlayIfReady();
 
+        if ("E".equals(keyId) && !isEndMode()) {
+            toggleOverlay(OverlayMode.SKILLS);
+            return true;
+        }
+
         switch (overlay) {
             case VICTORY:
             case GAME_OVER:
@@ -190,6 +202,20 @@ public final class GameController implements GameAnimator.BeatListener {
 
             case INVENTORY:
                 return handleInventoryKey(keyId);
+            case SKILLS:
+                if ("E".equals(keyId) || "ESCAPE".equals(keyId) || "0".equals(keyId)) {
+                    closeOverlay();
+                    return true;
+                }
+                if ("UP".equals(keyId) || "DOWN".equals(keyId)) {
+                    moveSkillSelection("UP".equals(keyId) ? -1 : 1);
+                    return true;
+                }
+                if ("ENTER".equals(keyId) || "SPACE".equals(keyId)) {
+                    activateSelectedSkill();
+                    return true;
+                }
+                return false;
 
             case MAP:
                 if ("M".equals(keyId) || "0".equals(keyId) || "ESCAPE".equals(keyId)) {
@@ -212,6 +238,9 @@ public final class GameController implements GameAnimator.BeatListener {
 
     private boolean handleExploreKey(String keyId) {
         switch (keyId) {
+            case "E":
+                openSkills();
+                return true;
             case "W":
             case "A":
             case "D":
@@ -342,6 +371,9 @@ public final class GameController implements GameAnimator.BeatListener {
             return;
         }
         switch (target) {
+            case SKILLS:
+                openSkills();
+                break;
             case INVENTORY:
                 openInventory();
                 break;
@@ -362,6 +394,63 @@ public final class GameController implements GameAnimator.BeatListener {
         }
     }
 
+    public void openSkills() {
+        if (animator.isInputLocked() || isEndMode()) return;
+        ensureCoreExploreBeforeSwitching();
+        overlay = OverlayMode.SKILLS;
+        selectedSkillId = null;
+        lastSkillFeedback = "";
+    }
+
+    public List<Skill> getSkillDisplayOrder() {
+        Player player = game.getPlayer();
+        List<Skill> skills = new ArrayList<>(player.getAvailableSkills());
+        skills.sort((a, b) -> Boolean.compare(!player.hasLearnedSkill(a), !player.hasLearnedSkill(b)));
+        return skills;
+    }
+
+    public Skill getSelectedSkill() {
+        for (Skill skill : getSkillDisplayOrder()) {
+            if (skill.getId().equals(selectedSkillId)) return skill;
+        }
+        return null;
+    }
+
+    public String getLastSkillFeedback() {
+        return lastSkillFeedback;
+    }
+
+    public void selectSkill(String id) {
+        if (overlay != OverlayMode.SKILLS || animator.isInputLocked()) return;
+        for (Skill skill : getSkillDisplayOrder()) {
+            if (skill.getId().equalsIgnoreCase(id)) {
+                selectedSkillId = skill.getId();
+                executeCoreAction("VIEW " + selectedSkillId);
+                lastSkillFeedback = "";
+                return;
+            }
+        }
+    }
+
+    public void moveSkillSelection(int delta) {
+        if (overlay != OverlayMode.SKILLS || animator.isInputLocked()) return;
+        List<Skill> skills = getSkillDisplayOrder();
+        if (skills.isEmpty()) return;
+        int current = skills.indexOf(getSelectedSkill());
+        int next = current < 0 ? (delta < 0 ? skills.size() - 1 : 0)
+                : Math.max(0, Math.min(skills.size() - 1, current + delta));
+        selectSkill(skills.get(next).getId());
+    }
+
+    public void activateSelectedSkill() {
+        if (overlay != OverlayMode.SKILLS || animator.isInputLocked()) return;
+        Skill skill = getSelectedSkill();
+        if (skill == null) return;
+        ActionOutcome outcome = executeCoreAction((game.getPlayer().hasLearnedSkill(skill) ? "CAST " : "LEARN ")
+                + skill.getId());
+        lastSkillFeedback = outcome.lastCoreMessage;
+    }
+
     public void openInventory() {
         if (animator.isInputLocked() || isEndMode()) {
             return;
@@ -371,6 +460,8 @@ public final class GameController implements GameAnimator.BeatListener {
         if (game.getMode() == GameMode.INVENTORY) {
             overlay = OverlayMode.INVENTORY;
             lastInventoryFeedback = "";
+            List<Integer> order = getInventoryDisplayOrder();
+            selectedInventoryIndex = order.isEmpty() ? 0 : order.get(0);
             clampInventorySelection();
         }
     }
@@ -435,13 +526,33 @@ public final class GameController implements GameAnimator.BeatListener {
         selectedInventoryIndex = Math.max(0, Math.min(inv.size() - 1, index));
     }
 
-    public void moveInventorySelection(int delta) {
+    /** Original inventory indices in the same category order used by the item list. */
+    public List<Integer> getInventoryDisplayOrder() {
         List<Item> inv = game.getPlayer().getInventory();
-        if (inv.isEmpty()) {
+        List<Integer> order = new ArrayList<>();
+        for (int i = 0; i < inv.size(); i++) {
+            order.add(i);
+        }
+        order.sort((a, b) -> Integer.compare(inventoryCategoryOrder(inv.get(a)), inventoryCategoryOrder(inv.get(b))));
+        return order;
+    }
+
+    private static int inventoryCategoryOrder(Item item) {
+        if (item instanceof Weapon) return 0;
+        if (item instanceof Armor) return 1;
+        if (item instanceof Potion || item instanceof ManaPotion) return 2;
+        if (item instanceof KeyItem) return 3;
+        return 4;
+    }
+
+    public void moveInventorySelection(int delta) {
+        List<Integer> order = getInventoryDisplayOrder();
+        if (order.isEmpty()) {
             selectedInventoryIndex = 0;
             return;
         }
-        selectedInventoryIndex = Math.max(0, Math.min(inv.size() - 1, selectedInventoryIndex + delta));
+        int current = Math.max(0, order.indexOf(getSelectedInventoryIndex()));
+        selectedInventoryIndex = order.get(Math.max(0, Math.min(order.size() - 1, current + delta)));
     }
 
     public void useSelectedInventoryItem() {
@@ -540,6 +651,12 @@ public final class GameController implements GameAnimator.BeatListener {
     private void recordOutcomeMessages(ActionOutcome o) {
         int turn = game.getCommandCount();
         switch (o.type) {
+            case SKILL_ACTION:
+                if (!o.command.startsWith("VIEW ")) {
+                    feed.post(o.lastCoreMessage, o.skillLearned || o.skillActivated
+                            ? MessageFeed.Kind.EQUIP : MessageFeed.Kind.WARNING, turn);
+                }
+                break;
             case MOVED:
                 if (o.pickedItem != null) {
                     MessageFeed.Kind kind = kindForItem(o.pickedItem);
@@ -608,7 +725,10 @@ public final class GameController implements GameAnimator.BeatListener {
 
             case INVENTORY_ACTION:
                 if (o.usedItem != null) {
-                    if (o.hpHealed > 0) {
+                    if (o.usedItem instanceof ManaPotion) {
+                        feed.post(o.lastCoreMessage, o.manaRestored > 0
+                                ? MessageFeed.Kind.INFO : MessageFeed.Kind.WARNING, turn);
+                    } else if (o.hpHealed > 0) {
                         feed.post(
                                 "Used " + o.usedItem.getName() + ". Restored +" + o.hpHealed
                                         + " HP (" + o.afterHp + "/" + o.afterMaxHp + ").",
@@ -624,20 +744,18 @@ public final class GameController implements GameAnimator.BeatListener {
                         );
                     } else if (o.weaponChanged) {
                         feed.post(
-                                "Equipped " + o.usedItem.getName() + " (" + o.usedItem.getSummary()
-                                        + ", Total ATK " + o.afterAttack + ").",
+                                (o.unequipped ? "Unequipped " : "Equipped ") + o.usedItem.getName()
+                                        + " (Total ATK " + o.afterAttack + ").",
                                 MessageFeed.Kind.EQUIP,
                                 turn
                         );
                     } else if (o.armorChanged) {
                         feed.post(
-                                "Equipped " + o.usedItem.getName() + " (" + o.usedItem.getSummary()
-                                        + ", Total DEF " + o.afterDefense + ").",
+                                (o.unequipped ? "Unequipped " : "Equipped ") + o.usedItem.getName()
+                                        + " (Total DEF " + o.afterDefense + ").",
                                 MessageFeed.Kind.EQUIP,
                                 turn
                         );
-                    } else if (o.alreadyEquipped) {
-                        feed.addToastOnly(o.usedItem.getName() + " is already equipped.", MessageFeed.Kind.INFO, turn);
                     } else if (o.usedItem instanceof KeyItem) {
                         KeyItem key = (KeyItem) o.usedItem;
                         feed.post(
@@ -658,7 +776,7 @@ public final class GameController implements GameAnimator.BeatListener {
         if (item instanceof KeyItem) {
             return MessageFeed.Kind.KEY_GOLD;
         }
-        if (item instanceof Potion) {
+        if (item instanceof Potion || item instanceof ManaPotion) {
             return MessageFeed.Kind.HEAL;
         }
         return MessageFeed.Kind.EQUIP;
@@ -670,7 +788,7 @@ public final class GameController implements GameAnimator.BeatListener {
     public void onEnemyDefeatedBeat(ActionOutcome o) {
         int turn = game.getCommandCount();
         feed.post(
-                "Defeated " + o.enemyName + "! (+" + o.expGained + " EXP)",
+                "Defeated " + o.enemyName + "! (+" + o.expGained + " EXP, +" + o.wpGained + " WP)",
                 MessageFeed.Kind.EXP,
                 turn
         );
@@ -678,7 +796,7 @@ public final class GameController implements GameAnimator.BeatListener {
             feed.post(
                     "LEVEL UP! Reached Level " + o.afterLevel
                             + " (Max HP " + o.afterMaxHp + ", ATK " + o.afterAttack
-                            + ", current HP " + o.afterHp + ").",
+                            + ", Mana " + o.afterMana + "/" + o.afterMaxMana + ").",
                     MessageFeed.Kind.KEY_GOLD,
                     turn
             );
@@ -823,14 +941,20 @@ public final class GameController implements GameAnimator.BeatListener {
             int projected = p.getBaseAttack() + w.getAttackBonus();
             return "Raises Attack by +" + w.getAttackBonus() + " (Total ATK: " + projected + "). "
                     + "Drawn in your right hand only while equipped."
-                    + (eq ? " Currently equipped." : " Not equipped.");
+                    + (eq ? " Currently equipped. Use the same button to unequip." : " Not equipped.");
         }
         if (item instanceof Armor) {
             Armor a = (Armor) item;
             boolean eq = p.getEquippedArmor() == a;
             return "Raises Defense by +" + a.getDefenseBonus() + " (Total DEF: " + a.getDefenseBonus() + "), "
                     + "reducing surviving enemy counterattacks (minimum 1 damage)."
-                    + (eq ? " Currently equipped." : " Not equipped.");
+                    + (eq ? " Currently equipped. Use the same button to unequip." : " Not equipped.");
+        }
+        if (item instanceof ManaPotion) {
+            ManaPotion potion = (ManaPotion) item;
+            return "Restores up to " + potion.getManaAmount() + " Mana, capped at Max Mana. "
+                    + (p.getMana() >= p.getMaxMana() ? "Mana is full; this bottle will not be consumed."
+                            : "Consumed only when Mana is restored.");
         }
         if (item instanceof Potion) {
             Potion pot = (Potion) item;

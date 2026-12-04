@@ -1,6 +1,6 @@
 # โครงสร้างและแผนพัฒนาปัจจุบัน
 
-อัปเดต 4 ธันวาคม 2026 — Swing v2 ด่านแรกเป็นฐานที่เล่นได้แล้ว ไม่ต้องเริ่มเขียน Player/Game ใหม่จากเอกสารรุ่น starter
+อัปเดต 5 ธันวาคม 2026 — Swing v2 ด่านแรก พร้อม Mana, Wishdom Point และ Surge
 
 ## โครงสร้างที่ใช้จริง
 
@@ -19,7 +19,8 @@ build/ และ release/                 ไฟล์สร้างใหม�
 |---|---|
 | ประสานกติกา | `Game`: แปลคำสั่ง ตรวจเดิน ตี ประตู เก็บของ ชนะ/แพ้/reset |
 | โลก | `DungeonMap`, `Direction`, `Door`: map คงที่ discovery สิ่งขวางและทิศ |
-| ตัวละคร/ของ | `Player`, `Enemy`, abstract `Item`, `Weapon`, `Armor`, `Potion`, `KeyItem` |
+| ตัวละคร/ของ | `Player`, `Enemy`, abstract `Item`, `Weapon`, `Armor`, `Potion`, `ManaPotion`, `KeyItem` |
+| Skill | abstract `Skill`, `AttackBoostSkill`, `SkillCatalog`, `PendingSkillEffect`; catalog มี Surge Level 2 / 3 WP / 5 Mana / ATK +5 ครั้งถัดไป |
 | ตัวควบคุม GUI | `GameController`: ปุ่มและ overlay; `ActionOutcome`: snapshot ก่อน/หลัง action เดียว |
 | ภาพเคลื่อนไหว | `GameAnimator`, `Presentation`: กล้องและจังหวะภาพ ไม่ใช่สูตรต่อสู้อีกชุด |
 | หน้าจอ | `SwingMain`, `GameWindow`, `GamePanel`, `OverlayRenderer`, `UiTheme`, `MessageFeed` |
@@ -38,7 +39,10 @@ build/ และ release/                 ไฟล์สร้างใหม�
 | กระเป๋า | `List<Item> getInventory()` อ่านอย่างเดียว; `void addItem(Item)`, `boolean removeItem(Item)` |
 | อุปกรณ์ | `void equipWeapon(Weapon)`, `void equipArmor(Armor)`, getters ของของที่สวม |
 | เลือด/EXP | `int takeDamage(int)`, `int heal(int)`, `int gainExp(int)`, `getExpThreshold()` |
-| มอน | `Enemy(int x,int y,String name,int maxHp,int attack,int expReward)`, `takeDamage(int)`, `claimExpReward()` |
+| Mana/WP | `getMana()`, `getMaxMana()`, `restoreMana(int)`, `spendMana(int)`, `getWishdomPoints()`, `addWishdomPoints(int)` |
+| Skill ผู้เล่น | `getAvailableSkills()`, `getLearnedSkills()`, `learnSkill(Skill)`, `activateSkill(Skill)`, `hasViewedSkill(Skill)`, `markSkillViewed(Skill)` |
+| บัฟโจมตี | `getPendingAttackBonus()`, `getAttackDisplay()`, `consumePendingAttackBonus()`; consume เฉพาะหลัง core ยืนยันว่าตีศัตรูมีชีวิต |
+| มอน | `Enemy(int x,int y,String name,int maxHp,int attack,int expReward[,int wpReward])`, `takeDamage(int)`, `claimReward()` คืน `Enemy.Reward` ครั้งเดียว; `claimExpReward()` ยังรองรับผู้เรียกเดิม |
 | ฐานไอเทม | `Item(String name,char symbol,String kind)`; `getSummary()` และ `useFromInventory(Player)` เป็น abstract |
 | ไอเทม | `Weapon/Armor/Potion(String name,char symbol,int bonusOrHeal)` |
 | กุญแจ | `KeyItem(String name,char symbol,String keyType,String doorName)` |
@@ -58,6 +62,8 @@ Guard เช่นเลือกของจาก inventory ตรวจช่
 4. Renderer อ่านโลกและ Presentation ไม่หักเลือดหรือแจก EXP
 5. จบแอนิเมชันจึงรับ gameplay action ถัดไป; Game Over/VICTORY รอจังหวะภาพก่อน
 
+คำสั่ง core `VIEW <skillId>`, `LEARN <skillId>`, `CAST <skillId>` ใช้จากโหมด EXPLORE ส่วนหน้า Skill เป็น `OverlayMode.SKILLS` จึงไม่เพิ่ม `GameMode` ใหม่ `ActionOutcome` เก็บ Mana/Max Mana/WP/โบนัสที่รอใช้ก่อนและหลัง รวมถึงผลเรียน/เปิดใช้สกิล แล้ว animator จัดค่าบน HUD ตามจังหวะภาพโดยไม่แจก Mana หรือ WP ซ้ำ
+
 ข้อมูล Swing ถูกอัปเดตบน Event Dispatch Thread ผ่าน key bindings และ Swing Timer เป้าหมายประมาณ 30 FPS ไม่มี sleep รอแอนิเมชันบน UI thread
 
 ## แผนต่อจากฐานนี้
@@ -69,4 +75,4 @@ Guard เช่นเลือกของจาก inventory ตรวจช่
 3. ทบทวน class/sequence diagram ให้ตรงกับ implementation และเตรียมอธิบาย OOP
 4. ตัดสินใจกับโจทย์วิชาว่าจำเป็นต้องมีชั้นสองหรือไม่ ถ้าเพิ่มต้องมี world transition ที่รักษา Player เดิมและเพิ่ม tests ก่อนติ๊กเสร็จ
 
-ไม่เพิ่มร้านค้า เงิน save/load สุ่มด่าน ไล่ตาม เวทมนตร์ หรือ multiplayer ในขอบเขตรอบนี้
+Mana/Skill เป็นส่วนของขอบเขตปัจจุบันแล้ว ส่วนร้านค้า เงิน save/load สุ่มด่าน ไล่ตาม และ multiplayer ยังอยู่นอกขอบเขต

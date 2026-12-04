@@ -223,7 +223,8 @@ public class Renderer {
                 }
                 Item item = map.getFloorItemAt(ix, iy);
                 if (item != null) {
-                    addBillboardIfInFront(visible, item.getKind(), ix, iy, px, py, camDx, camDy, sw, projScale);
+                    addBillboardIfInFront(visible, item instanceof ManaPotion ? "potion" : item.getKind(),
+                            ix, iy, px, py, camDx, camDy, sw, projScale);
                 }
             }
         }
@@ -378,7 +379,9 @@ public class Renderer {
         writeText(buf, row++, col, "Equipped Armor  : "
                 + (player.getEquippedArmor() != null ? player.getEquippedArmor().getName() + " (" + player.getEquippedArmor().getSummary() + ")" : "None"));
         writeText(buf, row++, col, "Current HP      : " + player.getHp() + " / " + player.getMaxHp()
-                + "   ATK: " + player.getAttack() + "   DEF: " + player.getDefense());
+                + "   ATK: " + player.getAttackDisplay() + "   DEF: " + player.getDefense());
+        writeText(buf, row++, col, "Mana: " + player.getMana() + " / " + player.getMaxMana()
+                + "   WP: " + player.getWishdomPoints());
         row++;
 
         if (items.isEmpty()) {
@@ -456,7 +459,7 @@ public class Renderer {
 
         int legendRow = Math.min(sh - 2, startRow + 3 + DungeonMap.HEIGHT);
         String legend1 = "@^/>/v/< You | ?? Unknown | ## Wall | K/L/M Locked | / Open | g Goblin";
-        String legend2 = "> Stairs | W Sword | A Armor | ! Potion | k/l/m Keys | M/0 Back | Q Quit";
+        String legend2 = "> Stairs | W Sword | A Armor | ! HP / ? Mana | k/l/m Keys | M/0 Back | Q Quit";
         writeText(buf, legendRow, Math.max(1, (sw - legend1.length()) / 2), legend1);
         if (legendRow + 1 < sh) {
             writeText(buf, legendRow + 1, Math.max(1, (sw - legend2.length()) / 2), legend2);
@@ -478,7 +481,7 @@ public class Renderer {
         row++;
         writeText(buf, row++, col, "Final Level       : " + p.getLevel() + " (EXP " + p.getExp() + " / " + p.getExpThreshold() + ")");
         writeText(buf, row++, col, "Final HP          : " + p.getHp() + " / " + p.getMaxHp());
-        writeText(buf, row++, col, "Final ATK / DEF   : " + p.getAttack() + " / " + p.getDefense());
+        writeText(buf, row++, col, "Final ATK / DEF   : " + p.getAttackDisplay() + " / " + p.getDefense());
         writeText(buf, row++, col, "Doors Unlocked    : " + game.getUnlockedDoorOrder().size() + " / 3");
         writeText(buf, row++, col, "Goblins Defeated  : " + game.getDefeatedEnemyCoords().size() + " / 6");
         writeText(buf, row++, col, "Commands Issued   : " + game.getCommandCount());
@@ -519,11 +522,13 @@ public class Renderer {
         lines.add("Floor: 1");
         lines.add("Level: " + p.getLevel());
         lines.add("HP: " + p.getHp() + " / " + p.getMaxHp());
+        lines.add("Mana: " + p.getMana() + " / " + p.getMaxMana());
+        lines.add("WP: " + p.getWishdomPoints());
         lines.add("EXP: " + p.getExp() + " / " + p.getExpThreshold());
         if (compact) {
-            lines.add("ATK:" + p.getAttack() + "  DEF:" + p.getDefense());
+            lines.add("ATK:" + p.getAttackDisplay() + "  DEF:" + p.getDefense());
         } else {
-            lines.add("ATK: " + p.getAttack());
+            lines.add("ATK: " + p.getAttackDisplay());
             lines.add("DEF: " + p.getDefense());
         }
         lines.add("");
@@ -576,6 +581,7 @@ public class Renderer {
             lines.add(compact ? "W: Forward/Atk" : "W: Forward / Attack");
             lines.add("A: Turn Left");
             lines.add("D: Turn Right");
+            lines.add("E: Skills");
             lines.add("I: Inventory");
             lines.add(compact ? "M: Map" : "M: Explored Map");
             lines.add("Q: Quit");
@@ -640,7 +646,7 @@ public class Renderer {
             } else if (map.isStairs(fx, fy)) {
                 contextHint = "Stairs down. You cannot return.";
             } else {
-                contextHint = "Explore Floor 1. Find weapons, armor, potions, and Copper -> Silver -> Iron keys.";
+                contextHint = "E: Skills | LEARN <id> / CAST <id> / VIEW <id> | Find Copper -> Silver -> Iron keys.";
             }
         }
         lines.add(contextHint);

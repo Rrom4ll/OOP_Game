@@ -1,0 +1,32 @@
+package dungeon;
+
+/** A consumable whose restoration amount is configured independently for each bottle. */
+public final class ManaPotion extends Item {
+    private final int manaAmount;
+
+    public ManaPotion(String name, char symbol, int manaAmount) {
+        super(name, symbol, "mana_potion");
+        if (manaAmount <= 0) throw new IllegalArgumentException("Mana restoration must be positive");
+        this.manaAmount = manaAmount;
+    }
+
+    public int getManaAmount() { return manaAmount; }
+
+    @Override
+    public String getSummary() { return "Restores " + manaAmount + " Mana"; }
+
+    @Override
+    public String useFromInventory(Player player) {
+        if (player.getMana() >= player.getMaxMana()) {
+            return "Mana is already full (" + player.getMana() + "/" + player.getMaxMana()
+                    + "). " + getName() + " was not consumed.";
+        }
+        int restored = player.restoreMana(manaAmount);
+        if (restored > 0) {
+            player.removeItem(this);
+            return "Used " + getName() + ". Restored " + restored + " Mana (Mana: "
+                    + player.getMana() + "/" + player.getMaxMana() + ").";
+        }
+        return getName() + " had no effect.";
+    }
+}

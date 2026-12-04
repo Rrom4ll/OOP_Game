@@ -35,7 +35,7 @@ import java.util.List;
 /**
  * Main Swing game surface implementing the retro pixel Layout B:
  * - Slim flat top strip (Floor/zone left, facing indicator center, plain pixel links right:
- *   [I] Inventory   [M] Map   [F3] Log)
+ *   Skill [E]   [I] Inventory   [M] Map   [F3] Log)
  * - Large first-person ASCII scene viewport delegated to {@link SceneRenderer#paint}
  * - Lower-center contextual target hint and lower-left 4-second toast stack
  * - Flat square bottom HP/EXP HUD and compact equipment summary
@@ -159,6 +159,7 @@ public final class GamePanel extends JPanel {
         bindLetterKey(im, am, KeyEvent.VK_W, "W");
         bindLetterKey(im, am, KeyEvent.VK_A, "A");
         bindLetterKey(im, am, KeyEvent.VK_D, "D");
+        bindLetterKey(im, am, KeyEvent.VK_E, "E");
         bindLetterKey(im, am, KeyEvent.VK_I, "I");
         bindLetterKey(im, am, KeyEvent.VK_M, "M");
         bindLetterKey(im, am, KeyEvent.VK_R, "R");
@@ -252,6 +253,9 @@ public final class GamePanel extends JPanel {
                     repaint();
                 } else if (ov == OverlayMode.INVENTORY) {
                     controller.moveInventorySelection(rot > 0 ? 1 : -1);
+                    repaint();
+                } else if (ov == OverlayMode.SKILLS) {
+                    controller.moveSkillSelection(rot > 0 ? 1 : -1);
                     repaint();
                 }
             }
@@ -365,21 +369,24 @@ public final class GamePanel extends JPanel {
 
         String zoneName = map.getZoneName(p.getX(), p.getY());
         int zoneX = 16 + UiTheme.textWidth(flFm, floorStr) + 16;
-        g2.setColor(UiTheme.TEXT_PRIMARY);
-        UiTheme.drawText(g2, zoneName, zoneX, topBaseline);
-        int leftEdgeEnd = zoneX + UiTheme.textWidth(flFm, zoneName) + 14;
 
-        // Top-right: ONLY exact plain pixel text links with invisible hit regions:
-        // [I] Inventory   [M] Map   [F3] Log
+        // Reserve the facing indicator before fitting the zone between it and the floor label.
+        // Skill [E]   [I] Inventory   [M] Map   [F3] Log
         int linksLeftX = paintTopBarLinks(g2, w, topBaseline, registerHits);
-
-        // Top-center: Facing indicator fitted cleanly between left zone and right 3 links
         Direction dir = p.getDirection();
         String curDir = dir.getLabel() + " " + dir.getMarker();
         g2.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
         FontMetrics cfm = g2.getFontMetrics();
         int textW = UiTheme.textWidth(cfm, curDir);
+        int zoneWidth = Math.max(0, linksLeftX - zoneX - textW - 40);
+        g2.setColor(UiTheme.TEXT_PRIMARY);
+        if (zoneWidth > 24) drawFittedText(g2, zoneName, zoneX, topBaseline, zoneWidth);
+        int leftEdgeEnd = zoneX + Math.min(UiTheme.textWidth(flFm, zoneName), zoneWidth) + 14;
         int availW = linksLeftX - leftEdgeEnd - 16;
+        if (availW < textW + 8) {
+            curDir = dir.getLabel().substring(0, 1) + " " + dir.getMarker();
+            textW = UiTheme.textWidth(cfm, curDir);
+        }
         if (availW >= textW + 8) {
             int idealX = (w - textW) / 2;
             int minX = leftEdgeEnd + 8;
@@ -391,15 +398,15 @@ public final class GamePanel extends JPanel {
     }
 
     private int paintTopBarLinks(Graphics2D g2, int w, int baselineY, boolean registerHits) {
-        String[] labels = {"[I] Inventory", "[M] Map", "[F3] Log"};
-        OverlayMode[] modes = {OverlayMode.INVENTORY, OverlayMode.MAP, OverlayMode.JOURNAL};
+        String[] labels = {"Skill [E]", "[I] Inventory", "[M] Map", "[F3] Log"};
+        OverlayMode[] modes = {OverlayMode.SKILLS, OverlayMode.INVENTORY, OverlayMode.MAP, OverlayMode.JOURNAL};
 
         Font linkFont = UiTheme.FONT_PIXEL_SMALL_BOLD;
         g2.setFont(linkFont);
         FontMetrics fm = g2.getFontMetrics();
         OverlayMode current = controller.getOverlay();
 
-        int linkGap = 22;
+        int linkGap = w < 1150 ? 16 : 22;
         int rightX = w - 16;
 
         for (int i = labels.length - 1; i >= 0; i--) {
@@ -535,13 +542,17 @@ public final class GamePanel extends JPanel {
         int exp = animator.getDisplayedExp(p);
         int expThreshold = Math.max(1, animator.getDisplayedExpThreshold(p));
         int level = animator.getDisplayedLevel(p);
+        int mana = animator.getDisplayedMana(p);
+        int maxMana = Math.max(1, animator.getDisplayedMaxMana(p));
 
         int padX = 16;
-        int gap = 16;
+        int gap = 12;
         int usableW = w - padX * 2;
-        int hpSectionW = (int) (usableW * 0.35);
-        int expSectionW = (int) (usableW * 0.30);
-        int equipSectionW = usableW - hpSectionW - expSectionW - gap * 2;
+        int contentW = usableW - gap * 3;
+        int hpSectionW = (int) (contentW * 0.25);
+        int manaSectionW = (int) (contentW * 0.21);
+        int expSectionW = (int) (contentW * 0.24);
+        int equipSectionW = contentW - hpSectionW - manaSectionW - expSectionW;
 
         // ---- HP Section (Left) ----
         int hpX = padX;
@@ -580,8 +591,16 @@ public final class GamePanel extends JPanel {
                 dmgFlash > 0.1 ? Color.WHITE : UiTheme.BORDER_STRONG
         );
 
-        // ---- EXP & Level Section (Center) ----
-        int expX = hpX + hpSectionW + gap;
+        // ---- Mana Section (between HP and Level) ----
+        int manaX = hpX + hpSectionW + gap;
+        g2.setFont(UiTheme.FONT_PIXEL_LARGE);
+        g2.setColor(UiTheme.MANA_WHITE);
+        UiTheme.drawText(g2, "Mana " + mana + "/" + maxMana, manaX, y0 + 27);
+        paintFlatBar(g2, new Rectangle(manaX, y0 + 38, manaSectionW, 18),
+                (double) mana / maxMana, UiTheme.MANA_TRACK, UiTheme.MANA_WHITE, UiTheme.BORDER_STRONG);
+
+        // ---- EXP & Level Section ----
+        int expX = manaX + manaSectionW + gap;
         g2.setFont(UiTheme.FONT_PIXEL_LARGE);
         String lvStr = "LV " + level;
         g2.setColor(UiTheme.ACCENT_CYAN);
@@ -621,7 +640,9 @@ public final class GamePanel extends JPanel {
 
         g2.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
         g2.setColor(UiTheme.TEXT_PRIMARY);
-        String line1 = String.format("ATK %d   DEF %d", p.getAttack(), p.getDefense());
+        int pendingBonus = animator.getDisplayedPendingAttackBonus(p);
+        String attack = p.getAttack() + (pendingBonus > 0 ? " (+" + pendingBonus + ")" : "");
+        String line1 = "ATK " + attack + "   DEF " + p.getDefense();
         drawFittedText(g2, line1, eqBox.x + 10, eqBox.y + 21, eqBox.width - 20);
 
         int copper = p.countKeys("copper");

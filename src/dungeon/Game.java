@@ -189,6 +189,12 @@ public class Game {
             mode = GameMode.GAME_OVER;
             return;
         }
+        for (String operation : new String[]{"LEARN", "CAST", "VIEW"}) {
+            if (cmd.equals(operation) || cmd.startsWith(operation + " ")) {
+                handleSkillCommand(operation, cmd.substring(operation.length()).trim());
+                return;
+            }
+        }
         switch (cmd) {
             case "W":
                 resolveForward();
@@ -209,6 +215,15 @@ public class Game {
                 mode = GameMode.INVENTORY;
                 addLog("Opened inventory. Select item number, 0 to return, or Q to quit.");
                 break;
+            case "E":
+            case "SKILLS":
+                if (player.getAvailableSkills().isEmpty()) addLog("No skills available at your level.");
+                for (Skill skill : player.getAvailableSkills()) {
+                    addLog(skill.getName() + (player.hasViewedSkill(skill) ? "" : " [NEW]")
+                            + (player.hasLearnedSkill(skill) ? " - Use: " + skill.getManaCost() + " Mana. CAST "
+                            : " - Unlock: " + skill.getWpCost() + " WP. LEARN ") + skill.getId());
+                }
+                break;
             case "M":
                 map.updateDiscovery(player.getX(), player.getY(), player.getDirection());
                 mode = GameMode.MAP;
@@ -218,8 +233,42 @@ public class Game {
                 running = false;
                 break;
             default:
-                addLog("Unknown command '" + cmd + "'. Use W, A, D, I, M, or Q.");
+                addLog("Unknown command '" + cmd + "'. Use W, A, D, E, I, M, or Q.");
                 break;
+        }
+    }
+
+    private void handleSkillCommand(String operation, String skillId) {
+        Skill skill = SkillCatalog.findById(skillId);
+        if (skill == null) {
+            addLog("Unknown skill: " + skillId + ".");
+            return;
+        }
+        if (player.getLevel() < skill.getRequiredLevel()) {
+            addLog(skill.getName() + " requires Level " + skill.getRequiredLevel() + ".");
+            return;
+        }
+        if ("VIEW".equals(operation)) {
+            player.markSkillViewed(skill);
+            addLog(skill.getName() + ": " + skill.getDescription());
+        } else if ("LEARN".equals(operation)) {
+            if (player.hasLearnedSkill(skill)) {
+                addLog(skill.getName() + " is already unlocked.");
+            } else if (player.getWishdomPoints() < skill.getWpCost()) {
+                addLog("Not enough WP. " + skill.getName() + " requires " + skill.getWpCost() + " WP.");
+            } else if (player.learnSkill(skill)) {
+                addLog("Unlocked " + skill.getName() + " (-" + skill.getWpCost() + " WP).");
+            }
+        } else if (!player.hasLearnedSkill(skill)) {
+            addLog("Unlock " + skill.getName() + " before using it.");
+        } else if (player.getPendingSkillEffect() != null) {
+            addLog(player.getPendingSkillEffect().getSkill().getName()
+                    + " is already in use for the next attack.");
+        } else if (player.getMana() < skill.getManaCost()) {
+            addLog("Not enough Mana. " + skill.getName() + " requires " + skill.getManaCost() + " Mana.");
+        } else if (player.activateSkill(skill)) {
+            addLog("Used " + skill.getName() + " (-" + skill.getManaCost() + " Mana). ATK +"
+                    + skill.getAttackBonus() + " for the next attack.");
         }
     }
 
@@ -288,18 +337,26 @@ public class Game {
         if (!player.isAlive() || !enemy.isAlive()) {
             return;
         }
-        int playerAtk = player.getAttack();
+        int skillBonus = player.consumePendingAttackBonus();
+        int playerAtk = player.getAttack() + skillBonus;
         int actualDealt = enemy.takeDamage(playerAtk);
+        // Recovery is tied to a real basic attack, never to UI/time/blocked commands.
+        if (skillBonus == 0) player.restoreMana(2);
 
         if (!enemy.isAlive()) {
             defeatedEnemyCoords.add(enemy.getX() + "," + enemy.getY());
-            int expGain = enemy.claimExpReward();
-            addLog("You strike " + enemy.getName() + " for " + actualDealt + " damage and defeat it! (+" + expGain + " EXP)");
+            Enemy.Reward reward = enemy.claimReward();
+            int expGain = reward.exp();
+            player.addWishdomPoints(reward.wp());
+            addLog("You strike " + enemy.getName() + " for " + actualDealt + " damage and defeat it! (+"
+                    + expGain + " EXP, +" + reward.wp() + " WP)");
             int levelsGained = player.gainExp(expGain);
             if (levelsGained > 0) {
                 addLog("LEVEL UP! Reached Level " + player.getLevel()
                         + " (Max HP: " + player.getMaxHp()
                         + ", ATK: " + player.getAttack()
+                        + ", Mana: " + player.getMana() + "/" + player.getMaxMana()
+                        + ", +" + levelsGained + " WP"
                         + ", HP unchanged at " + player.getHp() + ").");
             }
             map.updateDiscovery(player.getX(), player.getY(), player.getDirection());
@@ -355,6 +412,20 @@ public class Game {
         sb.append("  \"level\": ").append(player.getLevel()).append(",\n");
         sb.append("  \"hp\": ").append(player.getHp()).append(",\n");
         sb.append("  \"maxHp\": ").append(player.getMaxHp()).append(",\n");
+        sb.append("  \"mana\": ").append(player.getMana()).append(",\n");
+        sb.append("  \"maxMana\": ").append(player.getMaxMana()).append(",\n");
+        sb.append("  \"wishdomPoints\": ").append(player.getWishdomPoints()).append(",\n");
+        sb.append("  \"pendingAttackBonus\": ").append(player.getPendingAttackBonus()).append(",\n");
+        sb.append("  \"pendingSkill\": ");
+        if (player.getPendingSkillEffect() == null) sb.append("null,\n");
+        else sb.append('"').append(escapeJson(player.getPendingSkillEffect().getSkill().getId())).append("\",\n");
+        sb.append("  \"learnedSkills\": [");
+        List<Skill> learned = player.getLearnedSkills();
+        for (int i = 0; i < learned.size(); i++) {
+            if (i > 0) sb.append(", ");
+            sb.append('"').append(escapeJson(learned.get(i).getId())).append('"');
+        }
+        sb.append("],\n");
         sb.append("  \"exp\": ").append(player.getExp()).append(",\n");
         sb.append("  \"expThreshold\": ").append(player.getExpThreshold()).append(",\n");
         sb.append("  \"attack\": ").append(player.getAttack()).append(",\n");

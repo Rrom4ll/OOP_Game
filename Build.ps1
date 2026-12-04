@@ -258,7 +258,9 @@ if (-not $SkipTests -and (Test-Path -LiteralPath $testDir)) {
         Write-Host "[TEST] Compiling verification tests (--release 21)..."
         Remove-SafeBuildDirectory -TargetPath $testClassesDir -WorkspaceRoot $rootDir
         New-Item -ItemType Directory -Path $testClassesDir -Force | Out-Null
-        & $javacExe --release 21 -encoding UTF-8 -cp $releaseJarPath -d $testClassesDir @testFiles
+        # Compile together to avoid javac ZIP filesystem failures on Windows.
+        # Test execution below still loads the packaged game.jar first.
+        & $javacExe --release 21 -encoding UTF-8 -d $testClassesDir @javaFiles @testFiles
         if ($LASTEXITCODE -ne 0) {
             Write-Error "Test compilation failed with exit code $LASTEXITCODE"
             exit $LASTEXITCODE
@@ -291,6 +293,14 @@ if (-not $SkipTests -and (Test-Path -LiteralPath $testDir)) {
             & $bundledJava @testJavaArgs MonsterVisualVerifier (Join-Path $rootDir 'build\monster-visual-previews')
             if ($LASTEXITCODE -ne 0) {
                 Write-Error "MonsterVisualVerifier failed with exit code $LASTEXITCODE"
+                exit $LASTEXITCODE
+            }
+        }
+        if (Test-Path -LiteralPath (Join-Path $testClassesDir 'ManaSkillVerification.class')) {
+            Write-Host "[TEST] Running ManaSkillVerification (headless)..."
+            & $bundledJava @testJavaArgs ManaSkillVerification
+            if ($LASTEXITCODE -ne 0) {
+                Write-Error "ManaSkillVerification failed with exit code $LASTEXITCODE"
                 exit $LASTEXITCODE
             }
         }

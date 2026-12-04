@@ -9,6 +9,7 @@ import dungeon.Item;
 import dungeon.KeyItem;
 import dungeon.Player;
 import dungeon.Potion;
+import dungeon.ManaPotion;
 import dungeon.Weapon;
 
 import java.awt.AlphaComposite;
@@ -1032,9 +1033,9 @@ public final class SceneRenderer {
             ws.heightFraction = 0.36;
             ws.liftFraction = 0.04 + 0.015 * Math.sin(timeSeconds * 2.5 + wx);
             ws.shimmer = shimmer;
-        } else if (item instanceof Potion) {
+        } else if (item instanceof Potion || item instanceof ManaPotion) {
             ws.sprite = AsciiArt.POTION;
-            ws.variant = "potion";
+            ws.variant = item instanceof ManaPotion ? "mana_potion" : "potion";
             ws.heightFraction = 0.36;
             ws.liftFraction = 0.01;
             ws.shimmer = shimmer * 0.8;

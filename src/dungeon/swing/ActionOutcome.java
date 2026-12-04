@@ -10,6 +10,10 @@ import dungeon.GameMode;
 import dungeon.Item;
 import dungeon.KeyItem;
 import dungeon.Player;
+import dungeon.Potion;
+import dungeon.ManaPotion;
+import dungeon.Skill;
+import dungeon.SkillCatalog;
 import dungeon.Weapon;
 
 import java.util.List;
@@ -31,6 +35,7 @@ public final class ActionOutcome {
         DOOR_LOCKED,
         BUMPED_WALL,
         INVENTORY_ACTION,
+        SKILL_ACTION,
         MODE_CHANGED,
         RESET,
         QUIT,
@@ -53,6 +58,17 @@ public final class ActionOutcome {
     public final int beforeLevel, afterLevel;
     public final int beforeAttack, afterAttack;
     public final int beforeDefense, afterDefense;
+
+    public final int beforeMana, afterMana, beforeMaxMana, afterMaxMana;
+    public final int beforeWishdomPoints, afterWishdomPoints;
+    public final int beforePendingAttackBonus, afterPendingAttackBonus;
+    public final int manaRestored, wpGained;
+    public final boolean manaPotionSkippedFullMana, skillLearned, skillActivated;
+    public final Skill usedSkill;
+
+    private record ResourceChange(int beforeMana, int afterMana, int beforeMaxMana, int afterMaxMana,
+            int beforeWp, int afterWp, int beforeBonus, int afterBonus,
+            Skill skill, boolean learned, boolean activated) {}
 
     // Movement / Pickup / Victory
     public final Item pickedItem;
@@ -83,7 +99,7 @@ public final class ActionOutcome {
     public final boolean itemConsumed;
     public final boolean weaponChanged;
     public final boolean armorChanged;
-    public final boolean alreadyEquipped;
+    public final boolean unequipped;
     public final boolean potionSkippedFullHp;
 
     // Raw core message for secondary display only (never parsed for rules)
@@ -114,8 +130,8 @@ public final class ActionOutcome {
             String doorName, String doorRequiredKeyType, int doorX, int doorY,
             Item usedItem, int hpHealed, boolean itemConsumed,
             boolean weaponChanged, boolean armorChanged,
-            boolean alreadyEquipped, boolean potionSkippedFullHp,
-            String lastCoreMessage) {
+            boolean unequipped, boolean potionSkippedFullHp,
+            String lastCoreMessage, ResourceChange resources) {
         this.command = command;
         this.type = type;
         this.stillRunning = stillRunning;
@@ -165,9 +181,24 @@ public final class ActionOutcome {
         this.itemConsumed = itemConsumed;
         this.weaponChanged = weaponChanged;
         this.armorChanged = armorChanged;
-        this.alreadyEquipped = alreadyEquipped;
+        this.unequipped = unequipped;
         this.potionSkippedFullHp = potionSkippedFullHp;
         this.lastCoreMessage = lastCoreMessage;
+        this.beforeMana = resources.beforeMana();
+        this.afterMana = resources.afterMana();
+        this.beforeMaxMana = resources.beforeMaxMana();
+        this.afterMaxMana = resources.afterMaxMana();
+        this.beforeWishdomPoints = resources.beforeWp();
+        this.afterWishdomPoints = resources.afterWp();
+        this.beforePendingAttackBonus = resources.beforeBonus();
+        this.afterPendingAttackBonus = resources.afterBonus();
+        this.manaRestored = Math.max(0, afterMana - beforeMana);
+        this.wpGained = Math.max(0, afterWishdomPoints - beforeWishdomPoints);
+        this.manaPotionSkippedFullMana = usedItem instanceof ManaPotion && !itemConsumed
+                && beforeMana >= beforeMaxMana;
+        this.usedSkill = resources.skill();
+        this.skillLearned = resources.learned();
+        this.skillActivated = resources.activated();
     }
 
     /**
@@ -177,6 +208,15 @@ public final class ActionOutcome {
         String normalized = rawCommand == null ? "" : rawCommand.trim().toUpperCase(Locale.ROOT);
 
         Player beforePlayer = game.getPlayer();
+        int beforeMana = beforePlayer.getMana();
+        int beforeMaxMana = beforePlayer.getMaxMana();
+        int beforeWp = beforePlayer.getWishdomPoints();
+        int beforeBonus = beforePlayer.getPendingAttackBonus();
+        String[] skillCommand = normalized.split("\\s+", 2);
+        Skill requestedSkill = skillCommand.length == 2
+                && ("LEARN".equals(skillCommand[0]) || "CAST".equals(skillCommand[0]) || "VIEW".equals(skillCommand[0]))
+                ? SkillCatalog.findById(skillCommand[1]) : null;
+        boolean previouslyLearned = requestedSkill != null && beforePlayer.hasLearnedSkill(requestedSkill);
         DungeonMap beforeMap = game.getMap();
         GameMode beforeMode = game.getMode();
 
@@ -250,6 +290,11 @@ public final class ActionOutcome {
         Armor afterArmor = afterPlayer.getEquippedArmor();
         int afterInvSize = afterPlayer.getInventory().size();
         String lastMsg = game.getLastMessage();
+        ResourceChange resources = new ResourceChange(beforeMana, afterPlayer.getMana(),
+                beforeMaxMana, afterPlayer.getMaxMana(), beforeWp, afterPlayer.getWishdomPoints(),
+                beforeBonus, afterPlayer.getPendingAttackBonus(), requestedSkill,
+                requestedSkill != null && !previouslyLearned && afterPlayer.hasLearnedSkill(requestedSkill),
+                requestedSkill != null && beforeBonus == 0 && afterPlayer.getPendingAttackBonus() > 0);
 
         if (!stillRunning) {
             return new ActionOutcome(
@@ -263,7 +308,7 @@ public final class ActionOutcome {
                     false, null, -1, -1, 0, 0, 0, 0, false, 0, 0, 0, false, false,
                     null, null, -1, -1,
                     null, 0, false, false, false, false, false,
-                    lastMsg);
+                    lastMsg, resources);
         }
 
         // Reset detection (e.g. R on VICTORY or GAME_OVER creates a new Player instance)
@@ -279,7 +324,7 @@ public final class ActionOutcome {
                     false, null, -1, -1, 0, 0, 0, 0, false, 0, 0, 0, false, false,
                     null, null, -1, -1,
                     null, 0, false, false, false, false, false,
-                    lastMsg);
+                    lastMsg, resources);
         }
 
         // Inventory slot use
@@ -288,10 +333,10 @@ public final class ActionOutcome {
             boolean consumed = afterInvSize < beforeInvSize;
             boolean weaponChanged = afterWeapon != beforeWeapon;
             boolean armorChanged = afterArmor != beforeArmor;
-            boolean alreadyEq = (inventorySlotItem instanceof Weapon && beforeWeapon == inventorySlotItem)
-                    || (inventorySlotItem instanceof Armor && beforeArmor == inventorySlotItem);
+            boolean unequipped = (weaponChanged && afterWeapon == null)
+                    || (armorChanged && afterArmor == null);
             boolean fullHpSkip = !consumed && healed == 0
-                    && "potion".equalsIgnoreCase(inventorySlotItem.getKind())
+                    && inventorySlotItem instanceof Potion
                     && beforeHp >= beforeMaxHp;
             return new ActionOutcome(
                     normalized, Type.INVENTORY_ACTION, true,
@@ -303,8 +348,8 @@ public final class ActionOutcome {
                     null, false, false,
                     false, null, -1, -1, 0, 0, 0, 0, false, 0, 0, 0, false, false,
                     null, null, -1, -1,
-                    inventorySlotItem, healed, consumed, weaponChanged, armorChanged, alreadyEq, fullHpSkip,
-                    lastMsg);
+                    inventorySlotItem, healed, consumed, weaponChanged, armorChanged, unequipped, fullHpSkip,
+                    lastMsg, resources);
         }
 
         // Combat on W against living adjacent enemy
@@ -330,7 +375,7 @@ public final class ActionOutcome {
                     beforeWeapon != null, playerDead,
                     null, null, -1, -1,
                     null, 0, false, false, false, false, false,
-                    lastMsg);
+                    lastMsg, resources);
         }
 
         // Moved forward
@@ -350,7 +395,7 @@ public final class ActionOutcome {
                     false, null, -1, -1, 0, 0, 0, 0, false, 0, 0, 0, false, false,
                     null, null, -1, -1,
                     null, 0, false, false, false, false, false,
-                    lastMsg);
+                    lastMsg, resources);
         }
 
         // Turned left or right
@@ -367,7 +412,7 @@ public final class ActionOutcome {
                     false, null, -1, -1, 0, 0, 0, 0, false, 0, 0, 0, false, false,
                     null, null, -1, -1,
                     null, 0, false, false, false, false, false,
-                    lastMsg);
+                    lastMsg, resources);
         }
 
         // Door unlocked or locked
@@ -384,7 +429,7 @@ public final class ActionOutcome {
                     false, null, -1, -1, 0, 0, 0, 0, false, 0, 0, 0, false, false,
                     aheadDoor.getName(), aheadDoor.getRequiredKeyType(), aheadX, aheadY,
                     null, 0, false, false, false, false, false,
-                    lastMsg);
+                    lastMsg, resources);
         }
 
         // Wall bump
@@ -400,7 +445,7 @@ public final class ActionOutcome {
                     false, null, -1, -1, 0, 0, 0, 0, false, 0, 0, 0, false, false,
                     null, null, -1, -1,
                     null, 0, false, false, false, false, false,
-                    lastMsg);
+                    lastMsg, resources);
         }
 
         // Mode changed (e.g. EXPLORE <-> INVENTORY or MAP)
@@ -416,11 +461,12 @@ public final class ActionOutcome {
                     false, null, -1, -1, 0, 0, 0, 0, false, 0, 0, 0, false, false,
                     null, null, -1, -1,
                     null, 0, false, false, false, false, false,
-                    lastMsg);
+                    lastMsg, resources);
         }
 
         return new ActionOutcome(
-                normalized, Type.NOOP, true,
+                normalized, ("LEARN".equals(skillCommand[0]) || "CAST".equals(skillCommand[0])
+                        || "VIEW".equals(skillCommand[0])) ? Type.SKILL_ACTION : Type.NOOP, true,
                 beforeX, beforeY, afterX, afterY,
                 beforeDir, afterDir, beforeMode, afterMode,
                 beforeHp, afterHp, beforeMaxHp, afterMaxHp,
@@ -430,7 +476,7 @@ public final class ActionOutcome {
                 false, null, -1, -1, 0, 0, 0, 0, false, 0, 0, 0, false, false,
                 null, null, -1, -1,
                 null, 0, false, false, false, false, false,
-                lastMsg);
+                lastMsg, resources);
     }
 
     public static String capitalize(String s) {

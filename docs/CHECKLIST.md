@@ -1,6 +1,6 @@
 # เช็กลิสต์โปรเจกต์
 
-อัปเดต 4 ธันวาคม 2026 — สถานะของระบบที่อยู่ใน repository ไม่ใช่บันทึกว่าใครเป็นผู้เขียนแต่ละส่วน รุ่นหลักคือ **Swing v2 / Floor 1**
+อัปเดต 5 ธันวาคม 2026 — สถานะของระบบที่อยู่ใน repository ไม่ใช่บันทึกว่าใครเป็นผู้เขียนแต่ละส่วน รุ่นหลักคือ **Swing v2 / Floor 1**
 
 ## งานที่ทำแล้ว
 
@@ -16,7 +16,10 @@
 - [x] ภาพฟัน โดนตี สวน ตาย ตัวเลขความเสียหาย และจังหวะ Game Over/VICTORY
 - [x] มอนใช้ art หลักชุดเดียว ขยายตามระยะต่อเนื่อง แก้การหดเมื่อเข้าใกล้
 - [x] ตัวอักษร Pixelify Sans; ช่วงตัวเลขใช้ monospace ตัวหนาที่อ่านง่ายกว่า
-- [x] HUD กระชับ: HP แดง, EXP ฟ้า, อุปกรณ์; มุมขวาบนมี I Inventory / M Map / F3 Log
+- [x] HUD เรียง HP แดง / Mana ขาว / Level-EXP / อุปกรณ์; มุมขวาบนมี Skill E / Inventory I / Map M / Log F3
+- [x] Mana เริ่ม 10/10 โจมตีปกติฟื้น 2, Level up เพิ่ม Max Mana 2 และฟื้น 5, Mana Potion มีค่าฟื้นตามขวด
+- [x] WP จากมอน/Level up และ Surge ที่ Level 2 เรียน 3 WP ใช้ 5 Mana เพิ่ม ATK +5 ครั้งถัดไป
+- [x] หน้า Skill แยก Active/Locked แสดงเฉพาะ Level ที่ถึง และ `[NEW]` คงอยู่จนเลือก Detail
 - [x] เอา F1 Help, J Log, คำบอกเดิน/หันที่ HUD และองค์ประกอบ map ส่วนเกินออก
 - [x] Map เหลือชื่อชั้น พื้นที่ที่สำรวจแล้ว และตำแหน่ง/ทิศผู้เล่น
 - [x] Build JAR พร้อม font/license และ portable Windows runtime/launchers
@@ -26,10 +29,11 @@
 
 ## ผลตรวจอัตโนมัติ
 
-รัน `Build.ps1` จากโค้ดที่นำเข้าบน Windows ด้วย JDK 26 และ target Java 21:
+รัน `Build.ps1` บน Windows ด้วย JDK 27 และ target Java 21:
 
-- [x] RuleVerifier ผ่าน 606 checks: กติกาและสถานะเกม
-- [x] SwingVerification ผ่าน 258 checks: ปุ่ม overlay animation/reset และเส้นทางชนะด้วยคำสั่งปกติ
+- [x] RuleVerifier ผ่าน 616 checks: กติกาและสถานะเกม
+- [x] SwingVerification ผ่าน 318 checks: ปุ่ม overlay animation/reset และเส้นทางชนะด้วยคำสั่งปกติ
+- [x] ManaSkillVerification ผ่าน 181 checks: Mana/WP/Surge, เงื่อนไขเรียน/ใช้, ปุ่ม E/เมาส์, NEW และจังหวะ HUD
 - [x] MonsterVisualVerifier ผ่าน 202 approach frames: ขนาดตกสูงสุด 0 px และ abrupt shrink 0 ครั้ง
 - [x] Build จากสำเนาไฟล์ใน Git index ที่ไม่มี build/runtime เดิม ผ่านทั้งสามชุดตรวจ แม้เรียกจากคนละ working directory
 - [x] เส้นทางชนะอยู่ใน `test/data/win-route.txt`; ถ้าไฟล์นี้หายชุดตรวจต้องล้มเหลว
@@ -47,6 +51,6 @@
 
 ## ยังไม่ได้ทำ / ไม่อยู่ในรอบนี้
 
-ชั้นสองที่เล่นได้, save/load, ร้านค้า/เงิน, เวทมนตร์, มอนเดินไล่, ด่านสุ่ม และ multiplayer ยังไม่มี ห้ามระบุว่าเสร็จจากการมีปุ่ม บันได หรือภาพ reference
+ชั้นสองที่เล่นได้, save/load, ร้านค้า/เงิน, มอนเดินไล่, ด่านสุ่ม และ multiplayer ยังไม่มี ห้ามระบุว่าเสร็จจากการมีปุ่ม บันได หรือภาพ reference ระบบ Skill ปัจจุบันมี Surge หนึ่งสกิล
 
 รายละเอียดกติกา: [GAME_DESIGN](GAME_DESIGN.md) · เหตุผลเปลี่ยนแผน: [PLAN_CHANGES](PLAN_CHANGES.md) · งานสมาชิก: [James](A_James.md) / [Jezz](B_Jezz.md)

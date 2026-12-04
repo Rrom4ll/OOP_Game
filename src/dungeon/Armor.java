@@ -20,7 +20,8 @@ public class Armor extends Item {
     @Override
     public String useFromInventory(Player player) {
         if (player.getEquippedArmor() == this) {
-            return getName() + " is already equipped.";
+            player.equipArmor(null);
+            return "Unequipped " + getName() + " (total DEF " + player.getDefense() + ").";
         }
         player.equipArmor(this);
         return "Equipped " + getName() + " (DEF +" + defenseBonus + ", total DEF " + player.getDefense() + ").";

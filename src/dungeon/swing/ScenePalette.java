@@ -158,6 +158,10 @@ final class ScenePalette {
             case "potion":
                 base = potionBaseColor(mask);
                 break;
+            case "mana_potion":
+                base = mask == 'R' ? 0xF3F6FF : mask == 'S' ? 0x8B9CAF
+                        : mask == 'G' ? 0xFFFFFF : potionBaseColor(mask);
+                break;
             case "armor":
                 base = armorBaseColor(mask);
                 break;

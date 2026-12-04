@@ -77,6 +77,9 @@ public class DungeonMap {
         placeFloorItem(20, 22, new Potion("Healing Potion", '!', 10));
         placeFloorItem(26, 22, new Potion("Healing Potion", '!', 10));
 
+        placeFloorItem(2, 1, new ManaPotion("Small Mana Potion", '?', 4));
+        placeFloorItem(32, 23, new ManaPotion("Mana Potion", '?', 8));
+
         placeFloorItem(3, 2, new KeyItem("Copper Key", 'k', "copper", "Copper Door"));
         placeFloorItem(17, 22, new KeyItem("Silver Key", 'l', "silver", "Silver Door"));
         placeFloorItem(30, 22, new KeyItem("Iron Key", 'm', "iron", "Iron Door"));

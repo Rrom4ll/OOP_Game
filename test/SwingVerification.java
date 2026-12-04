@@ -10,6 +10,7 @@ import dungeon.swing.GameController;
 import dungeon.swing.GamePanel;
 import dungeon.swing.MessageFeed;
 import dungeon.swing.OverlayMode;
+import dungeon.swing.OverlayRenderer;
 import dungeon.swing.Presentation;
 import dungeon.swing.SceneRenderer;
 import dungeon.swing.UiTheme;
@@ -36,6 +37,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.HashSet;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -60,6 +62,7 @@ public final class SwingVerification {
                 verifyGameToAnimationBridgeAndCombatBeats();
                 verifyDelayedGameOverPresentation();
                 verifyOverlaysInventoryAndJournalPersistence();
+                verifyInventoryEquipmentTogglesAndCategories();
                 verifyCleanReset();
                 verifyOffscreenRenderingAtTargetResolutions();
                 verifyWinRouteThroughSwingController();
@@ -385,10 +388,12 @@ public final class SwingVerification {
         tapKey(panel, KeyEvent.VK_I);
         assertEquals(OverlayMode.INVENTORY, ctrl.getOverlay(), "I opens Inventory");
         assertEquals(GameMode.INVENTORY, game.getMode(), "Core enters INVENTORY mode");
-        assertEquals(0, ctrl.getSelectedInventoryIndex(), "Selection starts at index 0");
+        assertEquals(1, ctrl.getSelectedInventoryIndex(), "Selection starts on the Weapon category");
 
         tapKey(panel, KeyEvent.VK_DOWN);
-        assertEquals(1, ctrl.getSelectedInventoryIndex(), "DOWN moves selection to Iron Sword");
+        assertEquals(0, ctrl.getSelectedInventoryIndex(), "DOWN follows category order to Potion");
+        tapKey(panel, KeyEvent.VK_UP);
+        assertEquals(1, ctrl.getSelectedInventoryIndex(), "UP returns to Iron Sword");
         Item selected = player.getInventory().get(1);
         String details = ctrl.describeItemDetails(selected);
         assertTrue(details != null && details.contains("ATK") && details.contains("+5"),
@@ -471,6 +476,117 @@ public final class SwingVerification {
         assertEquals(OverlayMode.JOURNAL, ctrl.getOverlay(), "Clicking top-right [F3] Log link opens Log");
         tapKey(panel, KeyEvent.VK_ESCAPE);
         assertEquals(OverlayMode.NONE, ctrl.getOverlay(), "Closed Log after mouse test");
+    }
+
+    private static void verifyInventoryEquipmentTogglesAndCategories() {
+        GamePanel panel = new GamePanel();
+        GameController ctrl = panel.getController();
+        Game game = panel.getGame();
+        Player player = game.getPlayer();
+        // Collect all nine real floor items in mixed order; numeric slots retain this order.
+        int[][] coordinates = {{7, 20}, {17, 22}, {8, 13}, {14, 8}, {3, 15},
+                {3, 2}, {20, 22}, {30, 22}, {26, 22}};
+        for (int[] xy : coordinates) player.addItem(game.getMap().takeFloorItemAt(xy[0], xy[1]));
+        Item sword = player.getInventory().get(4);
+        Item armor = player.getInventory().get(2);
+        List<Integer> expectedOrder = List.of(4, 2, 0, 3, 6, 8, 1, 5, 7);
+
+        tapKey(panel, KeyEvent.VK_I);
+        assertEquals(expectedOrder, ctrl.getInventoryDisplayOrder(), "Items grouped Weapon, Armor, Potion, Key");
+        assertEquals(4, ctrl.getSelectedInventoryIndex(), "First visible item is the sword");
+        tapKey(panel, KeyEvent.VK_5);
+        assertTrue(player.getEquippedWeapon() == sword, "Original numeric slot equips grouped sword");
+        assertEquals(7, player.getAttack(), "Equipped sword increases ATK");
+        assertTrue(!ctrl.getLastOutcome().unequipped, "Equip outcome is not marked unequip");
+        tapKey(panel, KeyEvent.VK_5);
+        assertTrue(player.getEquippedWeapon() == null, "Same numeric key unequips sword");
+        assertTrue(ctrl.getLastOutcome().unequipped, "Snapshot records unequip");
+        assertEquals(2, player.getAttack(), "Unequipped sword restores base ATK");
+        assertTrue(ctrl.getLastInventoryFeedback().contains("Unequipped"), "Inventory reports unequip");
+
+        tapKey(panel, KeyEvent.VK_ENTER);
+        assertTrue(player.getEquippedWeapon() == sword, "Enter re-equips selected sword");
+        clickInventoryActionButton(panel, 1024, 720);
+        assertTrue(player.getEquippedWeapon() == null, "Same mouse button unequips sword");
+        MessageFeed.Entry last = ctrl.getMessageFeed().getJournalEntries().get(
+                ctrl.getMessageFeed().getJournalEntries().size() - 1);
+        assertTrue(last.text.contains("Unequipped Iron Sword"), "Log reports unequip accurately");
+        clickInventoryActionButton(panel, 1024, 720);
+        assertTrue(player.getEquippedWeapon() == sword, "Same mouse button re-equips sword");
+
+        tapKey(panel, KeyEvent.VK_DOWN);
+        assertEquals(2, ctrl.getSelectedInventoryIndex(), "Down follows display order to armor");
+        tapKey(panel, KeyEvent.VK_ENTER);
+        assertTrue(player.getEquippedArmor() == armor, "Enter equips armor");
+        assertEquals(2, player.getDefense(), "Armor adds DEF");
+        tapKey(panel, KeyEvent.VK_SPACE);
+        assertTrue(player.getEquippedArmor() == null, "Space unequips armor");
+        assertEquals(0, player.getDefense(), "Removing armor restores DEF 0");
+        assertTrue(player.getEquippedWeapon() == sword, "Removing armor preserves weapon");
+        tapKey(panel, KeyEvent.VK_3);
+        clickInventoryActionButton(panel, 1440, 900);
+        assertTrue(player.getEquippedArmor() == null, "Mouse also unequips armor");
+        assertEquals(9, player.getInventory().size(), "Repeated toggles preserve every item");
+
+        ctrl.selectInventoryIndex(expectedOrder.get(0));
+        for (int position = 0; position < expectedOrder.size(); position++) {
+            int selected = expectedOrder.get(position);
+            assertEquals(selected, ctrl.getSelectedInventoryIndex(), "Keyboard visits grouped item " + position);
+            for (int[] size : new int[][]{{1024, 720}, {1440, 900}}) {
+                renderPanel(panel, size[0], size[1]);
+                boolean visible = false;
+                for (OverlayRenderer.HitRegion hit : inventoryHitRegions(ctrl, size[0], size[1])) {
+                    if (hit.onDoubleClick == null) continue;
+                    hit.onClick.run();
+                    if (ctrl.getSelectedInventoryIndex() == selected) {
+                        visible = hit.bounds.height == 34;
+                        break;
+                    }
+                }
+                ctrl.selectInventoryIndex(selected);
+                assertTrue(visible, "Selected item is fully visible and clickable at " + size[0] + "x" + size[1]);
+            }
+            if (position < expectedOrder.size() - 1) tapKey(panel, KeyEvent.VK_DOWN);
+        }
+        tapKey(panel, KeyEvent.VK_DOWN);
+        assertEquals(7, ctrl.getSelectedInventoryIndex(), "Down stops at final grouped item");
+        tapKey(panel, KeyEvent.VK_UP);
+        assertEquals(5, ctrl.getSelectedInventoryIndex(), "Up reverses grouped order");
+
+        // Grouping must not redirect numeric potion/key actions to a different item.
+        tapKey(panel, KeyEvent.VK_2);
+        assertEquals(1, player.countKeys("silver"), "Inspecting grouped key does not consume it");
+        tapKey(panel, KeyEvent.VK_1);
+        assertEquals(9, player.getInventory().size(), "Full-HP potion is still preserved");
+        player.takeDamage(6);
+        tapKey(panel, KeyEvent.VK_1);
+        assertEquals(20, player.getHp(), "Numeric potion slot still heals correctly");
+        assertEquals(8, player.getInventory().size(), "Potion use consumes exactly one item");
+        assertTrue(player.getEquippedWeapon() == sword, "Consuming potion preserves equipped sword");
+        assertTrue(ctrl.getSelectedInventoryIndex() < player.getInventory().size(), "Selection remains valid after consumption");
+    }
+
+    private static List<OverlayRenderer.HitRegion> inventoryHitRegions(GameController ctrl, int w, int h) {
+        List<OverlayRenderer.HitRegion> hits = new ArrayList<>();
+        BufferedImage image = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D graphics = image.createGraphics();
+        try {
+            new OverlayRenderer().paintOverlay(graphics, w, h, ctrl, null, hits);
+        } finally {
+            graphics.dispose();
+        }
+        return hits;
+    }
+
+    private static void clickInventoryActionButton(GamePanel panel, int w, int h) {
+        renderPanel(panel, w, h);
+        OverlayRenderer.HitRegion button = null;
+        for (OverlayRenderer.HitRegion hit : inventoryHitRegions(panel.getController(), w, h)) {
+            if (hit.bounds.getCenterX() >= w / 2 && (button == null || hit.bounds.width > button.bounds.width)) button = hit;
+        }
+        assertTrue(button != null, "Selected inventory item has a clickable action button");
+        panel.dispatchEvent(new MouseEvent(panel, MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(),
+                0, (int) button.bounds.getCenterX(), (int) button.bounds.getCenterY(), 1, false, MouseEvent.BUTTON1));
     }
 
     // =========================================================================

@@ -33,17 +33,17 @@ glyph art ของฉากไม่ผ่านการแทนฟอนต�
 
 ## HUD และข้อความ
 
-- มุมขวาบนมีข้อความ `[I] Inventory [M] Map [F3] Log` เท่านั้น
-- HUD ล่างมี HP สีแดง EXP สีฟ้า Level และสถานะอุปกรณ์ที่จำเป็น
+- มุมขวาบนเรียง `Skill [E] [I] Inventory [M] Map [F3] Log` โดย Skill อยู่หน้า Inventory
+- HUD ล่างเรียง HP สีแดง → Mana สีขาว → Level/EXP สีฟ้า → สถานะอุปกรณ์ ATK ที่มีบัฟแสดงแยก เช่น `ATK 8 (+5)`
 - ไม่มี F1 Help, J Log, ปุ่ม Menu ที่แถบบน หรือคำใบ้ W Move / A/D Turn ที่มุมล่าง
 - ข้อความเหตุการณ์สั้นแสดงตามจังหวะ; ข้อความย้อนหลังเปิด F3 Log
 - คำอธิบายของ/สถิติวางใน Inventory เมื่อเลือกของ ส่วนคำสั่งโต้ตอบแสดงเมื่อมีเป้าหมายตรงหน้า
 - Map มีแค่ชื่อชั้น พื้นที่สำรวจ และตำแหน่ง/ทิศผู้เล่น ไม่ใส่ legend พิกัด จำนวนช่อง ไอเทม มอน และสถานะประตูเพิ่ม
 
-Inventory/Log/Pause เป็น overlay เปิดเมื่อใช้ ลดกรอบตกแต่งและป้ายซ้ำ ข้อความเกมเป็นภาษาอังกฤษ
+Skill/Inventory/Log/Pause เป็น overlay เปิดเมื่อใช้ ลดกรอบตกแต่งและป้ายซ้ำ ข้อความเกมเป็นภาษาอังกฤษ หน้า Skill แสดงสถิติ/WP และหลอด HP/Mana ด้านบน รายการ Active/Locked ด้านซ้าย และ Detail พร้อม Unlock/Use/In Use ด้านขวา สกิลที่ Level ไม่ถึงไม่ปรากฏ และ `[NEW]` หายเมื่อผู้เล่นเลือกดู Detail เท่านั้น
 
 ## การตรวจงานภาพ
 
-`Build.ps1` รัน SwingVerification และ MonsterVisualVerifier ชุดตรวจมอนดู 202 เฟรมขณะเข้าใกล้และบันทึกภาพใน `build/monster-visual-previews/` ผลที่รับได้ต้องไม่มีการหดกระโดด การแก้ art/กล้องต้องตรวจทั้งขนาดต่อเนื่อง การบังกับผนัง/ประตู และจุดยืน
+`Build.ps1` รัน SwingVerification, ManaSkillVerification และ MonsterVisualVerifier ชุดตรวจมอนดู 202 เฟรมขณะเข้าใกล้และบันทึกภาพใน `build/monster-visual-previews/` ผลที่รับได้ต้องไม่มีการหดกระโดด การแก้ art/กล้องต้องตรวจทั้งขนาดต่อเนื่อง การบังกับผนัง/ประตู และจุดยืน `ManaSkillVerification <output-directory>` ใช้บันทึกภาพสถานะ Skill/HUD จาก renderer จริงได้
 
 ตรวจด้วยมือเพิ่มเติมเรื่องอ่านทางออก ทางแยก มอน ตัวเลข และเวลาแอนิเมชัน ดูงานค้างใน [CHECKLIST](CHECKLIST.md) รูป layout Terminal เก่า 120×40/160×50 ถูกถอดจาก docs แล้ว; ตัว Terminal เป็น frontend รอง ไม่ใช่แบบอ้างอิงของ Swing

@@ -20,7 +20,8 @@ public class Weapon extends Item {
     @Override
     public String useFromInventory(Player player) {
         if (player.getEquippedWeapon() == this) {
-            return getName() + " is already equipped.";
+            player.equipWeapon(null);
+            return "Unequipped " + getName() + " (total ATK " + player.getAttack() + ").";
         }
         player.equipWeapon(this);
         return "Equipped " + getName() + " (ATK +" + attackBonus + ", total ATK " + player.getAttack() + ").";

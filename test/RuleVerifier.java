@@ -40,7 +40,7 @@ public class RuleVerifier {
         assertTrue(p.getInventory().isEmpty(), "Start inventory empty");
         assertTrue(p.getEquippedWeapon() == null, "No starting weapon");
         assertTrue(p.getEquippedArmor() == null, "No starting armor");
-        assertEquals(9, m.countRemainingFloorItems(), "9 floor items total (sword, armor, 4 potions, 3 keys)");
+        assertEquals(11, m.countRemainingFloorItems(), "11 floor items (sword, armor, 4 HP potions, 2 Mana potions, 3 keys)");
         assertEquals(3, m.getDoors().size(), "3 locked doors");
         assertEquals(6, m.getEnemies().size(), "6 goblins");
     }
@@ -101,10 +101,17 @@ public class RuleVerifier {
         assertEquals(2, p.getAttack(), "ATK still 2 before equipping");
 
         String frameBeforeEquip = String.join("\n", renderer.render(g, RenderSize.LARGE));
-        // Equip sword twice -> idempotent, no bonus stacking
-        runCommands(g, "I", "2", "2", "0");
+        // The same inventory slot toggles equipment without consuming the item.
+        runCommands(g, "I", "2");
         assertEquals("Iron Sword", p.getEquippedWeapon().getName(), "Iron Sword equipped");
-        assertEquals(7, p.getAttack(), "ATK = 2 + 5 (no stacking on re-equip)");
+        assertEquals(7, p.getAttack(), "ATK = 2 + 5 while equipped");
+        g.handleCommand("2");
+        assertTrue(p.getEquippedWeapon() == null, "Same slot unequips Iron Sword");
+        assertEquals(2, p.getAttack(), "Unequipping restores base ATK");
+        assertEquals(2, p.getInventory().size(), "Unequipped sword stays in inventory");
+        assertTrue(g.getLastMessage().contains("Unequipped Iron Sword"), "Core reports unequip");
+        runCommands(g, "2", "0");
+        assertEquals(7, p.getAttack(), "Re-equipping applies the bonus once");
         String frameAfterEquip = String.join("\n", renderer.render(g, RenderSize.LARGE));
         assertFalse(frameBeforeEquip.equals(frameAfterEquip), "Equipped sword updates rendered view/HUD");
 
@@ -134,8 +141,15 @@ public class RuleVerifier {
         runCommands(g, "A", "W", "W", "D", "W", "W", "W", "W", "W");
         assertEquals(8, p.getX(), "At armor X");
         assertEquals(13, p.getY(), "At armor Y");
-        runCommands(g, "I", "2", "2", "0"); // equip Leather Armor twice (idempotent, DEF 2)
-        assertEquals(2, p.getDefense(), "DEF = 2 (no stacking)");
+        runCommands(g, "I", "2");
+        assertEquals(2, p.getDefense(), "Leather Armor gives DEF 2");
+        g.handleCommand("2");
+        assertTrue(p.getEquippedArmor() == null, "Same slot unequips Leather Armor");
+        assertEquals(0, p.getDefense(), "Unequipping restores DEF 0");
+        assertEquals(7, p.getAttack(), "Removing armor preserves equipped weapon");
+        assertEquals(2, p.getInventory().size(), "Unequipped armor stays in inventory");
+        runCommands(g, "2", "0");
+        assertEquals(2, p.getDefense(), "Re-equipping armor applies the bonus once");
 
         // Go to Copper Door (11,7) BEFORE getting Copper Key:
         // From (8,13) EAST -> D(SOUTH), W(8,14), A(EAST), W(9,14), A(NORTH), W*7(9,7), D(EAST), W(10,7)
@@ -284,7 +298,7 @@ public class RuleVerifier {
             assertTrue(mapJoined.contains("24 "), size.getLabel() + " MAP shows row 24");
             assertTrue(mapJoined.contains("@^/>/v/< You | ?? Unknown | ## Wall | K/L/M Locked | / Open | g Goblin"),
                     size.getLabel() + " MAP legend line 1 fits without truncation");
-            assertTrue(mapJoined.contains("> Stairs | W Sword | A Armor | ! Potion | k/l/m Keys | M/0 Back | Q Quit"),
+            assertTrue(mapJoined.contains("> Stairs | W Sword | A Armor | ! HP / ? Mana | k/l/m Keys | M/0 Back | Q Quit"),
                     size.getLabel() + " MAP legend line 2 fits without truncation");
             g.handleCommand("M");
         }

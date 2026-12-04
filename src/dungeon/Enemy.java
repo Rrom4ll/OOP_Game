@@ -8,9 +8,14 @@ public class Enemy {
     private int hp;
     private final int attack;
     private final int expReward;
+    private final int wpReward;
     private boolean rewardGranted;
 
     public Enemy(int x, int y, String name, int maxHp, int attack, int expReward) {
+        this(x, y, name, maxHp, attack, expReward, 1);
+    }
+
+    public Enemy(int x, int y, String name, int maxHp, int attack, int expReward, int wpReward) {
         this.x = x;
         this.y = y;
         this.name = name;
@@ -18,6 +23,7 @@ public class Enemy {
         this.hp = maxHp;
         this.attack = attack;
         this.expReward = expReward;
+        this.wpReward = Math.max(0, wpReward);
         this.rewardGranted = false;
     }
 
@@ -49,6 +55,17 @@ public class Enemy {
         return expReward;
     }
 
+    public int getWpReward() { return wpReward; }
+
+    public record Reward(int exp, int wp) {}
+
+    /** Claims both resources atomically, at most once for each defeated enemy. */
+    public Reward claimReward() {
+        if (isAlive() || rewardGranted) return new Reward(0, 0);
+        rewardGranted = true;
+        return new Reward(expReward, wpReward);
+    }
+
     public boolean isAlive() {
         return hp > 0;
     }
@@ -66,10 +83,6 @@ public class Enemy {
     }
 
     public int claimExpReward() {
-        if (isAlive() || rewardGranted) {
-            return 0;
-        }
-        rewardGranted = true;
-        return expReward;
+        return claimReward().exp();
     }
 }
