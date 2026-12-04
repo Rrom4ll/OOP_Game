@@ -1,0 +1,849 @@
+package dungeon.swing;
+
+import dungeon.Armor;
+import dungeon.Direction;
+import dungeon.Door;
+import dungeon.DungeonMap;
+import dungeon.Enemy;
+import dungeon.Game;
+import dungeon.GameMode;
+import dungeon.Item;
+import dungeon.KeyItem;
+import dungeon.Player;
+import dungeon.Potion;
+import dungeon.Weapon;
+
+import java.awt.Color;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Coordinates the core {@link Game} model, {@link GameAnimator}, {@link MessageFeed},
+ * {@link OverlayMode}, and anti-repeat keyboard/mouse UI inputs.
+ */
+public final class GameController implements GameAnimator.BeatListener {
+
+    public static final class ContextHint {
+        public final String title;
+        public final String actionText;
+        public final Color accentColor;
+
+        public ContextHint(String title, String actionText, Color accentColor) {
+            this.title = title;
+            this.actionText = actionText;
+            this.accentColor = accentColor;
+        }
+    }
+
+    public static final int PAUSE_OPTION_COUNT = 3;
+
+    private final Game game;
+    private final Presentation presentation;
+    private final GameAnimator animator;
+    private final MessageFeed feed;
+    private final Set<String> heldKeys = new HashSet<>();
+
+    private OverlayMode overlay = OverlayMode.NONE;
+    private int selectedInventoryIndex = 0;
+    private int pauseSelectionIndex = 0;
+    private int journalScrollFromBottom = 0;
+    private String lastInventoryFeedback = "";
+
+    private boolean quitRequested = false;
+    private Runnable quitHandler;
+    private ActionOutcome lastOutcome;
+
+    public GameController() {
+        this(new Game());
+    }
+
+    public GameController(Game game) {
+        this.game = game;
+        this.presentation = new Presentation();
+        this.animator = new GameAnimator(this.presentation);
+        this.feed = new MessageFeed();
+        this.animator.setBeatListener(this);
+        initializeSessionState();
+    }
+
+    private void initializeSessionState() {
+        animator.syncImmediately(game);
+        overlay = OverlayMode.NONE;
+        selectedInventoryIndex = 0;
+        pauseSelectionIndex = 0;
+        journalScrollFromBottom = 0;
+        lastInventoryFeedback = "";
+        feed.clear();
+        feed.recordJournalOnly(
+                "Entered Floor 1: The Sunken Ward. Reach the stairs down at (28, 3).",
+                MessageFeed.Kind.INFO,
+                0
+        );
+    }
+
+    public Game getGame() {
+        return game;
+    }
+
+    public Presentation getPresentation() {
+        return presentation;
+    }
+
+    public GameAnimator getAnimator() {
+        return animator;
+    }
+
+    public MessageFeed getMessageFeed() {
+        return feed;
+    }
+
+    public OverlayMode getOverlay() {
+        return overlay;
+    }
+
+    public int getSelectedInventoryIndex() {
+        clampInventorySelection();
+        return selectedInventoryIndex;
+    }
+
+    public int getPauseSelectionIndex() {
+        return pauseSelectionIndex;
+    }
+
+    public int getJournalScrollFromBottom() {
+        return journalScrollFromBottom;
+    }
+
+    public String getLastInventoryFeedback() {
+        return lastInventoryFeedback;
+    }
+
+    public ActionOutcome getLastOutcome() {
+        return lastOutcome;
+    }
+
+    public boolean isQuitRequested() {
+        return quitRequested;
+    }
+
+    public int getHeldKeyCount() {
+        return heldKeys.size();
+    }
+
+    public boolean isKeyHeld(String keyId) {
+        return heldKeys.contains(keyId);
+    }
+
+    public void setQuitHandler(Runnable quitHandler) {
+        this.quitHandler = quitHandler;
+    }
+
+    /**
+     * Handles a logical key press with strict anti-repeat gating:
+     * repeated key-down events for an already-held key are ignored until released.
+     */
+    public boolean onKeyPressed(String keyId) {
+        if (keyId == null || keyId.isEmpty()) {
+            return false;
+        }
+        if (!heldKeys.add(keyId)) {
+            return false;
+        }
+        return dispatchKey(keyId);
+    }
+
+    public void onKeyReleased(String keyId) {
+        if (keyId != null) {
+            heldKeys.remove(keyId);
+        }
+    }
+
+    public void clearHeldKeys() {
+        heldKeys.clear();
+    }
+
+    /**
+     * Dispatches a single non-repeating key action according to the active overlay and animation lock.
+     */
+    public boolean dispatchKey(String keyId) {
+        if ("Q".equals(keyId)) {
+            requestQuit();
+            return true;
+        }
+
+        // Never queue or accept gameplay actions while an animation sequence is in flight.
+        if (animator.isInputLocked()) {
+            return false;
+        }
+
+        syncEndOverlayIfReady();
+
+        switch (overlay) {
+            case VICTORY:
+            case GAME_OVER:
+                if ("R".equals(keyId)) {
+                    restartGame();
+                    return true;
+                }
+                return false;
+
+            case INVENTORY:
+                return handleInventoryKey(keyId);
+
+            case MAP:
+                if ("M".equals(keyId) || "0".equals(keyId) || "ESCAPE".equals(keyId)) {
+                    closeOverlay();
+                    return true;
+                }
+                return false;
+
+            case JOURNAL:
+                return handleJournalKey(keyId);
+
+            case PAUSE:
+                return handlePauseKey(keyId);
+
+            case NONE:
+            default:
+                return handleExploreKey(keyId);
+        }
+    }
+
+    private boolean handleExploreKey(String keyId) {
+        switch (keyId) {
+            case "W":
+            case "A":
+            case "D":
+                executeCoreAction(keyId);
+                return true;
+            case "I":
+                openInventory();
+                return true;
+            case "M":
+                openMap();
+                return true;
+            case "F3":
+                openJournal();
+                return true;
+            case "ESCAPE":
+                openPause();
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private boolean handleInventoryKey(String keyId) {
+        if ("0".equals(keyId) || "ESCAPE".equals(keyId) || "I".equals(keyId)) {
+            closeOverlay();
+            return true;
+        }
+        if ("UP".equals(keyId)) {
+            moveInventorySelection(-1);
+            return true;
+        }
+        if ("DOWN".equals(keyId)) {
+            moveInventorySelection(1);
+            return true;
+        }
+        if ("ENTER".equals(keyId) || "SPACE".equals(keyId)) {
+            useSelectedInventoryItem();
+            return true;
+        }
+        if (keyId.length() == 1 && keyId.charAt(0) >= '1' && keyId.charAt(0) <= '9') {
+            int slot = keyId.charAt(0) - '0';
+            useInventorySlot(slot);
+            return true;
+        }
+        return false;
+    }
+
+    private boolean handleJournalKey(String keyId) {
+        if ("F3".equals(keyId) || "0".equals(keyId) || "ESCAPE".equals(keyId)) {
+            closeOverlay();
+            return true;
+        }
+        if ("UP".equals(keyId)) {
+            scrollJournal(1);
+            return true;
+        }
+        if ("DOWN".equals(keyId)) {
+            scrollJournal(-1);
+            return true;
+        }
+        if ("PAGE_UP".equals(keyId)) {
+            scrollJournal(8);
+            return true;
+        }
+        if ("PAGE_DOWN".equals(keyId)) {
+            scrollJournal(-8);
+            return true;
+        }
+        return false;
+    }
+
+    private boolean handlePauseKey(String keyId) {
+        if ("ESCAPE".equals(keyId)) {
+            closeOverlay();
+            return true;
+        }
+        if ("UP".equals(keyId)) {
+            pauseSelectionIndex = (pauseSelectionIndex + PAUSE_OPTION_COUNT - 1) % PAUSE_OPTION_COUNT;
+            return true;
+        }
+        if ("DOWN".equals(keyId)) {
+            pauseSelectionIndex = (pauseSelectionIndex + 1) % PAUSE_OPTION_COUNT;
+            return true;
+        }
+        if ("ENTER".equals(keyId) || "SPACE".equals(keyId)) {
+            activatePauseOption(pauseSelectionIndex);
+            return true;
+        }
+        return false;
+    }
+
+    public void activatePauseOption(int index) {
+        if (overlay != OverlayMode.PAUSE) {
+            return;
+        }
+        switch (index) {
+            case 0:
+                closeOverlay();
+                break;
+            case 1:
+                restartGame();
+                break;
+            case 2:
+                requestQuit();
+                break;
+            default:
+                break;
+        }
+    }
+
+    public void setPauseSelectionIndex(int index) {
+        if (index >= 0 && index < PAUSE_OPTION_COUNT) {
+            pauseSelectionIndex = index;
+        }
+    }
+
+    // ---- HUD / Overlay navigation methods (shared by keyboard & mouse) ----
+
+    public void toggleOverlay(OverlayMode target) {
+        if (animator.isInputLocked()) {
+            return;
+        }
+        if (overlay == OverlayMode.VICTORY || overlay == OverlayMode.GAME_OVER) {
+            return;
+        }
+        if (overlay == target) {
+            closeOverlay();
+            return;
+        }
+        switch (target) {
+            case INVENTORY:
+                openInventory();
+                break;
+            case MAP:
+                openMap();
+                break;
+            case JOURNAL:
+                openJournal();
+                break;
+            case PAUSE:
+                openPause();
+                break;
+            case NONE:
+                closeOverlay();
+                break;
+            default:
+                break;
+        }
+    }
+
+    public void openInventory() {
+        if (animator.isInputLocked() || isEndMode()) {
+            return;
+        }
+        ensureCoreExploreBeforeSwitching();
+        executeCoreAction("I");
+        if (game.getMode() == GameMode.INVENTORY) {
+            overlay = OverlayMode.INVENTORY;
+            lastInventoryFeedback = "";
+            clampInventorySelection();
+        }
+    }
+
+    public void openMap() {
+        if (animator.isInputLocked() || isEndMode()) {
+            return;
+        }
+        ensureCoreExploreBeforeSwitching();
+        executeCoreAction("M");
+        if (game.getMode() == GameMode.MAP) {
+            overlay = OverlayMode.MAP;
+        }
+    }
+
+    public void openJournal() {
+        if (animator.isInputLocked() || isEndMode()) {
+            return;
+        }
+        ensureCoreExploreBeforeSwitching();
+        journalScrollFromBottom = 0;
+        overlay = OverlayMode.JOURNAL;
+    }
+
+    public void openPause() {
+        if (animator.isInputLocked() || isEndMode()) {
+            return;
+        }
+        ensureCoreExploreBeforeSwitching();
+        pauseSelectionIndex = 0;
+        overlay = OverlayMode.PAUSE;
+    }
+
+    public void closeOverlay() {
+        if (overlay == OverlayMode.NONE || overlay == OverlayMode.VICTORY || overlay == OverlayMode.GAME_OVER) {
+            return;
+        }
+        if (game.getMode() == GameMode.INVENTORY || game.getMode() == GameMode.MAP) {
+            executeCoreAction("0");
+        }
+        overlay = OverlayMode.NONE;
+    }
+
+    private void ensureCoreExploreBeforeSwitching() {
+        if (game.getMode() == GameMode.INVENTORY || game.getMode() == GameMode.MAP) {
+            ActionOutcome.execute(game, "0");
+        }
+    }
+
+    private boolean isEndMode() {
+        GameMode m = game.getMode();
+        return m == GameMode.VICTORY || m == GameMode.GAME_OVER
+                || overlay == OverlayMode.VICTORY || overlay == OverlayMode.GAME_OVER;
+    }
+
+    public void selectInventoryIndex(int index) {
+        List<Item> inv = game.getPlayer().getInventory();
+        if (inv.isEmpty()) {
+            selectedInventoryIndex = 0;
+            return;
+        }
+        selectedInventoryIndex = Math.max(0, Math.min(inv.size() - 1, index));
+    }
+
+    public void moveInventorySelection(int delta) {
+        List<Item> inv = game.getPlayer().getInventory();
+        if (inv.isEmpty()) {
+            selectedInventoryIndex = 0;
+            return;
+        }
+        selectedInventoryIndex = Math.max(0, Math.min(inv.size() - 1, selectedInventoryIndex + delta));
+    }
+
+    public void useSelectedInventoryItem() {
+        if (overlay != OverlayMode.INVENTORY) {
+            return;
+        }
+        List<Item> inv = game.getPlayer().getInventory();
+        if (inv.isEmpty()) {
+            return;
+        }
+        clampInventorySelection();
+        useInventorySlot(selectedInventoryIndex + 1);
+    }
+
+    public void useInventorySlot(int oneBasedSlot) {
+        if (overlay != OverlayMode.INVENTORY || animator.isInputLocked()) {
+            return;
+        }
+        List<Item> inv = game.getPlayer().getInventory();
+        if (oneBasedSlot < 1 || oneBasedSlot > inv.size()) {
+            lastInventoryFeedback = inv.isEmpty()
+                    ? "Inventory is empty."
+                    : "No item in slot " + oneBasedSlot + ".";
+            return;
+        }
+        selectedInventoryIndex = oneBasedSlot - 1;
+        ActionOutcome outcome = executeCoreAction(String.valueOf(oneBasedSlot));
+        clampInventorySelection();
+        if (outcome != null && outcome.lastCoreMessage != null && !outcome.lastCoreMessage.isEmpty()) {
+            lastInventoryFeedback = outcome.lastCoreMessage;
+        }
+    }
+
+    private void clampInventorySelection() {
+        int size = game.getPlayer().getInventory().size();
+        if (size <= 0) {
+            selectedInventoryIndex = 0;
+        } else if (selectedInventoryIndex >= size) {
+            selectedInventoryIndex = size - 1;
+        } else if (selectedInventoryIndex < 0) {
+            selectedInventoryIndex = 0;
+        }
+    }
+
+    public void scrollJournal(int deltaUp) {
+        int maxScroll = Math.max(0, feed.getJournalEntries().size() - 1);
+        journalScrollFromBottom = Math.max(0, Math.min(maxScroll, journalScrollFromBottom + deltaUp));
+    }
+
+    public void restartGame() {
+        if (animator.isInputLocked()) {
+            return;
+        }
+        if (game.getMode() == GameMode.VICTORY || game.getMode() == GameMode.GAME_OVER) {
+            ActionOutcome outcome = ActionOutcome.execute(game, "R");
+            lastOutcome = outcome;
+        } else {
+            game.reset();
+            lastOutcome = null;
+        }
+        clearHeldKeys();
+        initializeSessionState();
+    }
+
+    public void requestQuit() {
+        quitRequested = true;
+        if (game.isRunning()) {
+            ActionOutcome.execute(game, "Q");
+        }
+        if (quitHandler != null) {
+            quitHandler.run();
+        }
+    }
+
+    /**
+     * Executes a single core command via {@link ActionOutcome#execute(Game, String)},
+     * triggers view animations, and posts typed notifications.
+     */
+    public ActionOutcome executeCoreAction(String cmd) {
+        ActionOutcome outcome = ActionOutcome.execute(game, cmd);
+        lastOutcome = outcome;
+
+        if (!outcome.stillRunning) {
+            quitRequested = true;
+            if (quitHandler != null) {
+                quitHandler.run();
+            }
+            return outcome;
+        }
+
+        animator.startOutcome(outcome, game);
+        recordOutcomeMessages(outcome);
+        return outcome;
+    }
+
+    private void recordOutcomeMessages(ActionOutcome o) {
+        int turn = game.getCommandCount();
+        switch (o.type) {
+            case MOVED:
+                if (o.pickedItem != null) {
+                    MessageFeed.Kind kind = kindForItem(o.pickedItem);
+                    String msg;
+                    if (o.pickedItem instanceof Weapon || o.pickedItem instanceof Armor) {
+                        msg = "Picked up " + o.pickedItem.getName() + " (" + o.pickedItem.getSummary()
+                                + "). Press I to equip.";
+                    } else {
+                        msg = "Picked up " + o.pickedItem.getName() + " (" + o.pickedItem.getSummary() + ").";
+                    }
+                    feed.post(msg, kind, turn);
+                }
+                if (o.reachedStairs) {
+                    feed.post("You descend the stairs. Floor 1 complete!", MessageFeed.Kind.VICTORY, turn);
+                } else if (o.nowFacingStairs) {
+                    feed.post("Stairs down ahead. Press W to descend (no return).", MessageFeed.Kind.KEY_GOLD, turn);
+                }
+                break;
+
+            case TURNED_LEFT:
+            case TURNED_RIGHT:
+                if (o.nowFacingStairs) {
+                    feed.post("Stairs down ahead. Press W to descend (no return).", MessageFeed.Kind.KEY_GOLD, turn);
+                }
+                break;
+
+            case DOOR_UNLOCKED:
+                feed.post(
+                        "Unlocked " + o.doorName + " with " + ActionOutcome.capitalize(o.doorRequiredKeyType)
+                                + " Key. Path ahead is open.",
+                        MessageFeed.Kind.KEY_GOLD,
+                        turn
+                );
+                break;
+
+            case DOOR_LOCKED:
+                feed.post(
+                        o.doorName + " is locked. Requires " + ActionOutcome.capitalize(o.doorRequiredKeyType) + " Key.",
+                        MessageFeed.Kind.WARNING,
+                        turn
+                );
+                break;
+
+            case BUMPED_WALL:
+                feed.addToastOnly("A stone wall blocks your path.", MessageFeed.Kind.INFO, turn);
+                break;
+
+            case COMBAT:
+                String attackVerb = o.armedStrike ? "You slash " : "You strike ";
+                if (!o.enemyDefeated) {
+                    feed.post(
+                            attackVerb + o.enemyName + " for " + o.enemyDamageDealt
+                                    + " damage (" + o.enemyAfterHp + "/" + o.enemyMaxHp + " HP).",
+                            MessageFeed.Kind.COMBAT_HIT,
+                            turn
+                    );
+                } else {
+                    // Defeat toast + EXP + level-up fire on the enemy death beat so timing matches visuals.
+                    feed.recordJournalOnly(
+                            attackVerb + o.enemyName + " for " + o.enemyDamageDealt + " damage!",
+                            MessageFeed.Kind.COMBAT_HIT,
+                            turn
+                    );
+                }
+                break;
+
+            case INVENTORY_ACTION:
+                if (o.usedItem != null) {
+                    if (o.hpHealed > 0) {
+                        feed.post(
+                                "Used " + o.usedItem.getName() + ". Restored +" + o.hpHealed
+                                        + " HP (" + o.afterHp + "/" + o.afterMaxHp + ").",
+                                MessageFeed.Kind.HEAL,
+                                turn
+                        );
+                    } else if (o.potionSkippedFullHp) {
+                        feed.post(
+                                "HP is already full (" + o.afterHp + "/" + o.afterMaxHp
+                                        + "). " + o.usedItem.getName() + " was not consumed.",
+                                MessageFeed.Kind.WARNING,
+                                turn
+                        );
+                    } else if (o.weaponChanged) {
+                        feed.post(
+                                "Equipped " + o.usedItem.getName() + " (" + o.usedItem.getSummary()
+                                        + ", Total ATK " + o.afterAttack + ").",
+                                MessageFeed.Kind.EQUIP,
+                                turn
+                        );
+                    } else if (o.armorChanged) {
+                        feed.post(
+                                "Equipped " + o.usedItem.getName() + " (" + o.usedItem.getSummary()
+                                        + ", Total DEF " + o.afterDefense + ").",
+                                MessageFeed.Kind.EQUIP,
+                                turn
+                        );
+                    } else if (o.alreadyEquipped) {
+                        feed.addToastOnly(o.usedItem.getName() + " is already equipped.", MessageFeed.Kind.INFO, turn);
+                    } else if (o.usedItem instanceof KeyItem) {
+                        KeyItem key = (KeyItem) o.usedItem;
+                        feed.post(
+                                key.getName() + ": Face the " + key.getDoorName() + " and press W to unlock.",
+                                MessageFeed.Kind.KEY_GOLD,
+                                turn
+                        );
+                    }
+                }
+                break;
+
+            default:
+                break;
+        }
+    }
+
+    private static MessageFeed.Kind kindForItem(Item item) {
+        if (item instanceof KeyItem) {
+            return MessageFeed.Kind.KEY_GOLD;
+        }
+        if (item instanceof Potion) {
+            return MessageFeed.Kind.HEAL;
+        }
+        return MessageFeed.Kind.EQUIP;
+    }
+
+    // ---- GameAnimator.BeatListener ----
+
+    @Override
+    public void onEnemyDefeatedBeat(ActionOutcome o) {
+        int turn = game.getCommandCount();
+        feed.post(
+                "Defeated " + o.enemyName + "! (+" + o.expGained + " EXP)",
+                MessageFeed.Kind.EXP,
+                turn
+        );
+        if (o.levelsGained > 0) {
+            feed.post(
+                    "LEVEL UP! Reached Level " + o.afterLevel
+                            + " (Max HP " + o.afterMaxHp + ", ATK " + o.afterAttack
+                            + ", current HP " + o.afterHp + ").",
+                    MessageFeed.Kind.KEY_GOLD,
+                    turn
+            );
+        }
+    }
+
+    @Override
+    public void onPlayerCounterattackBeat(ActionOutcome o) {
+        int turn = game.getCommandCount();
+        feed.post(
+                o.enemyName + " counterattacks for " + o.playerDamageTaken
+                        + " damage (HP: " + o.afterHp + "/" + o.afterMaxHp + ").",
+                MessageFeed.Kind.COMBAT_HURT,
+                turn
+        );
+        if (o.playerDefeated) {
+            feed.post(
+                    "You have fallen in the Sunken Ward. Press R to restart or Q to quit.",
+                    MessageFeed.Kind.GAME_OVER,
+                    turn
+            );
+        }
+    }
+
+    @Override
+    public void onAnimationSequenceFinished(ActionOutcome outcome) {
+        syncEndOverlayIfReady();
+    }
+
+    private void syncEndOverlayIfReady() {
+        if (animator.isEndOverlayReady(game)) {
+            if (game.getMode() == GameMode.VICTORY) {
+                overlay = OverlayMode.VICTORY;
+            } else if (game.getMode() == GameMode.GAME_OVER) {
+                overlay = OverlayMode.GAME_OVER;
+            }
+        }
+    }
+
+    /**
+     * Advances animation and toast timers by dtSeconds (called from Swing Timer or headless tests).
+     */
+    public void tick(double dtSeconds) {
+        animator.update(dtSeconds, game);
+        feed.update(dtSeconds);
+        syncEndOverlayIfReady();
+    }
+
+    /**
+     * Completes all currently active animations immediately (headless verification helper).
+     */
+    public void completeAnimations() {
+        animator.completeAnimations(game);
+        syncEndOverlayIfReady();
+    }
+
+    /**
+     * Returns a typed contextual target hint for the tile immediately ahead of the player,
+     * or {@code null} if nothing interactive is directly in front.
+     */
+    public ContextHint getFrontContextHint() {
+        if (overlay != OverlayMode.NONE || game.getMode() != GameMode.EXPLORE || animator.isAnimating()) {
+            return null;
+        }
+        Player player = game.getPlayer();
+        DungeonMap map = game.getMap();
+        Direction dir = player.getDirection();
+        int fx = player.getX() + dir.getDx();
+        int fy = player.getY() + dir.getDy();
+
+        if (!map.inBounds(fx, fy)) {
+            return null;
+        }
+
+        Enemy enemy = map.getLivingEnemyAt(fx, fy);
+        if (enemy != null) {
+            String hint = player.getEquippedWeapon() != null
+                    ? "[W] Attack with " + player.getEquippedWeapon().getName()
+                    : "[W] Strike unarmed (ATK " + player.getAttack() + ")";
+            return new ContextHint(
+                    enemy.getName() + " (" + enemy.getHp() + "/" + enemy.getMaxHp() + " HP)",
+                    hint,
+                    UiTheme.ACCENT_RED
+            );
+        }
+
+        Door door = map.getDoorAt(fx, fy);
+        if (door != null) {
+            if (!door.isOpen()) {
+                KeyItem key = player.findKey(door.getRequiredKeyType());
+                if (key != null) {
+                    return new ContextHint(
+                            door.getName() + " (Locked)",
+                            "[W] Unlock with " + key.getName(),
+                            UiTheme.ACCENT_GOLD
+                    );
+                }
+                return new ContextHint(
+                        door.getName() + " (Locked)",
+                        "Requires " + ActionOutcome.capitalize(door.getRequiredKeyType()) + " Key",
+                        UiTheme.ACCENT_AMBER
+                );
+            }
+            return new ContextHint(
+                    door.getName() + " (Open)",
+                    "[W] Step through",
+                    UiTheme.TEXT_SECONDARY
+            );
+        }
+
+        if (map.isStairs(fx, fy)) {
+            return new ContextHint(
+                    "Stairs to Floor 2",
+                    "[W] Descend (No return)",
+                    UiTheme.ACCENT_GOLD
+            );
+        }
+
+        Item floorItem = map.getFloorItemAt(fx, fy);
+        if (floorItem != null) {
+            Color accent = (floorItem instanceof KeyItem) ? UiTheme.ACCENT_GOLD
+                    : (floorItem instanceof Potion) ? UiTheme.ACCENT_GREEN
+                    : UiTheme.ACCENT_CYAN;
+            return new ContextHint(
+                    floorItem.getName() + " (" + floorItem.getSummary() + ")",
+                    "[W] Step forward to pick up",
+                    accent
+            );
+        }
+
+        return null;
+    }
+
+    /**
+     * Returns an accurate, core-faithful detail description for an inventory item.
+     */
+    public String describeItemDetails(Item item) {
+        Player p = game.getPlayer();
+        if (item instanceof Weapon) {
+            Weapon w = (Weapon) item;
+            boolean eq = p.getEquippedWeapon() == w;
+            int projected = p.getBaseAttack() + w.getAttackBonus();
+            return "Raises Attack by +" + w.getAttackBonus() + " (Total ATK: " + projected + "). "
+                    + "Drawn in your right hand only while equipped."
+                    + (eq ? " Currently equipped." : " Not equipped.");
+        }
+        if (item instanceof Armor) {
+            Armor a = (Armor) item;
+            boolean eq = p.getEquippedArmor() == a;
+            return "Raises Defense by +" + a.getDefenseBonus() + " (Total DEF: " + a.getDefenseBonus() + "), "
+                    + "reducing surviving enemy counterattacks (minimum 1 damage)."
+                    + (eq ? " Currently equipped." : " Not equipped.");
+        }
+        if (item instanceof Potion) {
+            Potion pot = (Potion) item;
+            String hpNote = p.getHp() >= p.getMaxHp()
+                    ? "Your HP is already full (" + p.getHp() + "/" + p.getMaxHp() + "); drinking now will not consume it."
+                    : "Your HP is " + p.getHp() + "/" + p.getMaxHp() + ".";
+            return "Restores up to " + pot.getHealAmount() + " HP, capped at Max HP. Consumed on use. " + hpNote;
+        }
+        if (item instanceof KeyItem) {
+            KeyItem key = (KeyItem) item;
+            return "Unlocks the " + key.getDoorName() + ". Face the locked door and press W to unlock it "
+                    + "(consumed when unlocking). Inspecting in Inventory does not consume the key.";
+        }
+        return item.getSummary();
+    }
+}

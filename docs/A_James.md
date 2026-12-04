@@ -1,159 +1,33 @@
-# A (James)
+# James — โลกเกม ภาพ และการรวมระบบ
 
-Branch: `feat/world-view`
+ความรับผิดชอบของ A (James) หลังนำ Swing v2 เป็นฐานหลัก; สถานะนี้บอกว่าระบบมีแล้ว ไม่ใช่การระบุว่า James เป็นผู้เขียนทุกไฟล์
 
-รับผิดชอบโลกเกม การควบคุม ภาพ ASCII หน้าจอทั้งหมด และการรวมงานเข้า main
+## ส่วนที่ดูแล
 
-อ่าน [กติกาเกม](GAME_DESIGN.md) และ [constructor/API ที่ใช้ร่วมกัน](PROJECT_PLAN.md) ก่อนเขียนส่วนเชื่อม งานของ Jezz อยู่ใน [B_Jezz](B_Jezz.md)
-
-## ไฟล์ที่ดูแล
-
-| ไฟล์ | หน้าที่ |
+| ส่วน | ไฟล์หลัก |
 |---|---|
-| Main.java | สร้าง Game และเริ่มโปรแกรม |
-| Game.java | คุมคำสั่ง สถานะ การเดิน/ตี/Inventory เปลี่ยนชั้น และจบเกม |
-| Dungeon.java | แผนที่ จุดเริ่ม ตำแหน่งของ/มอน/ประตู/บันได/ทางออก |
-| Door.java | matching key และสถานะล็อก/เปิด |
-| Key.java | สืบทอด Item เก็บ keyId และรายละเอียดกุญแจ |
-| AsciiRenderer.java | สร้างภาพฉากจากโลก ตำแหน่ง และทิศ |
-| TerminalDisplay.java | รับคำสั่ง พิมพ์ฉาก STATUS/CONTROLS/ENEMY/log และเมนู |
+| โลก/การเชื่อมกติกา | `src/dungeon/Game.java`, `DungeonMap.java`, `Direction.java`, `Door.java` |
+| ปุ่มและหน้าต่าง | `src/dungeon/swing/GameController.java`, `GameWindow.java`, `GamePanel.java` |
+| จังหวะภาพ | `ActionOutcome.java`, `GameAnimator.java`, `Presentation.java` ใน package dungeon.swing |
+| ภาพ ASCII/UI | `SceneRenderer.java`, `AsciiArt.java`, `OverlayRenderer.java`, `UiTheme.java` ใน package dungeon.swing |
+| รวมงาน/แพ็ก | `Build.ps1`, `launcher/`, `.github/workflows/verify.yml` |
 
-ดูแลอาร์ตทั้งหมด รวมกำแพง ประตู มอน ดาบ ของ และหน้าจอเริ่ม/แพ้/ชนะ
+Core กติกาอยู่ใน Game ส่วน renderer อ่านสถานะเพื่อวาด ห้ามหัก HP/เพิ่ม EXP จากเฟรมภาพ การเปลี่ยน API ของ Player/Item ต้องคุยกับ Jezz และอัปเดต PROJECT_PLAN
 
-## เริ่มทำอะไรก่อน
+## ฐานที่มีแล้ว
 
-1. เข้า feat/world-view จากฐาน main
-2. ออกแบบแผนที่ทดลองหนึ่งชั้นให้มีทางเดิน กำแพง และจุดเริ่ม
-3. ทดลองภาพ First Person จากสี่ทิศและกรอบ STATUS/CONTROLS
-4. ระหว่างนั้น Jezz ทำโครงหกคลาสและ Player/Item พื้นฐาน
-5. หลังฐาน Jezz เข้า main ให้นำ main เข้า branch ตัวเอง แล้วเชื่อม Game กับ Player ตาม API
-6. เปลี่ยน Main.java ให้เรียก Game เมื่อ loop สำรวจพร้อม
+- [x] โลกด่านแรก กุญแจ/ประตู discovery และบันไดจบด่าน
+- [x] ปุ่มทันที หน้าต่าง Swing ฉาก First Person และ overlay
+- [x] ภาพต่อสู้/การเคลื่อนกล้อง HUD กระชับ แผนที่เรียบ และ Log ด้วย F3
+- [x] ฟอนต์ตัวอักษร/ตัวเลขอ่านชัดขึ้น และมอนขยายต่อเนื่องเมื่อเข้าใกล้
+- [x] Build แบบ portable และชุดตรวจอัตโนมัติ
 
-โค้ดที่เชื่อม Player/Enemy/Item ต้องใช้ฐานจาก Jezz ไม่สร้างคลาสชื่อเดียวกันซ้ำเพื่อแก้ compile
+## งาน review / งานต่อไป
 
-## งานที่ต้องทำ
+- [ ] อ่าน Game → ActionOutcome → GameAnimator → SceneRenderer แล้วอธิบายลำดับได้
+- [ ] เล่นตั้งแต่เริ่มจนจบ ตรวจทางแยก ประตู การบังมอน และแอนิเมชันบนจอจริง
+- [ ] ตรวจ HUD/Map/Inventory/Log ที่หลายขนาดหน้าต่างและ scaling ที่ใช้
+- [ ] ทำ diagram ส่วนโลก/controller/presentation ให้ตรง implementation
+- [ ] ประสานขอบเขตชั้นสองกับ rubric และ Jezz ก่อนเพิ่มระบบ
 
-### 1. การเดินและโลกเกม
-
-- ใช้พิกัด `[y][x]` และทิศ 0 เหนือ, 1 ตะวันออก, 2 ใต้, 3 ตะวันตก
-- รับ W/A/D จาก TerminalDisplay แล้ว Game ตรวจเงื่อนไข
-- A/D หัน 90 องศา ส่วน W ตรวจเฉพาะช่องติดกันตรงหน้า
-- กำแพง ขอบด่าน ประตูปิด และมอนมีชีวิตขวางทาง
-- เปลี่ยนตำแหน่ง/ทิศผ่าน Player.moveTo()/setDirection() หลัง Game ตรวจด่านแล้ว
-- วางของ/มอน/ประตู/บันไดไม่ทับช่องเดียวกัน ทุกจุดกำหนดตายตัว
-
-### 2. เชื่อมการโจมตี
-
-```text
-W เจอมอนมีชีวิตตรงหน้า
-  -> player.attack(enemy)
-  -> แสดงดาเมจและ HP มอน
-  -> มอนรอด: enemy.attack(player) หนึ่งครั้ง
-  -> มอนตาย: gainExp(reward) ครั้งเดียว แล้วนำมอนออกจากด่าน
-  -> ตรวจแพ้ แสดงผล และจบคำสั่ง
-```
-
-พิกัดผู้เล่นต้องไม่เปลี่ยนทุกกรณี รวมถึงตอนฆ่ามอนตาย W ครั้งถัดไปจึงเดินเข้าช่องว่าง ห้ามเขียนสูตรโจมตีซ้ำใน Game หรือ renderer
-
-### 3. ของ กุญแจ และประตู
-
-- เดินถึงของแล้วเพิ่มเข้า Player สำเร็จจึงนำของออกจากด่าน
-- Key ใช้ protected Item(String name) และ override getDescription() ตาม API ของ Jezz
-- Door อ่าน Player.getItems() เพื่อหา Key ที่ keyId ตรงกัน
-- ตรวจครบก่อน removeItem(key) แล้วเปลี่ยนประตูเป็นเปิด
-- เปิดด้วย W แล้วอยู่ช่องเดิม ใช้กุญแจหนึ่งชิ้น ประตูเปิดถาวร
-- ไม่มีกุญแจที่ตรงกันให้แสดงข้อความและไม่เปลี่ยนข้อมูล
-
-### 4. Inventory และเมนู
-
-- I เปิดรายการ 0 กลับหน้าปกติ Q ออกเกม
-- แสดงชื่อ รายละเอียด และสถานะ Equip พร้อมหมายเลข
-- Game แปลหมายเลข แล้วเรียก equipWeapon/equipArmor/usePotion ตามชนิด
-- เลือก Key ให้แสดงรายละเอียด ใช้จริงที่ประตู
-- TerminalDisplay มีหน้าที่พิมพ์และอ่านคำสั่ง ไม่เปลี่ยน HP/อุปกรณ์เอง
-- คำสั่งผิดไม่ใช้ของ EOF ออกโปรแกรม ทุกข้อความเป็นอังกฤษ
-
-### 5. ภาพและหน้าจอ
-
-- เริ่มเฟรม 120×40 ช่อง ให้ภาพตรงตำแหน่งและทิศ
-- STATUS ซ้ายบน ฉากกลาง CONTROLS ขวา พร้อมชื่อ/HP มอนตรงหน้าและ log ด้านล่าง
-- มอน/ของหลังผนังหรือประตูปิดต้องมองไม่เห็น
-- ดาบแสดงเมื่อ getEquippedWeapon() ไม่เป็น null เท่านั้น
-- รวมภาพและข้อความเป็นหนึ่งเฟรมก่อนพิมพ์
-- คงข้อมูลสำคัญเมื่อฆ่ามอน/ได้ EXP/Level Up ในคำสั่งเดียว โดยไม่ล้นกรอบ
-- ใช้ตัวอย่างใน [ART_GUIDE](ART_GUIDE.md) เป็นจุดเริ่ม แล้วปรับรูปทรงให้เข้ากับ renderer
-
-### 6. สองชั้นและจบเกม
-
-- จุดเริ่มแต่ละชั้นวางตายตัว ลงได้อย่างเดียว
-- เตือนเมื่อผู้เล่นอยู่หน้าบันได แล้วเดินเข้าช่องจึงเปลี่ยนชั้น
-- ส่งต่อ Player เดิมพร้อม HP/EXP/Level/กระเป๋า/อุปกรณ์ ไม่สร้างตัวละครใหม่ตอนลงชั้น
-- ทางออกท้ายชั้น 2 ทำให้ชนะ HP 0 ทำให้แพ้
-- เมนูจบเกมใช้ R เริ่มใหม่ Q ออก เริ่มใหม่แล้วสร้างโลกและผู้เล่นเริ่มต้นใหม่
-
-## สิ่งที่รับจาก Jezz
-
-- constructor และเมธอดของ Player/Enemy/Item ตาม [PROJECT_PLAN](PROJECT_PLAN.md)
-- HP/ATK/DEF/EXP/Level และอุปกรณ์ที่สวมสำหรับแสดงผล
-- `List<Item>` อ่านอย่างเดียว ใช้ addItem/removeItem แทนการแก้รายการตรง ๆ
-- attack() คืน HP ที่หักจริง; gainExp() เปลี่ยน Level โดยไม่ Heal
-
-ถ้าต้องเปลี่ยน API ที่ใช้อยู่ให้ตกลงกับ Jezz ก่อนแก้จุดเรียก
-
-## ความรู้ที่ใช้
-
-| แนวคิด | ใช้กับงาน |
-|---|---|
-| Array / Loop | ด่านและภาพ ASCII |
-| if / switch / Scanner / String | คำสั่ง เมนู และข้อความ |
-| Class / Constructor | แยก Game, Dungeon, Door และหน้าจอ |
-| Inheritance / Overriding | Key extends Item |
-| OOAD / CRC / GRASP | แบ่งหน้าที่ Game กับโลก/หน้าจอ |
-| Sequence / Activity | ไล่ W เพื่อไม่เดินต่อหลังโจมตี |
-| State / Guard | คุมหน้าปกติ/Inventory/จบเกม และเปิดประตูเมื่อเงื่อนไขครบ |
-| Layering | หน้าจออ่านข้อมูล ไม่คำนวณการต่อสู้อีกชุด |
-
-รายละเอียดแนวคิดเพิ่มเติมอยู่ใน [COURSE_SCOPE](COURSE_SCOPE.md)
-
-## รอบส่งงาน
-
-| รอบ | งาน James | ต้องใช้จาก Jezz |
-|---|---|---|
-| 1 | เดิน/หัน ภาพทางเดิน STATUS | โครงหกคลาส Player พิกัด/ทิศ/HP และ Item |
-| 2 | เก็บของ Key/Door Inventory UI ดาบบนจอ | กระเป๋า Equip/Use และข้อมูลอุปกรณ์ |
-| 3 | W ตี log แพ้/เริ่มใหม่ | Enemy โจมตี เกราะ HP EXP/Level |
-| 4 | สองชั้น บันได ทางออก อาร์ตครบ | ค่าพลังที่ปรับแล้วและแก้บั๊กข้อมูล |
-
-## Git ของ James
-
-```bash
-git fetch origin
-git switch feat/world-view
-git merge origin/main
-```
-
-ก่อนทำต่อหลัง main มีงานใหม่:
-
-```bash
-git fetch origin
-git merge origin/main
-```
-
-ตัวอย่างส่งงาน เลือกไฟล์ที่แก้จริง:
-
-```bash
-git add src/Main.java src/Game.java src/Dungeon.java
-git commit -m "feat: add dungeon movement and turning"
-git push -u origin feat/world-view
-```
-
-James ประสานการรวม main ตาม [TEAM_WORKFLOW](TEAM_WORKFLOW.md) รับฐาน Jezz ก่อนต่อส่วนที่ต้องใช้ ลองผลรวมแต่ละรอบแล้วส่ง main ให้ทั้งคู่รับกลับไปทำต่อ
-
-## งานที่ต้องทำได้
-
-- เดิน/หันถูกทิศและชนสิ่งขวางแล้วอยู่ที่เดิม
-- ตีแล้วไม่ขยับ ไม่ตีมอนด้านข้าง/ไกล มอนตายไม่สวน
-- Inventory เรียกพฤติกรรมของ Player ถูกชนิด
-- ประตูใช้กุญแจตรงรหัสและบันไดส่งต่อผู้เล่นเดิม
-- ภาพตรงกับสถานะ ข้อความเป็นอังกฤษ ไม่มีกรอบล้น
-- เล่นครบสองชั้น ชนะ/แพ้ และเริ่มใหม่ได้
+ใช้ branch `feat/world-view`; ก่อนทำต่อให้นำ `origin/main` ล่าสุดเข้า branch ตาม [TEAM_WORKFLOW](TEAM_WORKFLOW.md) เช็กลิสต์รวมอยู่ที่ [CHECKLIST](CHECKLIST.md) และ API อยู่ที่ [PROJECT_PLAN](PROJECT_PLAN.md)

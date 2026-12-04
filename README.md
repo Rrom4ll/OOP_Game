@@ -1,64 +1,71 @@
-# OOP_Game
+# OOP_Game — The Sunken Ward
 
-เกม Java บน Terminal สำรวจดันเจี้ยนแบบ Grid มุมมองบุคคลที่หนึ่ง ภาพเป็น ASCII และข้อความในเกมเป็นภาษาอังกฤษ
+เกม Java OOP สำรวจดันเจี้ยนแบบ First Person ASCII รุ่นหลักปัจจุบันคือ **Swing v2 / ด่านแรก** เปิดเป็นหน้าต่างเกม กดเดินและหันได้ทันทีโดยไม่ต้อง Enter ข้อความในเกมเป็นภาษาอังกฤษ
 
-ตอนนี้มี `src/Main.java` เป็นจุดเริ่มโปรแกรม ระบบเกมจะเพิ่มตามงานของ James และ Jezz
+![หน้าจอ Swing v2](docs/images/gameplay.png)
 
-## เริ่มใช้งาน
+ภาพจากตัววาดเกมจริง ใช้สถานะทดสอบที่สวมดาบและเกราะ
 
-ต้องมี JDK และใช้คำสั่ง `java` กับ `javac` ได้
+## Build และเปิดเล่นบน Windows
 
-```bash
+ต้องมี **JDK 21 ขึ้นไปแบบเต็ม** ซึ่งมี `javac`, `jar` และ `jlink` สคริปต์หา JDK จาก `JAVA_HOME`, PATH หรือโฟลเดอร์ติดตั้ง Java ได้
+
+```powershell
 git clone https://github.com/Rrom4ll/OOP_Game.git
 cd OOP_Game
-javac -encoding UTF-8 -d build src/*.java
-java -cp build Main
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Build.ps1
+.\release\Play.vbs
 ```
 
-โครงเริ่มต้นแสดง:
+Build จะ compile โค้ด ทดสอบกติกา/GUI/ขนาดมอน และสร้าง `release/` พร้อม Java Runtime สำหรับ Windows หลัง build แล้วคัดลอกทั้ง `release/` ไปเปิดด้วย `Play.vbs` ได้โดยไม่ต้องติดตั้ง Java บนเครื่องปลายทาง หรือใช้ `Play.cmd` ในโฟลเดอร์เดียวกัน
 
-```text
-OOP_Game
-Java Terminal Dungeon Crawler
-The dungeon is under construction.
+หากหา JDK ไม่พบ ระบุโฟลเดอร์ JDK ที่ติดตั้งจริง:
+
+```powershell
+.\Build.ps1 -JdkHome 'C:\path\to\jdk-21'
 ```
 
-ไฟล์ที่ compile แล้วอยู่ใน `build/` และไม่เก็บใน Git
+ถ้ามี Java 21+ อยู่แล้ว เปิด JAR ได้ด้วย `java -jar game.jar` ส่วน `src/Main.java` เป็นทางเข้าเดียวกันสำหรับ IDE ต้อง compile โค้ดทุก package และใส่ `resources/` ใน classpath ด้วย
 
-## เริ่มงานของตัวเอง
+## ปุ่มเล่น
 
-| สมาชิก | Branch | งาน |
-|---|---|---|
-| A (James) | `feat/world-view` | โลกเกม ภาพ หน้าจอ รับคำสั่ง และรวมระบบ |
-| B (Jezz) | `feat/player-combat` | ผู้เล่น ไอเทม มอน การต่อสู้ และ EXP/Level |
-| ใช้ร่วมกัน | `main` | เวอร์ชันรวม โดย James ประสานการ merge |
-
-หลัง clone ใช้ branch ของตัวเอง:
-
-```bash
-git fetch origin
-git switch feat/world-view
-git merge origin/main
-```
-
-Jezz เปลี่ยนคำสั่ง switch เป็น `git switch feat/player-combat` แล้ว merge origin/main เช่นกัน
-
-ก่อนเริ่มเขียน อ่านตามลำดับ:
-
-1. [กติกาเกม](docs/GAME_DESIGN.md) — การเดิน การตี ของ ประตู และค่าตั้งต้น
-2. งานของตัวเอง: [A (James)](docs/A_James.md) หรือ [B (Jezz)](docs/B_Jezz.md)
-3. [แผนพัฒนาและสัญญาเมธอด](docs/PROJECT_PLAN.md) — constructor, ชนิดข้อมูล และลำดับส่งงาน
-4. [Git flow](docs/TEAM_WORKFLOW.md) — ส่งงานและรวมกลับเข้า main
-
-งานแรกของ Jezz คือทำโครงหกคลาสให้ compile ร่วมกันได้ พร้อม Player/Item พื้นฐาน งานแรกของ James คือแผนที่ทดลองกับภาพทางเดิน แล้วเชื่อม Player หลังฐานของ Jezz เข้า main
-
-## เอกสารประกอบ
-
-| เอกสาร | เนื้อหา |
+| ปุ่ม | การทำงาน |
 |---|---|
-| [ภาพรวมเกม](docs/PROJECT_BRIEF.md) | ประสบการณ์เล่นและตัวอย่างหน้าจอ |
-| [ความรู้ที่ใช้](docs/COURSE_SCOPE.md) | แนวคิด Java/OOP และการใช้กับงานจริง |
-| [แนวทางอาร์ต](docs/ART_GUIDE.md) | ขนาดภาพ การซ้อน และการจัดหน้าจอ |
-| [อาร์ตตัวอย่าง](docs/examples/README.md) | ไฟล์ข้อความ 120×40, 160×50 และ sprite |
+| W | เดิน / ตีมอนติดกันตรงหน้า / เปิดประตู |
+| A / D | หันซ้าย / ขวา 90 องศา |
+| I | กระเป๋า ใช้เลข 1–9 หรือเลือกของแล้ว Equip/Use |
+| M | แผนที่ส่วนที่สำรวจแล้ว กด M หรือ Esc เพื่อปิด |
+| F3 | เปิด–ปิด Log |
+| Esc | ปิดหน้าต่างย่อย / เมนูพักเกม |
+| R | เริ่มใหม่หลังชนะหรือแพ้; ระหว่างเล่นใช้ Pause → Restart |
+| Q | ออกจากเกม |
 
-กติกาอ้างอิงจาก GAME_DESIGN ส่วนชื่อและชนิดเมธอดอ้างอิงจาก PROJECT_PLAN ถ้าเปลี่ยนส่วนที่อีกคนใช้อยู่ให้ตกลงและปรับเอกสารจุดนั้นพร้อมกัน
+เริ่มมือเปล่า เก็บของแล้วต้องสวมเอง หา Copper → Silver → Iron Key เปิดประตู แล้วไปบันได `(28,3)` เพื่อจบด่านแรก **ยังไม่มีชั้นสองให้เล่น**
+
+## โครงโปรเจกต์
+
+- `src/dungeon/`: กติกา ผู้เล่น มอน ไอเทม ประตู และแผนที่
+- `src/dungeon/swing/`: หน้าต่าง ปุ่ม ภาพ ASCII HUD และแอนิเมชัน
+- `resources/fonts/`: Pixelify Sans และใบอนุญาต; ตัวเลขใช้ฟอนต์ที่อ่านชัดแยกจากตัวหนังสือ
+- `test/`: ทดสอบกติกา GUI และมอนที่ต้องโตต่อเนื่องเมื่อเดินเข้าใกล้
+- `test/data/win-route.txt`: เส้นทางทดสอบจบด่านด้วยคำสั่งเล่นปกติ
+- `launcher/`: ต้นฉบับตัวเปิดเกมที่ build คัดลอกไป `release/`
+- `docs/`: แผนงาน กติกา เช็กลิสต์ และหน้าที่ทีมที่อัปเดตแล้ว
+
+Git เก็บ source, ทรัพยากร, tests และเอกสาร ส่วน `build/`, `release/`, JAR และ Runtime สร้างใหม่ด้วย Build.ps1 และไม่เก็บใน Git
+
+## เอกสารทีม
+
+| เอกสาร | ใช้อ่านเรื่อง |
+|---|---|
+| [Checklist](docs/CHECKLIST.md) | ทำเสร็จแล้ว / ยังต้องทำ |
+| [การเปลี่ยนแผน](docs/PLAN_CHANGES.md) | Terminal → Swing และสิ่งที่เลื่อนหรือตัดออก |
+| [กติกา](docs/GAME_DESIGN.md) | พฤติกรรมและค่าที่ใช้จริง |
+| [โครงสร้างและ API](docs/PROJECT_PLAN.md) | คลาส เมธอด และจุดเชื่อมปัจจุบัน |
+| [ภาพรวม](docs/PROJECT_BRIEF.md) | ขอบเขตของตัวเล่นรุ่นนี้ |
+| [James](docs/A_James.md) / [Jezz](docs/B_Jezz.md) | ส่วนที่ดูแลและงานตรวจต่อ |
+| [อาร์ต/UI](docs/ART_GUIDE.md) | ภาพ ASCII ฟอนต์ สี และข้อกำหนดหน้าจอ |
+| [วิชา OOP](docs/COURSE_SCOPE.md) | แนวคิดที่ใช้จริงและสิ่งที่ต้องอธิบาย |
+| [Git workflow](docs/TEAM_WORKFLOW.md) | ส่งงาน รวมงาน และทดสอบ |
+
+Terminal frontend เดิมยังรันร่วมกับ core ได้ด้วย `java -cp game.jar dungeon.Main --plain --size 120x40` แต่ไม่ใช่ UI หลักของ v2; การรับปุ่มแบบทันทีและแอนิเมชันอยู่ใน Swing

@@ -1,7 +1,8 @@
-public class Main {
+/** IDE-friendly entry point; the packaged application uses dungeon.swing.SwingMain. */
+public final class Main {
+    private Main() {}
+
     public static void main(String[] args) {
-        System.out.println("OOP_Game");
-        System.out.println("Java Terminal Dungeon Crawler");
-        System.out.println("The dungeon is under construction.");
+        dungeon.swing.SwingMain.main(args);
     }
 }

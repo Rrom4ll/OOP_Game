@@ -1,0 +1,324 @@
+package dungeon.swing;
+
+import java.awt.Color;
+
+/**
+ * Cohesive dungeon rendering palette:
+ * warm-gray stonework fading into dim slate/indigo depth,
+ * warm amber environmental sconce highlights, and distinct
+ * semantic accents for combat, healing, EXP, keys, and stairs.
+ */
+final class ScenePalette {
+    private ScenePalette() {
+    }
+
+    static final int BG_RGB = 0x07080C;
+    static final Color BG_COLOR = new Color(BG_RGB);
+
+    // Semantic UI/effect colors
+    static final Color HP_RED = new Color(0xE2, 0x42, 0x46);
+    static final Color HP_TRACK = new Color(0x28, 0x13, 0x18);
+    static final Color HP_BORDER = new Color(0x7C, 0x67, 0x6B);
+    static final Color LABEL_BG = new Color(10, 11, 17, 212);
+    static final Color LABEL_TEXT = new Color(0xF2, 0xEC, 0xE1);
+    static final Color LABEL_SUBTEXT = new Color(0xCC, 0xC4, 0xB8);
+    static final Color HURT_VIGNETTE = new Color(0xC8, 0x22, 0x28);
+
+    // Distance-quantized wall palettes (16 depth steps from near=0 to far=15)
+    static final int DEPTH_LEVELS = 16;
+
+    // Warm stone facing N/S (lit primary face)
+    static final int[] WALL_NS_EDGE = new int[DEPTH_LEVELS];
+    static final int[] WALL_NS_FACE = new int[DEPTH_LEVELS];
+    static final int[] WALL_NS_DIM = new int[DEPTH_LEVELS];
+
+    // Cooler stone facing E/W (architectural side contrast)
+    static final int[] WALL_EW_EDGE = new int[DEPTH_LEVELS];
+    static final int[] WALL_EW_FACE = new int[DEPTH_LEVELS];
+    static final int[] WALL_EW_DIM = new int[DEPTH_LEVELS];
+
+    // Crisp corner edge highlight at depth discontinuities
+    static final int[] WALL_CORNER = new int[DEPTH_LEVELS];
+
+    // Warm amber torchlit tint for stonework near wall sconces
+    static final int[] WALL_TORCH_EDGE = new int[DEPTH_LEVELS];
+    static final int[] WALL_TORCH_FACE = new int[DEPTH_LEVELS];
+    static final int[] WALL_TORCH_DIM = new int[DEPTH_LEVELS];
+
+    // Floor & ceiling depth ramps
+    static final int[] FLOOR_EDGE = new int[DEPTH_LEVELS];
+    static final int[] FLOOR_FILL = new int[DEPTH_LEVELS];
+    static final int[] CEIL_EDGE = new int[DEPTH_LEVELS];
+    static final int[] CEIL_FILL = new int[DEPTH_LEVELS];
+
+    // Door materials (frame, wood/panel, band, lock)
+    static final int[] DOOR_FRAME = new int[DEPTH_LEVELS];
+    static final int[] DOOR_COPPER_WOOD = new int[DEPTH_LEVELS];
+    static final int[] DOOR_COPPER_TRIM = new int[DEPTH_LEVELS];
+    static final int[] DOOR_COPPER_LOCK = new int[DEPTH_LEVELS];
+
+    static final int[] DOOR_SILVER_WOOD = new int[DEPTH_LEVELS];
+    static final int[] DOOR_SILVER_TRIM = new int[DEPTH_LEVELS];
+    static final int[] DOOR_SILVER_LOCK = new int[DEPTH_LEVELS];
+
+    static final int[] DOOR_IRON_WOOD = new int[DEPTH_LEVELS];
+    static final int[] DOOR_IRON_TRIM = new int[DEPTH_LEVELS];
+    static final int[] DOOR_IRON_LOCK = new int[DEPTH_LEVELS];
+
+    // Torch flame colors
+    static final int TORCH_CORE = 0xFFF4B8;
+    static final int TORCH_MID = 0xFAA83E;
+    static final int TORCH_OUTER = 0xD46228;
+    static final int TORCH_IRON = 0x76727C;
+
+    static {
+        int fogR = 20, fogG = 24, fogB = 40;
+        int darkR = 11, darkG = 13, darkB = 22;
+
+        for (int i = 0; i < DEPTH_LEVELS; i++) {
+            double t = i / (double) (DEPTH_LEVELS - 1);
+            double coolT = Math.pow(t, 0.72);
+            double fadeT = Math.pow(t, 1.12);
+
+            // N/S warm-gray stone (clearly legible nearby, cooling into slate/indigo)
+            WALL_NS_EDGE[i] = blendDepth(204, 194, 178, 86, 94, 124, darkR, darkG, darkB, coolT, fadeT);
+            WALL_NS_FACE[i] = blendDepth(152, 144, 134, 62, 68, 94, darkR, darkG, darkB, coolT, fadeT);
+            WALL_NS_DIM[i] = blendDepth(104, 99, 96, 42, 47, 68, darkR, darkG, darkB, coolT, fadeT);
+
+            // E/W cooler shadow stone (distinct side-wall separation)
+            WALL_EW_EDGE[i] = blendDepth(164, 158, 152, 68, 75, 102, darkR, darkG, darkB, coolT, fadeT);
+            WALL_EW_FACE[i] = blendDepth(118, 114, 112, 48, 54, 78, darkR, darkG, darkB, coolT, fadeT);
+            WALL_EW_DIM[i] = blendDepth(78, 76, 82, 32, 36, 54, darkR, darkG, darkB, coolT, fadeT);
+
+            // Corner architectural ridge
+            WALL_CORNER[i] = blendDepth(224, 214, 198, 98, 108, 140, fogR, fogG, fogB, coolT, fadeT);
+
+            // Torchlit stone (warm amber environmental light pools)
+            WALL_TORCH_EDGE[i] = blendDepth(244, 194, 124, 128, 92, 72, darkR, darkG, darkB, coolT, fadeT);
+            WALL_TORCH_FACE[i] = blendDepth(194, 142, 88, 90, 66, 58, darkR, darkG, darkB, coolT, fadeT);
+            WALL_TORCH_DIM[i] = blendDepth(132, 94, 64, 58, 44, 46, darkR, darkG, darkB, coolT, fadeT);
+
+            // Floor: grounded stone perspective, darker than walls so sprites pop cleanly
+            FLOOR_EDGE[i] = blendDepth(116, 110, 104, 48, 53, 76, darkR, darkG, darkB, coolT, fadeT);
+            FLOOR_FILL[i] = blendDepth(74, 71, 74, 30, 34, 50, darkR, darkG, darkB, coolT, fadeT);
+
+            // Ceiling: brooding dark vaulted slate
+            CEIL_EDGE[i] = blendDepth(92, 90, 100, 38, 43, 64, darkR, darkG, darkB, coolT, fadeT);
+            CEIL_FILL[i] = blendDepth(54, 54, 66, 22, 26, 42, darkR, darkG, darkB, coolT, fadeT);
+
+            // Door stonework arch
+            DOOR_FRAME[i] = blendDepth(192, 182, 168, 78, 86, 112, fogR, fogG, fogB, coolT, fadeT);
+
+            // Copper door: warm oak + burnished copper + bright amber-gold lock
+            DOOR_COPPER_WOOD[i] = blendDepth(148, 96, 62, 58, 44, 48, darkR, darkG, darkB, coolT, fadeT);
+            DOOR_COPPER_TRIM[i] = blendDepth(228, 148, 82, 108, 72, 58, darkR, darkG, darkB, coolT, fadeT);
+            DOOR_COPPER_LOCK[i] = blendDepth(255, 210, 114, 142, 112, 76, fogR, fogG, fogB, coolT, fadeT);
+
+            // Silver door: dark slate timber + gleaming silver bands + pale cyan-silver lock
+            DOOR_SILVER_WOOD[i] = blendDepth(104, 112, 128, 46, 52, 72, darkR, darkG, darkB, coolT, fadeT);
+            DOOR_SILVER_TRIM[i] = blendDepth(210, 224, 240, 92, 106, 132, darkR, darkG, darkB, coolT, fadeT);
+            DOOR_SILVER_LOCK[i] = blendDepth(242, 250, 255, 128, 150, 174, fogR, fogG, fogB, coolT, fadeT);
+
+            // Iron door: dark charcoal heavy timber + cold iron bands + gold-rimmed lock
+            DOOR_IRON_WOOD[i] = blendDepth(92, 92, 100, 40, 44, 60, darkR, darkG, darkB, coolT, fadeT);
+            DOOR_IRON_TRIM[i] = blendDepth(172, 180, 194, 74, 82, 102, darkR, darkG, darkB, coolT, fadeT);
+            DOOR_IRON_LOCK[i] = blendDepth(244, 206, 118, 124, 104, 74, fogR, fogG, fogB, coolT, fadeT);
+        }
+    }
+
+    static int depthIndex(double dist, double maxDist) {
+        if (dist <= 0.45) {
+            return 0;
+        }
+        double norm = (dist - 0.45) / (maxDist - 0.45);
+        if (norm >= 1.0) {
+            return DEPTH_LEVELS - 1;
+        }
+        return Math.min(DEPTH_LEVELS - 1, Math.max(0, (int) (norm * (DEPTH_LEVELS - 1) + 0.5)));
+    }
+
+    /**
+     * Resolves a semantic sprite color mask char into a distance-shaded RGB int.
+     */
+    static int spriteColor(char mask, String variant, double dist, double hitFlash, double opacity, double shimmer) {
+        int base;
+        switch (variant) {
+            case "goblin":
+                base = goblinBaseColor(mask);
+                break;
+            case "key_copper":
+                base = keyBaseColor(mask, 0xE6984C, 0xFFD98A, 0x995B2B);
+                break;
+            case "key_silver":
+                base = keyBaseColor(mask, 0xD0E2F4, 0xF7FBFF, 0x7A8EA8);
+                break;
+            case "key_iron":
+                base = keyBaseColor(mask, 0xAEBACE, 0xF7D174, 0x646E80);
+                break;
+            case "potion":
+                base = potionBaseColor(mask);
+                break;
+            case "armor":
+                base = armorBaseColor(mask);
+                break;
+            case "sword_item":
+                base = swordBaseColor(mask);
+                break;
+            case "stairs":
+                base = stairsBaseColor(mask);
+                break;
+            case "weapon_fg":
+                base = swordBaseColor(mask);
+                break;
+            case "unarmed_fg":
+                base = unarmedBaseColor(mask);
+                break;
+            default:
+                base = 0xD4CFC6;
+                break;
+        }
+
+        if (shimmer > 0.0 && (mask == 'H' || mask == 'G')) {
+            base = lerpRgb(base, 0xFFF9DC, shimmer * 0.45);
+        }
+
+        if (dist > 0.4) {
+            double t = Math.min(1.0, (dist - 0.4) / 8.8);
+            double fogWeight = (mask == 'E' || mask == 'H') ? t * 0.35 : t * 0.65;
+            base = lerpRgb(base, 0x161B2B, fogWeight);
+        }
+
+        if (hitFlash > 0.01) {
+            int flashTarget = (mask == 'O' || mask == 'H' || mask == 'T') ? 0xFFF2EE : 0xF04A4A;
+            base = lerpRgb(base, flashTarget, Math.min(0.82, hitFlash));
+        }
+
+        if (opacity < 0.999) {
+            base = lerpRgb(BG_RGB, base, Math.max(0.0, Math.min(1.0, opacity)));
+        }
+
+        return quantizeRgb(base);
+    }
+
+    private static int goblinBaseColor(char mask) {
+        switch (mask) {
+            case 'O': return 0xDCD8C4; // crisp bone/pale green-gray silhouette edge
+            case 'B': return 0x95AD86; // readable muted sage/olive goblin skin
+            case 'S': return 0x63765C; // shaded goblin muscle/skin
+            case 'L': return 0x9E7856; // worn leather harness & belt
+            case 'E': return 0xFF6A2B; // bright vivid glowing amber-red eyes
+            case 'T': return 0xF0E9D6; // bone teeth & claws
+            case 'M': return 0xCED8E4; // notched steel cleaver blade
+            case 'H': return 0xFFF2C8; // eye pupil / metal specular highlight
+            case 'W': return 0xA8784C; // weapon haft
+            case 'G': return 0xE8B454; // buckle / brass accent
+            default:  return 0x98A88D;
+        }
+    }
+
+    private static int keyBaseColor(char mask, int mainCol, int glintCol, int shadeCol) {
+        switch (mask) {
+            case 'H': return glintCol;
+            case 'G': return mainCol;
+            case 'O': return lerpRgb(mainCol, glintCol, 0.50);
+            case 'S': return shadeCol;
+            default:  return mainCol;
+        }
+    }
+
+    private static int potionBaseColor(char mask) {
+        switch (mask) {
+            case 'W': return 0xBD8754;
+            case 'O': return 0xC6D4E4;
+            case 'H': return 0xF7FBFF;
+            case 'R': return 0xF0444C;
+            case 'S': return 0xA42430;
+            case 'G': return 0xFF9882;
+            default:  return 0xC6D4E4;
+        }
+    }
+
+    private static int armorBaseColor(char mask) {
+        switch (mask) {
+            case 'O': return 0xD8AE82;
+            case 'B': return 0xA8784E;
+            case 'S': return 0x6E4C32;
+            case 'M': return 0xC0CCD8;
+            case 'H': return 0xF2DFC0;
+            case 'G': return 0xE8BA62;
+            default:  return 0xA8784E;
+        }
+    }
+
+    private static int swordBaseColor(char mask) {
+        switch (mask) {
+            case 'H': return 0xF8FAFE; // keen bright steel edge & sparks
+            case 'M': return 0xCCD8E6; // steel blade
+            case 'S': return 0x8290A6; // fuller / blade shadow
+            case 'G': return 0xE8B85C; // warm bronze-gold crossguard & pommel
+            case 'O': return 0xE6ECF4; // crisp edge silhouette
+            case 'W': return 0x9A6842; // wrapped leather hilt
+            case 'C': return 0xBFE0FF; // crisp slash motion trail
+            default:  return 0xCCD8E6;
+        }
+    }
+
+    private static int unarmedBaseColor(char mask) {
+        switch (mask) {
+            case 'O': return 0xEAD0B2; // bright knuckle/outline
+            case 'B': return 0xC49A74; // fist / leather wrap
+            case 'S': return 0x84644B; // wrist/cuff shadow
+            case 'H': return 0xFFF0B8; // impact burst
+            case 'G': return 0xF8AE5E; // punch shockwave
+            default:  return 0xD0A884;
+        }
+    }
+
+    private static int stairsBaseColor(char mask) {
+        switch (mask) {
+            case 'O': return 0xC8C2B8; // carved arch edge
+            case 'B': return 0x8E8C96; // stone masonry
+            case 'S': return 0x565A6E; // deep step shadow
+            case 'C': return 0x70D4EA; // cool cyan descent glow
+            case 'H': return 0xC4F4FF; // bright stair mist highlight
+            case 'G': return 0xF0B25A; // warm accent
+            default:  return 0x8E8C96;
+        }
+    }
+
+    private static int blendDepth(int nearR, int nearG, int nearB,
+                                  int midR, int midG, int midB,
+                                  int farR, int farG, int farB,
+                                  double coolT, double fadeT) {
+        double r1 = nearR + (midR - nearR) * coolT;
+        double g1 = nearG + (midG - nearG) * coolT;
+        double b1 = nearB + (midB - nearB) * coolT;
+
+        int r = clampByte(r1 + (farR - r1) * fadeT);
+        int g = clampByte(g1 + (farG - g1) * fadeT);
+        int b = clampByte(b1 + (farB - b1) * fadeT);
+        return (r << 16) | (g << 8) | b;
+    }
+
+    static int lerpRgb(int c1, int c2, double t) {
+        double clamped = Math.max(0.0, Math.min(1.0, t));
+        int r1 = (c1 >> 16) & 0xFF, g1 = (c1 >> 8) & 0xFF, b1 = c1 & 0xFF;
+        int r2 = (c2 >> 16) & 0xFF, g2 = (c2 >> 8) & 0xFF, b2 = c2 & 0xFF;
+        int r = clampByte(r1 + (r2 - r1) * clamped);
+        int g = clampByte(g1 + (g2 - g1) * clamped);
+        int b = clampByte(b1 + (b2 - b1) * clamped);
+        return (r << 16) | (g << 8) | b;
+    }
+
+    private static int quantizeRgb(int rgb) {
+        int r = ((rgb >> 16) & 0xFC);
+        int g = ((rgb >> 8) & 0xFC);
+        int b = (rgb & 0xFC);
+        return (r << 16) | (g << 8) | b;
+    }
+
+    private static int clampByte(double v) {
+        int iv = (int) Math.round(v);
+        return iv < 0 ? 0 : Math.min(255, iv);
+    }
+}

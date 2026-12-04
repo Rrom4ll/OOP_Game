@@ -1,25 +1,23 @@
-# Compiled class file
-*.class
+# Generated Java builds and portable Windows exports
 /build/
-
-# Log file
-*.log
-
-# BlueJ files
-*.ctxt
-
-# Mobile Tools for Java (J2ME)
-.mtj.tmp/
-
-# Package Files #
+/release/
+/dist/
+*.class
 *.jar
-*.war
-*.nar
-*.ear
 *.zip
-*.tar.gz
-*.rar
-
-# virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
+*.log
 hs_err_pid*
 replay_pid*
+
+# Local IDE files and machine-specific settings
+/.idea/
+/.vscode/
+*.iml
+/.classpath
+/.project
+/.settings/
+.DS_Store
+Thumbs.db
+
+# Local agent scratch/logs are not project documentation
+/supervision/

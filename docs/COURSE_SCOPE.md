@@ -1,86 +1,44 @@
-# ความรู้ที่ใช้
+# ขอบเขตวิชาและตัวอย่าง OOP จากโค้ดจริง
 
-## Java และ OOP
+โปรเจกต์หลักใช้ Java ปกติสำหรับกติกา และ Java Swing/Java2D สำหรับหน้าต่าง ปุ่ม ภาพ และ animation ไม่มี game engine หรือ dependency เกมภายนอก Build target Java 21
 
-| แนวคิด | ใช้กับโปรเจกต์ |
+เอกสารนี้ชี้หลักฐานใน source ไม่ใช่การรับรองว่าตรง rubric อาจารย์ทุกข้อ ทีมยังต้องเทียบโจทย์จริง เรื่อง GUI จำนวนชั้น และรูปแบบการส่งงานอยู่ใน [CHECKLIST](CHECKLIST.md)
+
+## หลัก OOP ที่มีในระบบ
+
+| หลักการ | ตัวอย่างที่อธิบายจาก source ได้ |
 |---|---|
-| Class / Object / Constructor | สร้าง Player, Enemy, Item และข้อมูลโลกจากค่าตั้งต้น |
-| Encapsulation | เก็บ HP/EXP/กระเป๋าเป็น private เปลี่ยนผ่านเมธอดที่ตรวจเงื่อนไข |
-| Inheritance | Weapon, Armor, Potion และ Key สืบทอด Item |
-| Overriding / Polymorphism | เรียก getDescription() ผ่าน Item แล้วได้รายละเอียดของชนิดจริง |
-| Array / อาร์เรย์สองมิติ | เก็บช่องด่านและประกอบภาพ ASCII |
-| ArrayList / List | เก็บรายการของและให้ส่วนหน้าจออ่านโดยไม่แก้รายการโดยตรง |
-| if / switch / Loop | แยกคำสั่ง ตรวจช่อง ตรวจตาย และวนเกณฑ์ EXP |
-| Scanner / String | รับคำสั่งทีละบรรทัดและสร้างข้อความหนึ่งเฟรม |
-| Association / Multiplicity | Player มี Item หลายชิ้น อาวุธ/เกราะที่สวมอย่างละ 0..1 ชิ้น |
+| Class/Object | Game สร้าง Player, DungeonMap, Enemy, Door และ Item instances |
+| Encapsulation | Player/Enemy เก็บ HP และสถานะใน private fields เปิดการเปลี่ยนผ่านเมธอด; getInventory คืนมุมมองอ่านอย่างเดียว |
+| Inheritance | Weapon, Armor, Potion, KeyItem extends abstract Item |
+| Abstraction | Item กำหนด getSummary() และ useFromInventory(Player) โดยไม่รู้รายละเอียดของชนิดย่อย |
+| Polymorphism | Game ใช้ Item จาก inventory แล้วเรียก useFromInventory(); subclass ตัดสินใจ Equip/Heal/แจ้งเงื่อนไขตามชนิด |
+| Composition | Player มี inventory และอุปกรณ์; Game มี Player กับ DungeonMap; Controller มี Game และ Animator |
+| แยกหน้าที่ | core คำนวณกติกา; controller แปล input; presentation/renderer แสดงผล |
 
-## OOAD และ UML — บท 9–11
+อย่าอ้างว่ามีการตรวจทุกเงื่อนไขใน setter: การเลือกของ/ตรวจทางเดินอยู่ใน Game/Item/UI ตามหน้าที่ หากใช้ Player API ตรงจากระบบใหม่ต้องทบทวน validation เพิ่ม
 
-- แยกกติกาออกจากวิธีเขียน: “ตีแล้วไม่เดิน” เป็นกติกา ส่วน Game จะเรียกเมธอดใดเป็นการออกแบบ
-- ใช้ CRC ระบุหน้าที่และผู้ร่วมงานของแต่ละคลาส เช่น Game ประสาน Player/Enemy ส่วน Player คำนวณพลังของตน
-- ใช้ Information Expert ให้คลาสที่มีข้อมูลเหมาะสมรับผิดชอบการคำนวณ
-- ใช้ Low Coupling / High Cohesion ให้เปลี่ยนสูตรโจมตีโดยไม่ต้องแก้ renderer
-- Class Diagram ต้องตรงกับ field, method, extends และจำนวนออบเจ็กต์ที่ใช้จริง
-- การอ้างถึง Item เป็น association ก่อน ไม่ถือว่าเป็น composition เพียงเพราะมี field หรือ List
+## ลำดับที่ควรอธิบายหน้าห้อง
 
-James ใช้กับ Game/Dungeon/Door/หน้าจอ Jezz ใช้กับ Player/Enemy/Item และอุปกรณ์
+**ใช้ของ:** ผู้เล่นเลือกช่อง → Game.handleCommand → Item.useFromInventory(Player) → Weapon/Armor สวมอุปกรณ์ หรือ Potion ฟื้น HP และถูกนำออกเมื่อใช้สำเร็จ → UI อ่านสถานะใหม่
 
-## Interaction และ State — บท 12
+**โจมตี:** W เมื่อมี Enemy อยู่ช่องหน้า → Game.resolveCombat → Enemy.takeDamage(Player.getAttack) → ถ้าตาย claimExpReward ครั้งเดียวและ Player.gainExp; ถ้ายังมีชีวิต Player.takeDamage จาก ATK ศัตรูหัก DEF → GUI นำผลก่อน/หลังไปแสดงเป็นจังหวะ ไม่คำนวณ damage ใหม่
 
-- Sequence ใช้ไล่ลำดับ Game เรียก Player.attack() แล้วตรวจมอนรอด/ตาย ก่อนเรียกสวนหรือเพิ่ม EXP
-- Guard ใช้ตรวจเงื่อนไขก่อนเปลี่ยนข้อมูล เช่น ของอยู่ในกระเป๋าและ HP ยังเพิ่มได้ ก่อนใช้ยา
-- Game ใช้ enum ภายในคลาสเพื่อแยก PLAYING, INVENTORY, GAME_OVER และ VICTORY ได้
-- Enemy ใช้ isAlive() จาก HP > 0 ไม่ต้องมี state ซ้ำอีกตัว
-- การโจมตีเป็นหนึ่ง action แล้วกลับไปรับคำสั่ง ไม่ล็อกผู้เล่นอยู่ในโหมดต่อสู้
+**ประตู:** ตรวจชนิด KeyItem → เปิด Door และใช้กุญแจ → ผู้เล่นยังอยู่ช่องเดิม → W ถัดไปจึงเดินผ่าน
 
-```mermaid
-sequenceDiagram
-    participant G as Game
-    participant P as Player
-    participant E as Enemy
-    G->>P: attack(enemy)
-    P->>E: takeDamage(amount)
-    P-->>G: actualDamage
-    G->>E: isAlive()
-    E-->>G: alive
-    alt alive
-        G->>E: attack(player)
-        E->>P: takeDamage(amount)
-        E-->>G: actualDamage
-    else defeated
-        G->>E: getExpReward()
-        E-->>G: reward
-        G->>P: gainExp(reward)
-    end
-    Note over G,E: Player position does not change
-```
+## ภาษาและ API ที่ใช้
 
-## Workflow และ Architecture — บท 13
+- constructor, private fields, inheritance, abstract/override, enum Direction/GameMode/OverlayMode
+- arrays สำหรับ map, ArrayList/List สำหรับ inventory/log, เงื่อนไข/loop และ Math สำหรับระยะ/สูตร
+- Swing JFrame/JPanel, key bindings, javax.swing.Timer และ Graphics2D ใน JDK
+- BufferedImage/Font สำหรับ glyph texture และฟอนต์ resource; มี record ภายใน SceneRenderer เป็น key ของ cache ที่จำกัดขนาด
+- PowerShell ใช้ build/package/test เท่านั้น ไม่ใช่กติกาเกม
+- Pixelify Sans เป็น font asset ภายใต้ SIL OFL ไม่ใช่ game framework ต้องเก็บ license ไว้กับการแจก
 
-```text
-Main: สร้างและเชื่อมออบเจ็กต์
-Game: คุมลำดับคำสั่งและสถานะเกม
-TerminalDisplay / AsciiRenderer: รับข้อมูลและแสดงผล
-Player / Enemy / Item / โลกเกม: เก็บข้อมูลและทำหน้าที่ของแต่ละคลาส
-```
+ส่วนภาพ/Timer/projection/cache มากกว่าตัวอย่าง Java ขั้นต้น สมาชิกควรอ่านและอธิบายส่วนที่นำเสนอได้ หากขอบเขตวิชาต้องการลดรายละเอียด ให้ลดฝั่ง presentation โดยรักษา core ที่ทดสอบแล้ว และบันทึกการตัดสินใจ
 
-Game เรียกข้อมูลและกติกา ส่วน Player/Enemy/Item ไม่รับ Scanner หรือพิมพ์หน้าจอเอง Renderer ไม่หัก HP หรือเพิ่ม EXP ใช้ Activity Diagram เมื่อต้องไล่ทางเลือกของ W และ Inventory โดยแสดงหน้าที่ของคลาสให้ตรงกับโค้ด
+## ผลส่งมอบปัจจุบัน
 
-## Design Patterns — บท 14
+ด่านแรก 35×25 เล่นจบได้พร้อม inventory/combat/EXP/ประตู/แพ้ชนะและเริ่มใหม่ บันไดเป็นจุดชนะของต้นแบบ ยังไม่มีชั้นสองที่เล่นได้ การทดสอบอัตโนมัติและเส้นทางชนะอยู่ใน test/ รายละเอียดการตรวจอยู่ใน [CHECKLIST](CHECKLIST.md)
 
-เริ่มจาก constructor, field, enum และ guard ที่ตรงไปตรงมา แล้วเลือก pattern เมื่อมีปัญหารองรับ:
-
-| Pattern | เมื่อใดจึงค่อยใช้ |
-|---|---|
-| Static factory | สร้างของชนิดเดิมด้วยค่าซ้ำหลายจุด |
-| Strategy | มีสูตรหรือพฤติกรรมหลายแบบที่ต้องสลับจริง |
-| Observer | หนึ่งเหตุการณ์ต้องแจ้งหลายระบบที่แยกกัน |
-| Decorator | มีโบนัสหรือพฤติกรรมที่ต้องซ้อนหลายชั้น |
-| State | แต่ละสถานะทำงานต่างกันมากจน enum/guard อ่านยาก |
-| Adapter / Composite / Template Method / Builder | เพิ่มเมื่อเกิดโจทย์ของ pattern นั้นในระบบ |
-
-กติกาปัจจุบันใช้ดาบ/เกราะเพิ่มค่าพลังโดยตรงได้ ไม่จำเป็นต้องเพิ่มคลาสเพื่อใส่ pattern ให้ครบ
-
-## ส่วนที่ต้องทดลองเพิ่ม
-
-ภาพ First Person, แสงเงา ASCII, ANSI cursor และสัดส่วนฟอนต์เป็นงานทดลองของ James เริ่มจากภาพระยะใกล้/กลาง/ไกลก่อน การรับปุ่มแบบทันที Threads, Network และ Database ไม่อยู่ในงานรุ่นแรก
+แผน/API: [PROJECT_PLAN](PROJECT_PLAN.md) · กติกา: [GAME_DESIGN](GAME_DESIGN.md) · การเปลี่ยนขอบเขต: [PLAN_CHANGES](PLAN_CHANGES.md)

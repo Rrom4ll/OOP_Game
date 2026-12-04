@@ -1,0 +1,139 @@
+package dungeon;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+
+public class Main {
+    public static void main(String[] args) {
+        RenderSize size = RenderSize.LARGE;
+        boolean plain = false;
+        boolean outputState = false;
+        boolean showFrames = false;
+        boolean dumpFinalFrame = false;
+        Path scriptPath = null;
+
+        try {
+            for (int i = 0; i < args.length; i++) {
+                String arg = args[i];
+                if ("--size".equals(arg)) {
+                    if (i + 1 >= args.length) {
+                        throw new IllegalArgumentException("Missing value for --size");
+                    }
+                    size = RenderSize.parse(args[++i]);
+                } else if (arg.startsWith("--size=")) {
+                    size = RenderSize.parse(arg.substring("--size=".length()));
+                } else if ("--plain".equals(arg)) {
+                    plain = true;
+                } else if ("--state".equals(arg)) {
+                    outputState = true;
+                } else if ("--show-frames".equals(arg)) {
+                    showFrames = true;
+                } else if ("--dump-frame".equals(arg)) {
+                    dumpFinalFrame = true;
+                } else if ("--script".equals(arg)) {
+                    if (i + 1 >= args.length) {
+                        throw new IllegalArgumentException("Missing file path for --script");
+                    }
+                    scriptPath = Paths.get(args[++i]);
+                } else if ("--help".equals(arg) || "-h".equals(arg)) {
+                    printHelp();
+                    return;
+                } else {
+                    throw new IllegalArgumentException("Unknown argument: " + arg);
+                }
+            }
+        } catch (IllegalArgumentException e) {
+            System.err.println("Error: " + e.getMessage());
+            printHelp();
+            System.exit(2);
+            return;
+        }
+
+        boolean suppressLiveFrames = (outputState || dumpFinalFrame) && !showFrames;
+        boolean useAnsi = !plain && scriptPath == null && !suppressLiveFrames;
+
+        Game game = new Game();
+        Renderer renderer = new Renderer();
+        TerminalDisplay display = new TerminalDisplay(System.out, useAnsi);
+
+        Thread shutdownHook = new Thread(display::cleanup);
+        Runtime.getRuntime().addShutdownHook(shutdownHook);
+
+        try {
+            if (useAnsi) {
+                display.init();
+            }
+
+            if (!suppressLiveFrames) {
+                // First frame appears immediately on startup without waiting for input.
+                display.drawFrame(renderer.render(game, size), size);
+            }
+
+            try (BufferedReader reader = openCommandReader(scriptPath)) {
+                while (game.isRunning()) {
+                    String line = reader.readLine();
+                    if (line == null) {
+                        // EOF exits cleanly.
+                        game.handleCommand(null);
+                        break;
+                    }
+                    boolean stillRunning = game.handleCommand(line);
+                    if (!suppressLiveFrames && stillRunning) {
+                        display.drawFrame(renderer.render(game, size), size);
+                    }
+                }
+            }
+
+            if (dumpFinalFrame) {
+                String[] finalFrame = renderer.render(game, size);
+                for (String row : finalFrame) {
+                    System.out.println(row);
+                }
+            }
+
+            if (outputState) {
+                System.out.println(game.toStateJson());
+            }
+        } catch (IOException e) {
+            display.cleanup();
+            System.err.println("I/O error: " + e.getMessage());
+            System.exit(1);
+        } catch (RuntimeException e) {
+            display.cleanup();
+            System.err.println("Runtime error: " + e.getMessage());
+            System.exit(1);
+        } finally {
+            display.cleanup();
+            try {
+                Runtime.getRuntime().removeShutdownHook(shutdownHook);
+            } catch (IllegalStateException ignored) {
+                // JVM is already shutting down.
+            }
+        }
+    }
+
+    private static BufferedReader openCommandReader(Path scriptPath) throws IOException {
+        if (scriptPath != null) {
+            return Files.newBufferedReader(scriptPath, StandardCharsets.UTF_8);
+        }
+        return new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
+    }
+
+    private static void printHelp() {
+        System.out.println("Floor 1 - The Sunken Ward (Java Terminal Dungeon Crawler)");
+        System.out.println("Usage:");
+        System.out.println("  java -cp game.jar dungeon.Main [--size 240x70|160x50|120x40] [--plain] [--script <file>] [--state]");
+        System.out.println("Options:");
+        System.out.println("  --size <mode>    Display size: 240x70 (default), 160x50, or 120x40");
+        System.out.println("  --plain          Disable ANSI escape sequences");
+        System.out.println("  --script <file>  Read commands from file instead of stdin");
+        System.out.println("  --state          Print final live game state as JSON");
+        System.out.println("  --dump-frame     Print only the final rendered frame");
+        System.out.println("  --show-frames    Also print intermediate frames when --state/--dump-frame is set");
+    }
+}
