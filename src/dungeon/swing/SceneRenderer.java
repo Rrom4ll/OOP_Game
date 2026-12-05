@@ -39,7 +39,7 @@ import java.util.List;
  *  - Embedded arched doors (Copper / Silver / Iron) with slats, metal bands, and keyholes
  *  - Connected perspective floor flagstones and dark vaulted ceiling
  *  - Subtle flickering environmental wall sconces with warm amber stone illumination
- *  - Depth-clipped original ASCII sprites (with close/mid goblin LODs to prevent glyph doubling)
+ *  - Depth-clipped original ASCII sprites with continuous distance scaling
  *  - Transient combat snapshot rendering (recoil, lunge, collapse, snapshot HP)
  *  - Lower-right equipped sword with native-crisp multi-frame slash path, or unarmed strike
  *  - Static world caching and same-color horizontal glyph run batching
@@ -58,7 +58,6 @@ public final class SceneRenderer {
     private static final double WALL_MAX_DIST = 11.0;
     private static final double FLOOR_MAX_DIST = 9.0;
     private static final double CEIL_MAX_DIST = 5.8;
-    private static final int MAX_SCONCES = 16;
 
     private static final String MONO_FAMILY = resolveMonoFamily();
 
@@ -94,12 +93,9 @@ public final class SceneRenderer {
     private char[] spriteRowChars = new char[0];
     private int[] spriteRowColors = new int[0];
 
-    // Recorded visible wall sconces from static pass for lightweight animated flames
-    private final int[] sconceCol = new int[MAX_SCONCES];
-    private final int[] sconceRow = new int[MAX_SCONCES];
-    private final double[] sconceDist = new double[MAX_SCONCES];
-    private final int[] sconceSeed = new int[MAX_SCONCES];
-    private int sconceCount = 0;
+    // Only flame cells on the visible wall face animate; occluded walls never contribute cells.
+    private record TorchFlameCell(int col, int row, int artCol, int artRow, int seed, double distance) {}
+    private final ArrayList<TorchFlameCell> torchFlameCells = new ArrayList<>(128);
 
     private final ArrayList<WorldSprite> visibleSprites = new ArrayList<>(32);
     private final ArrayList<EnemyLabel> enemyLabels = new ArrayList<>(8);
@@ -307,7 +303,7 @@ public final class SceneRenderer {
         boolean[] colHasSconce = new boolean[cols];
         boolean[] colCornerEdge = new boolean[cols];
 
-        sconceCount = 0;
+        torchFlameCells.clear();
 
         for (int c = 0; c < cols; c++) {
             double camScreenX = 2.0 * (c + 0.5) / cols - 1.0;
@@ -374,10 +370,6 @@ public final class SceneRenderer {
                 colDoorType[c] = 0;
                 boolean sconce = hasWallSconce(mx, my, side);
                 colHasSconce[c] = sconce;
-                if (sconce && d < 6.4 && Math.abs(u - 0.50) < 0.045) {
-                    int sRow = (int) Math.round(wallTop + (wallBottom - wallTop) * 0.40);
-                    recordSconce(c, sRow, d, mx * 31 + my * 17 + side);
-                }
             }
         }
 
@@ -441,7 +433,7 @@ public final class SceneRenderer {
                             if (doorType != 0) {
                                 sampleDoor(c, colU[c], v, colDu[c], dv, d, doorType);
                             } else {
-                                sampleWall(c, colU[c], v, colDu[c], dv, d, colSide[c],
+                                sampleWall(c, r, colU[c], v, colDu[c], dv, d, colSide[c],
                                         colMapX[c], colMapY[c], colHasSconce[c], colCornerEdge[c]);
                             }
                         }
@@ -480,7 +472,7 @@ public final class SceneRenderer {
      * single-line lit top bevels, depth-discontinuity corner ridges, subtle worn interiors,
      * and warm amber sconce light pools.
      */
-    private void sampleWall(int c, double u, double v, double du, double dv, double d,
+    private void sampleWall(int c, int row, double u, double v, double du, double dv, double d,
                             int side, int mx, int my, boolean hasSconce, boolean isCorner) {
         int di = ScenePalette.depthIndex(d, WALL_MAX_DIST);
 
@@ -510,20 +502,22 @@ public final class SceneRenderer {
             return;
         }
 
-        // Wall sconce iron bracket (flickering flame drawn dynamically on top)
+        // One wall-space silhouette: flame touches the wrapped head; wood and iron share its scale.
         if (hasSconce && d < 6.4) {
-            double su = u - 0.50;
-            double sv = v - 0.44;
-            double halfBracket = Math.max(0.025, du * 0.8);
-            if (Math.abs(su) < halfBracket && sv >= 0.0 && sv < 0.12) {
-                rowChars[c] = sv < 0.038 ? 'Y' : '|';
-                rowColors[c] = ScenePalette.TORCH_IRON;
-                return;
-            }
-            if (Math.abs(su) < Math.max(0.045, du * 1.6) && sv >= -0.022 && sv < 0.015) {
-                rowChars[c] = '=';
-                rowColors[c] = ScenePalette.TORCH_IRON;
-                return;
+            int artCol = WallTorch.columnAt(u);
+            int artRow = WallTorch.rowAt(v);
+            if (artCol >= 0 && artRow >= 0) {
+                if (artRow < WallTorch.FLAME_ROWS) {
+                    torchFlameCells.add(new TorchFlameCell(c, row, artCol, artRow,
+                            mx * 31 + my * 17 + side, d));
+                } else {
+                    char glyph = WallTorch.bodyGlyph(artCol, artRow);
+                    if (glyph != ' ') {
+                        rowChars[c] = glyph;
+                        rowColors[c] = WallTorch.bodyColor(artCol, artRow, d);
+                        return;
+                    }
+                }
             }
         }
 
@@ -552,7 +546,7 @@ public final class SceneRenderer {
         boolean torchWarm = false;
         if (hasSconce && d < 7.4) {
             double duS = u - 0.50;
-            double dvS = (v - 0.39) * 1.15;
+            double dvS = (v - 0.44) * 1.15;
             if (duS * duS + dvS * dvS < 0.155) {
                 torchWarm = true;
             }
@@ -846,42 +840,12 @@ public final class SceneRenderer {
         }
     }
 
-    private void recordSconce(int col, int row, double dist, int seed) {
-        for (int i = 0; i < sconceCount; i++) {
-            if (Math.abs(sconceCol[i] - col) <= 4 && Math.abs(sconceDist[i] - dist) < 0.35) {
-                sconceCol[i] = (sconceCol[i] + col) / 2;
-                return;
-            }
-        }
-        if (sconceCount < MAX_SCONCES) {
-            sconceCol[sconceCount] = col;
-            sconceRow[sconceCount] = row;
-            sconceDist[sconceCount] = dist;
-            sconceSeed[sconceCount] = seed;
-            sconceCount++;
-        }
-    }
-
     private void drawAnimatedSconces(Graphics2D g2, int originX, int originY, double timeSeconds) {
-        for (int i = 0; i < sconceCount; i++) {
-            int c = sconceCol[i];
-            int r = sconceRow[i];
-            double d = sconceDist[i];
-            if (c < 1 || c >= cachedCols - 1 || r < 2 || r >= cachedRows - 1) {
-                continue;
-            }
-            int phase = (int) Math.floor(timeSeconds * 7.5 + sconceSeed[i] * 0.7) & 3;
-            char tip = (phase == 0) ? '^' : (phase == 1 ? '\'' : (phase == 2 ? '*' : '`'));
-            char core = (phase & 1) == 0 ? '*' : '@';
-
-            int coreCol = d > 4.2 ? ScenePalette.TORCH_MID : ScenePalette.TORCH_CORE;
-            int outerCol = ScenePalette.TORCH_OUTER;
-
-            drawSingleGlyph(g2, originX, originY, c, r - 1, core, coreCol);
-            drawSingleGlyph(g2, originX, originY, c, r - 2, tip, ScenePalette.TORCH_MID);
-            if (d < 3.4) {
-                drawSingleGlyph(g2, originX, originY, c - 1, r - 1, '(', outerCol);
-                drawSingleGlyph(g2, originX, originY, c + 1, r - 1, ')', outerCol);
+        for (TorchFlameCell cell : torchFlameCells) {
+            char glyph = WallTorch.flameGlyph(cell.artCol(), cell.artRow(), timeSeconds, cell.seed());
+            if (glyph != ' ') {
+                drawSingleGlyph(g2, originX, originY, cell.col(), cell.row(), glyph,
+                        WallTorch.flameColor(glyph, cell.distance()));
             }
         }
     }

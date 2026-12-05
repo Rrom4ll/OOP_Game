@@ -2,7 +2,7 @@
 
 อ้างอิงโค้ดในโปรเจกต์ ณ วันที่ 5 ธันวาคม 2026 สำหรับเกม Swing ด่านแรก และระบบ Terminal ที่ยังอยู่ในโปรเจกต์
 
-เอกสารนี้ครอบคลุมไฟล์ Java ใน `src/` ทั้งหมด 37 ไฟล์: class 33 ตัว และ enum 4 ตัว รวมถึงชนิดข้อมูลที่ประกาศซ้อนภายในอีก 15 ตัว และ class ทดสอบใน `test/` อีก 4 ตัว เมธอดที่ทำงานใกล้เคียงกันถูกรวมไว้ในแถวเดียว โดยแยกเมธอดภายใน (`private`) ออกจากเมธอดที่ส่วนอื่นเรียกใช้ได้
+เอกสารนี้ครอบคลุมไฟล์ Java ใน `src/` ทั้งหมด 38 ไฟล์: class 34 ตัว และ enum 4 ตัว รวมถึงชนิดข้อมูลที่ประกาศซ้อนภายในอีก 16 ตัว และ class ทดสอบใน `test/` อีก 4 ตัว เมธอดที่ทำงานใกล้เคียงกันถูกรวมไว้ในแถวเดียว โดยแยกเมธอดภายใน (`private`) ออกจากเมธอดที่ส่วนอื่นเรียกใช้ได้
 
 ## 1. วิธีอ่าน Class, Subclass และ Object
 
@@ -95,6 +95,7 @@ classDiagram
 | `dungeon.swing.SceneRenderer` | class | วาดฉาก ASCII มุมมองบุคคลที่หนึ่ง | [SceneRenderer.java](../src/dungeon/swing/SceneRenderer.java) |
 | `dungeon.swing.AsciiArt` | utility class, package-private | เก็บภาพและหน้ากากสีของ Swing | [AsciiArt.java](../src/dungeon/swing/AsciiArt.java) |
 | `dungeon.swing.ScenePalette` | utility class, package-private | คำนวณสี วัสดุ และหมอกตามระยะ | [ScenePalette.java](../src/dungeon/swing/ScenePalette.java) |
+| `dungeon.swing.WallTorch` | utility class, package-private | art คบเพลิงและไฟ 4 เฟรมในพิกัดบนผนัง | [WallTorch.java](../src/dungeon/swing/WallTorch.java) |
 | `dungeon.swing.UiTheme` | utility class | ฟอนต์ สี และตัวช่วยวาด UI | [UiTheme.java](../src/dungeon/swing/UiTheme.java) |
 
 ## 3. คลาสไอเทม: Item และ Subclass
@@ -517,7 +518,7 @@ Constructor: `SceneRenderer()` วาดฉาก ASCII แบบมีสี �
 | `ensureGridMetrics(...)`, `computeHorizonRow(...)`, `computeZoomRows()` | เลือกฟอนต์ ขนาดช่องอักษร เส้นขอบฟ้า และขนาดฉายภาพ |
 | `rebuildStaticWorld(...)` | สร้างภาพฉากส่วนคงที่และข้อมูลระยะบังวัตถุใหม่เมื่อจำเป็น |
 | `sampleWall(...)`, `sampleDoor(...)`, `sampleFloor(...)`, `sampleCeiling(...)` | เลือกอักษรและสีของวัสดุแต่ละส่วนตามตำแหน่ง/ระยะ |
-| `recordSconce(...)`, `drawAnimatedSconces(...)` | เก็บตำแหน่งคบไฟและวาดเปลวไฟเคลื่อนไหว |
+| `drawAnimatedSconces(...)` | วาดเปลวไฟจาก TorchFlameCell ที่ sampleWall บันทึกเฉพาะผนังที่มองเห็น |
 | `drawWorldSprites(...)` | รวบรวม เรียง และวาดวัตถุที่มองเห็น |
 | `addEnemySprite(...)`, `addItemSprite(...)`, `addStairsSprite(...)` | สร้างข้อมูล `WorldSprite` ของศัตรู ไอเทม และบันได |
 | `renderContinuousEnemySprite(...)`, `enemyGlyphImage(WorldSprite ws)` | วาดศัตรูให้ขยายต่อเนื่องตามระยะ และสร้าง/อ่านภาพ glyph จาก cache |
@@ -536,6 +537,7 @@ Constructor: `SceneRenderer()` วาดฉาก ASCII แบบมีสี �
 | ชื่อ | ข้อมูล / Method / Object ที่ใช้ |
 |---|---|
 | `EnemyGlyphKey` | private record ใช้เป็น key ของ cache ประกอบด้วย `art`, `font`, `cellW`, `cellH`, `ascent`, `fog`, `flash`; มี constructor และ accessor เช่น `art()`, `font()`, `cellW()`, `cellH()`, `ascent()`, `fog()`, `flash()` รวมถึง `equals()`, `hashCode()`, `toString()` ที่ Java สร้างให้ |
+| `TorchFlameCell` | private record เก็บช่องบนจอ พิกัด art ระยะ และ seed ของไฟบนผนังที่มองเห็น ใช้วาดไฟในเฟรมเคลื่อนไหวโดยไม่คำนวณ ray ใหม่ |
 | `WorldSprite` | private class เก็บ sprite ชนิด ระยะ ตำแหน่งบนจอ ความทึบ ชื่อ และ HP; ไม่มีเมธอดที่เขียนเพิ่ม สร้างใน `addEnemySprite()`, `addItemSprite()`, `addStairsSprite()` |
 | `EnemyLabel` | private class มี constructor `EnemyLabel(String name, int hp, int maxHp, int centerPx, int topPx, double opacity)` เก็บตำแหน่งชื่อและแถบ HP ไม่มีเมธอดอื่นที่เขียนเพิ่ม |
 
@@ -588,6 +590,18 @@ Constructor: `SceneRenderer()` วาดฉาก ASCII แบบมีสี �
 | `wrapText(String text, FontMetrics fm, int maxWidth)` | แบ่งข้อความเป็นหลายบรรทัดตามความกว้าง |
 
 เมธอดภายใน: `loadFontResource(...)` โหลดฟอนต์จาก resource, `resolveNumberFamily()` เลือกฟอนต์ตัวเลข, `isNumberPart(...)` และ `runEnd(...)` แยกช่วงตัวเลข/ตัวอักษร และ `splitLongToken(...)` แบ่งคำที่ยาวเกินหนึ่งบรรทัด
+
+### 5.15 WallTorch — คบเพลิงติดผนัง
+
+Utility แบบ package-private ไม่มี object ในกติกาเกม เก็บ art 11×16 ตัวอักษร: ไฟ 6 แถวบน 4 เฟรม และหัวพันผ้า/ด้ามไม้/ขายึดในส่วนล่าง
+
+| Method | หน้าที่ |
+|---|---|
+| `columnAt(double u)`, `rowAt(double v)` | แปลงพิกัดผนังเป็นช่อง art หรือ -1 เมื่ออยู่นอกภาพ |
+| `bodyGlyph(int col,int row)` | อ่านตัวอักษรของส่วนคงที่ |
+| `flameGlyph(int col,int row,double timeSeconds,int seed)` | อ่านเปลวไฟตามเวลาและ phase ของคบเพลิง |
+| `bodyColor(...)`, `flameColor(...)` | เลือกสีผ้า ไม้ เหล็ก และไฟตามระยะ |
+| `fog(int rgb,double distance)` | private: ผสมสีให้จางตามระยะ |
 
 ## 6. คลาสของระบบ Terminal
 
@@ -710,7 +724,7 @@ Constructor: `TerminalDisplay(PrintStream out, boolean ansiEnabled)`
 
 ## 8. ชนิดข้อมูลซ้อนภายในและ Anonymous Class
 
-### 8.1 Named nested types ทั้งหมด 15 ตัว
+### 8.1 Named nested types ทั้งหมด 16 ตัว
 
 | ชื่อเต็ม | ชนิด | เกี่ยวข้องกับอะไร |
 |---|---|---|
@@ -727,6 +741,7 @@ Constructor: `TerminalDisplay(PrintStream out, boolean ansiEnabled)`
 | `OverlayRenderer.HitRegion` | public static class | กรอบคลิกและ callback |
 | `Presentation.EnemyVisual` | public static class | ข้อมูลศัตรูเฉพาะการแสดงภาพ |
 | `SceneRenderer.EnemyGlyphKey` | private record | key ของ cache ภาพศัตรู |
+| `SceneRenderer.TorchFlameCell` | private record | ช่องไฟบนผนังที่มองเห็นจริงและพิกัด art/phase |
 | `SceneRenderer.WorldSprite` | private static class | ข้อมูลวัตถุที่ฉายลงจอ |
 | `SceneRenderer.EnemyLabel` | private static class | ตำแหน่งชื่อและแถบ HP ศัตรู |
 
