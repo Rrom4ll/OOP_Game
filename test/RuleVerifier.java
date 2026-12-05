@@ -232,11 +232,20 @@ public class RuleVerifier {
         assertEquals(17, p.getHp(), "HP 17 before killing blow");
         g.handleCommand("W"); // hit 2: kills Goblin 2 -> +5 EXP -> 10/10 -> LEVEL 2!
         assertEquals(2, p.getLevel(), "Leveled up to Level 2");
-        assertEquals(25, p.getMaxHp(), "MaxHP increased 20 -> 25");
+        assertEquals(21, p.getMaxHp(), "Small automatic MaxHP growth 20 -> 21");
         assertEquals(17, p.getHp(), "CRITICAL: Current HP remains unchanged (17) on level-up!");
+        assertEquals(11, p.getMaxMana(), "Small automatic MaxMana growth 10 -> 11");
         assertEquals(0, p.getExp(), "EXP remainder is 0");
         assertEquals(15, p.getExpThreshold(), "Level 2 EXP threshold is 15");
-        assertEquals(8, p.getAttack(), "Level 2 ATK = 2 + 1 + 5 = 8");
+        assertEquals(7, p.getAttack(), "Level 2 ATK = 2 base + 0 auto + 5 sword = 7");
+        assertEquals(GameMode.REWARD, g.getMode(), "Level-up enters mandatory REWARD mode");
+        assertTrue(g.hasPendingRewards(), "Mandatory level-up reward offer is pending");
+        g.handleCommand("W"); // blocked while reward pending
+        assertEquals(GameMode.REWARD, g.getMode(), "Exploration blocked until reward is claimed");
+        assertEquals(20, p.getX(), "Player cannot move while reward offer is pending");
+        runCommands(g, "1", "2", "3", "1", "ENTER");
+        assertEquals(GameMode.EXPLORE, g.getMode(), "Returns to EXPLORE after confirming reward");
+        assertFalse(g.hasPendingRewards(), "Reward queue empty after claiming");
     }
 
     private static void verifyGameOverAndReset() {
@@ -301,6 +310,12 @@ public class RuleVerifier {
             assertTrue(mapJoined.contains("> Stairs | W Sword | A Armor | ! HP / ? Mana | k/l/m Keys | M/0 Back | Q Quit"),
                     size.getLabel() + " MAP legend line 2 fits without truncation");
             g.handleCommand("M");
+            // REWARD
+            Game rewardGame = new Game(101L);
+            rewardGame.grantExp(10);
+            verifyFrameDimensions(renderer.render(rewardGame, size), size, "REWARD_HIDDEN");
+            rewardGame.handleCommand("1");
+            verifyFrameDimensions(renderer.render(rewardGame, size), size, "REWARD_PARTIAL");
         }
     }
 

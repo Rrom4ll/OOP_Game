@@ -12,6 +12,8 @@ import dungeon.KeyItem;
 import dungeon.Player;
 import dungeon.Potion;
 import dungeon.ManaPotion;
+import dungeon.RewardCard;
+import dungeon.RewardOffer;
 import dungeon.Skill;
 import dungeon.SkillCatalog;
 import dungeon.Weapon;
@@ -36,6 +38,7 @@ public final class ActionOutcome {
         BUMPED_WALL,
         INVENTORY_ACTION,
         SKILL_ACTION,
+        REWARD_ACTION,
         MODE_CHANGED,
         RESET,
         QUIT,
@@ -65,10 +68,11 @@ public final class ActionOutcome {
     public final int manaRestored, wpGained;
     public final boolean manaPotionSkippedFullMana, skillLearned, skillActivated;
     public final Skill usedSkill;
+    public final RewardCard claimedRewardCard;
 
     private record ResourceChange(int beforeMana, int afterMana, int beforeMaxMana, int afterMaxMana,
             int beforeWp, int afterWp, int beforeBonus, int afterBonus,
-            Skill skill, boolean learned, boolean activated) {}
+            Skill skill, boolean learned, boolean activated, RewardCard claimedReward) {}
 
     // Movement / Pickup / Victory
     public final Item pickedItem;
@@ -199,6 +203,7 @@ public final class ActionOutcome {
         this.usedSkill = resources.skill();
         this.skillLearned = resources.learned();
         this.skillActivated = resources.activated();
+        this.claimedRewardCard = resources.claimedReward();
     }
 
     /**
@@ -219,6 +224,7 @@ public final class ActionOutcome {
         boolean previouslyLearned = requestedSkill != null && beforePlayer.hasLearnedSkill(requestedSkill);
         DungeonMap beforeMap = game.getMap();
         GameMode beforeMode = game.getMode();
+        RewardOffer beforeOffer = game.getActiveRewardOffer();
 
         int beforeX = beforePlayer.getX();
         int beforeY = beforePlayer.getY();
@@ -290,11 +296,16 @@ public final class ActionOutcome {
         Armor afterArmor = afterPlayer.getEquippedArmor();
         int afterInvSize = afterPlayer.getInventory().size();
         String lastMsg = game.getLastMessage();
+        RewardCard claimedReward = (beforeMode == GameMode.REWARD && beforeOffer != null
+                && beforeOffer.isClaimed() && beforeOffer.getClaimedIndex() >= 0)
+                ? beforeOffer.getRevealedCard(beforeOffer.getClaimedIndex())
+                : null;
         ResourceChange resources = new ResourceChange(beforeMana, afterPlayer.getMana(),
                 beforeMaxMana, afterPlayer.getMaxMana(), beforeWp, afterPlayer.getWishdomPoints(),
                 beforeBonus, afterPlayer.getPendingAttackBonus(), requestedSkill,
                 requestedSkill != null && !previouslyLearned && afterPlayer.hasLearnedSkill(requestedSkill),
-                requestedSkill != null && beforeBonus == 0 && afterPlayer.getPendingAttackBonus() > 0);
+                requestedSkill != null && beforeBonus == 0 && afterPlayer.getPendingAttackBonus() > 0,
+                claimedReward);
 
         if (!stillRunning) {
             return new ActionOutcome(
@@ -324,6 +335,23 @@ public final class ActionOutcome {
                     false, null, -1, -1, 0, 0, 0, 0, false, 0, 0, 0, false, false,
                     null, null, -1, -1,
                     null, 0, false, false, false, false, false,
+                    lastMsg, resources);
+        }
+
+        // Reward action (reveal / select / confirm)
+        if (beforeMode == GameMode.REWARD) {
+            int healed = Math.max(0, afterHp - beforeHp);
+            return new ActionOutcome(
+                    normalized, Type.REWARD_ACTION, true,
+                    beforeX, beforeY, afterX, afterY,
+                    beforeDir, afterDir, beforeMode, afterMode,
+                    beforeHp, afterHp, beforeMaxHp, afterMaxHp,
+                    beforeExp, afterExp, beforeLevel, afterLevel,
+                    beforeAttack, afterAttack, beforeDefense, afterDefense,
+                    null, false, false,
+                    false, null, -1, -1, 0, 0, 0, 0, false, 0, 0, 0, false, false,
+                    null, null, -1, -1,
+                    null, healed, false, false, false, false, false,
                     lastMsg, resources);
         }
 
@@ -358,7 +386,7 @@ public final class ActionOutcome {
             int dealt = Math.max(0, enemyBeforeHp - enemyAfterHp);
             boolean defeated = !aheadEnemy.isAlive();
             int taken = Math.max(0, beforeHp - afterHp);
-            int expGain = defeated ? enemyExpReward : 0;
+            int expGain = defeated ? afterPlayer.getLastEffectiveExpGained() : 0;
             int lvGain = Math.max(0, afterLevel - beforeLevel);
             boolean playerDead = !afterPlayer.isAlive() || afterMode == GameMode.GAME_OVER;
             return new ActionOutcome(

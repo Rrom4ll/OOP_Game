@@ -5,6 +5,7 @@ package dungeon.swing;
  */
 public enum OverlayMode {
     NONE,
+    REWARD,
     SKILLS,
     INVENTORY,
     MAP,

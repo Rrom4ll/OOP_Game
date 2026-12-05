@@ -1,12 +1,24 @@
 package dungeon;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Random;
+import java.util.concurrent.atomic.AtomicLong;
 
 public class Game {
     private static final int MAX_LOG_ENTRIES = 8;
+    private static final AtomicLong SEED_SEQUENCE = new AtomicLong(1L);
+
+    private record PendingRewardRequest(RewardSource source, int sourceLevel) {}
+
+    private final boolean fixedSeed;
+    private final RewardConfig rewardConfig;
+    private final RewardGenerator rewardGenerator;
+    private long seed;
+    private Random gameplayRng;
 
     private DungeonMap map;
     private Player player;
@@ -16,26 +28,73 @@ public class Game {
     private final ArrayList<String> messageLog;
     private final ArrayList<String> unlockedDoorOrder;
     private final ArrayList<String> defeatedEnemyCoords;
+    private final ArrayDeque<PendingRewardRequest> pendingRewardQueue;
+    private RewardOffer activeRewardOffer;
+    private RewardCard lastClaimedRewardCard;
 
     public Game() {
+        this(nextDefaultSeed(), false, RewardConfig.DEFAULT);
+    }
+
+    public Game(long seed) {
+        this(seed, true, RewardConfig.DEFAULT);
+    }
+
+    public Game(long seed, RewardConfig rewardConfig) {
+        this(seed, true, rewardConfig);
+    }
+
+    private Game(long initialSeed, boolean fixedSeed, RewardConfig rewardConfig) {
+        this.fixedSeed = fixedSeed;
+        this.rewardConfig = rewardConfig != null ? rewardConfig : RewardConfig.DEFAULT;
+        this.rewardGenerator = new RewardGenerator(this.rewardConfig);
+        this.seed = initialSeed;
         this.messageLog = new ArrayList<>();
         this.unlockedDoorOrder = new ArrayList<>();
         this.defeatedEnemyCoords = new ArrayList<>();
-        reset();
+        this.pendingRewardQueue = new ArrayDeque<>();
+        resetInternal(initialSeed);
+    }
+
+    private static long nextDefaultSeed() {
+        long seq = SEED_SEQUENCE.getAndIncrement();
+        return System.nanoTime() ^ (seq * 0x9E3779B97F4A7C15L);
     }
 
     public final void reset() {
+        long runSeed = fixedSeed ? this.seed : nextDefaultSeed();
+        resetInternal(runSeed);
+    }
+
+    public void reset(long newSeed) {
+        resetInternal(newSeed);
+    }
+
+    private void resetInternal(long runSeed) {
+        this.seed = runSeed;
+        this.gameplayRng = new Random(runSeed);
         this.map = new DungeonMap();
-        this.player = new Player(DungeonMap.START_X, DungeonMap.START_Y, DungeonMap.START_DIRECTION);
+        this.player = new Player(DungeonMap.START_X, DungeonMap.START_Y, DungeonMap.START_DIRECTION, this.rewardConfig);
         this.mode = GameMode.EXPLORE;
         this.running = true;
         this.commandCount = 0;
         this.messageLog.clear();
         this.unlockedDoorOrder.clear();
         this.defeatedEnemyCoords.clear();
+        this.pendingRewardQueue.clear();
+        this.activeRewardOffer = null;
+        this.lastClaimedRewardCard = null;
         this.map.updateDiscovery(player.getX(), player.getY(), player.getDirection());
         addLog("Entered Floor 1: The Sunken Ward. Reach the stairs down at (28, 3).");
         addLog("Use W (Forward/Attack), A/D (Turn), I (Inventory), M (Map), Q (Quit) + Enter.");
+    }
+
+    public long getSeed() {
+        return seed;
+    }
+
+    public RewardConfig getRewardConfig() {
+        return rewardConfig;
     }
 
     public DungeonMap getMap() {
@@ -64,6 +123,22 @@ public class Game {
 
     public int getCommandCount() {
         return commandCount;
+    }
+
+    public boolean hasPendingRewards() {
+        return activeRewardOffer != null || !pendingRewardQueue.isEmpty();
+    }
+
+    public int getPendingRewardCount() {
+        return (activeRewardOffer != null ? 1 : 0) + pendingRewardQueue.size();
+    }
+
+    public RewardOffer getActiveRewardOffer() {
+        return activeRewardOffer;
+    }
+
+    public RewardCard getLastClaimedRewardCard() {
+        return lastClaimedRewardCard;
     }
 
     public List<String> getMessageLog() {
@@ -95,6 +170,61 @@ public class Game {
         }
     }
 
+    private void clearPendingRewards() {
+        activeRewardOffer = null;
+        pendingRewardQueue.clear();
+    }
+
+    /**
+     * Awards base EXP through the authoritative progression pipeline, applying the
+     * player's EXP multiplier + fractional carry and enqueueing one mandatory
+     * level-up reward offer per level gained.
+     */
+    public int grantExp(int baseAmount) {
+        if (!player.isAlive() || mode == GameMode.GAME_OVER) {
+            clearPendingRewards();
+            if (!player.isAlive()) {
+                mode = GameMode.GAME_OVER;
+            }
+            return 0;
+        }
+        if (baseAmount <= 0) {
+            return 0;
+        }
+        int levelBefore = player.getLevel();
+        int levelsGained = player.gainExp(baseAmount);
+        if (levelsGained > 0 && player.isAlive() && mode != GameMode.GAME_OVER) {
+            for (int lv = levelBefore + 1; lv <= player.getLevel(); lv++) {
+                enqueueRewardRequest(RewardSource.LEVEL_UP, lv);
+            }
+        }
+        return levelsGained;
+    }
+
+    void enqueueRewardRequest(RewardSource source, int sourceLevel) {
+        if (source == null || !player.isAlive() || mode == GameMode.GAME_OVER) {
+            return;
+        }
+        pendingRewardQueue.addLast(new PendingRewardRequest(source, sourceLevel));
+        activateNextRewardOfferIfNeeded();
+    }
+
+    private void activateNextRewardOfferIfNeeded() {
+        if (!player.isAlive() || mode == GameMode.GAME_OVER) {
+            clearPendingRewards();
+            mode = GameMode.GAME_OVER;
+            return;
+        }
+        while (activeRewardOffer == null && !pendingRewardQueue.isEmpty()) {
+            PendingRewardRequest next = pendingRewardQueue.pollFirst();
+            RewardOffer generated = rewardGenerator.generateOffer(next.source(), next.sourceLevel(), player, gameplayRng);
+            if (generated != null) {
+                activeRewardOffer = generated;
+                mode = GameMode.REWARD;
+            }
+        }
+    }
+
     public boolean handleCommand(String rawInput) {
         if (rawInput == null) {
             running = false;
@@ -113,10 +243,25 @@ public class Game {
             return running;
         }
 
+        // Game Over always takes priority over exploration or pending rewards.
+        if (!player.isAlive() && mode != GameMode.GAME_OVER) {
+            clearPendingRewards();
+            mode = GameMode.GAME_OVER;
+        }
+        if (mode != GameMode.GAME_OVER && mode != GameMode.VICTORY && hasPendingRewards()) {
+            activateNextRewardOfferIfNeeded();
+            if (activeRewardOffer != null) {
+                mode = GameMode.REWARD;
+            }
+        }
+
         switch (mode) {
             case VICTORY:
             case GAME_OVER:
                 handleEndScreenCommand(cmd);
+                break;
+            case REWARD:
+                handleRewardCommand(cmd);
                 break;
             case INVENTORY:
                 handleInventoryCommand(cmd);
@@ -142,6 +287,148 @@ public class Game {
             return;
         }
         addLog("Game ended. Press R to restart Floor 1 or Q to quit.");
+    }
+
+    private void handleRewardCommand(String cmd) {
+        if ("Q".equals(cmd)) {
+            running = false;
+            return;
+        }
+        if (!player.isAlive()) {
+            clearPendingRewards();
+            mode = GameMode.GAME_OVER;
+            addLog("You have fallen in the Sunken Ward. Press R to restart or Q to quit.");
+            return;
+        }
+        activateNextRewardOfferIfNeeded();
+        if (activeRewardOffer == null) {
+            mode = GameMode.EXPLORE;
+            return;
+        }
+
+        if ("CONFIRM".equals(cmd) || "ENTER".equals(cmd)) {
+            confirmActiveReward();
+            return;
+        }
+        if (cmd.startsWith("REVEAL ")) {
+            Integer slot = parseCardSlot(cmd.substring("REVEAL ".length()).trim());
+            if (slot != null) {
+                revealActiveRewardCard(slot - 1);
+            } else {
+                addLog("Specify card 1-" + activeRewardOffer.getCardCount() + " to reveal.");
+            }
+            return;
+        }
+        if (cmd.startsWith("SELECT ")) {
+            Integer slot = parseCardSlot(cmd.substring("SELECT ".length()).trim());
+            if (slot != null) {
+                selectActiveRewardCard(slot - 1);
+            } else {
+                addLog("Specify card 1-" + activeRewardOffer.getCardCount() + " to select.");
+            }
+            return;
+        }
+
+        Integer slot = parseCardSlot(cmd);
+        if (slot != null) {
+            int idx = slot - 1;
+            if (!activeRewardOffer.isRevealed(idx)) {
+                revealActiveRewardCard(idx);
+            } else if (activeRewardOffer.areAllRevealed()) {
+                selectActiveRewardCard(idx);
+            } else {
+                addLog("Card " + slot + " is already revealed. Reveal all remaining cards first.");
+            }
+            return;
+        }
+
+        addLog("Mandatory reward choice pending. Reveal cards (1-" + activeRewardOffer.getCardCount()
+                + "), select one, then press Enter or CONFIRM.");
+    }
+
+    private Integer parseCardSlot(String token) {
+        if (token == null || token.isEmpty() || activeRewardOffer == null) {
+            return null;
+        }
+        try {
+            int slot = Integer.parseInt(token);
+            if (slot >= 1 && slot <= activeRewardOffer.getCardCount()) {
+                return slot;
+            }
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+        return null;
+    }
+
+    private void revealActiveRewardCard(int index) {
+        if (activeRewardOffer == null || !activeRewardOffer.isValidIndex(index)) {
+            return;
+        }
+        if (activeRewardOffer.isRevealed(index)) {
+            addLog("Card " + (index + 1) + " is already revealed.");
+            return;
+        }
+        if (activeRewardOffer.revealCard(index)) {
+            RewardCard card = activeRewardOffer.getRevealedCard(index);
+            RewardPreview preview = card.preview(player);
+            addLog("Revealed Card " + (index + 1) + ": [" + card.getRarity().getLabel() + "] "
+                    + card.getTitle() + " " + card.getHeadlineDelta()
+                    + " (" + preview.statLabel() + ": " + preview.formatTransition() + ").");
+        }
+    }
+
+    private void selectActiveRewardCard(int index) {
+        if (activeRewardOffer == null || !activeRewardOffer.isValidIndex(index)) {
+            return;
+        }
+        if (!activeRewardOffer.areAllRevealed()) {
+            addLog("Reveal all " + activeRewardOffer.getCardCount() + " cards before selecting a reward.");
+            return;
+        }
+        if (activeRewardOffer.selectCard(index)) {
+            RewardCard card = activeRewardOffer.getSelectedCard();
+            addLog("Selected Card " + (index + 1) + ": [" + card.getRarity().getLabel() + "] "
+                    + card.getTitle() + " " + card.getHeadlineDelta() + ". Confirm to claim.");
+        }
+    }
+
+    private void confirmActiveReward() {
+        if (!player.isAlive()) {
+            clearPendingRewards();
+            mode = GameMode.GAME_OVER;
+            return;
+        }
+        if (activeRewardOffer == null) {
+            mode = GameMode.EXPLORE;
+            return;
+        }
+        if (!activeRewardOffer.areAllRevealed()) {
+            addLog("Reveal all " + activeRewardOffer.getCardCount() + " cards before confirming.");
+            return;
+        }
+        if (activeRewardOffer.getSelectedIndex() < 0) {
+            addLog("Select a card (1-" + activeRewardOffer.getCardCount() + ") before confirming.");
+            return;
+        }
+        RewardCard claimed = activeRewardOffer.claimSelected(player);
+        if (claimed == null) {
+            addLog("Unable to claim selected reward.");
+            return;
+        }
+        lastClaimedRewardCard = claimed;
+        String summary = activeRewardOffer.getClaimSummary();
+        addLog("Claimed [" + claimed.getRarity().getLabel() + "] " + claimed.getTitle() + ": " + summary);
+
+        activeRewardOffer = null;
+        activateNextRewardOfferIfNeeded();
+        if (activeRewardOffer == null) {
+            mode = player.isAlive() ? GameMode.EXPLORE : GameMode.GAME_OVER;
+        } else {
+            mode = GameMode.REWARD;
+            addLog("Next reward ready: " + activeRewardOffer.getTitle()
+                    + " (" + getPendingRewardCount() + " pending).");
+        }
     }
 
     private void handleInventoryCommand(String cmd) {
@@ -186,6 +473,7 @@ public class Game {
 
     private void handleExploreCommand(String cmd) {
         if (!player.isAlive()) {
+            clearPendingRewards();
             mode = GameMode.GAME_OVER;
             return;
         }
@@ -346,18 +634,18 @@ public class Game {
         if (!enemy.isAlive()) {
             defeatedEnemyCoords.add(enemy.getX() + "," + enemy.getY());
             Enemy.Reward reward = enemy.claimReward();
-            int expGain = reward.exp();
             player.addWishdomPoints(reward.wp());
+            int levelsGained = grantExp(reward.exp());
+            int expGain = player.getLastEffectiveExpGained();
             addLog("You strike " + enemy.getName() + " for " + actualDealt + " damage and defeat it! (+"
                     + expGain + " EXP, +" + reward.wp() + " WP)");
-            int levelsGained = player.gainExp(expGain);
             if (levelsGained > 0) {
                 addLog("LEVEL UP! Reached Level " + player.getLevel()
                         + " (Max HP: " + player.getMaxHp()
-                        + ", ATK: " + player.getAttack()
-                        + ", Mana: " + player.getMana() + "/" + player.getMaxMana()
-                        + ", +" + levelsGained + " WP"
-                        + ", HP unchanged at " + player.getHp() + ").");
+                        + ", Max Mana: " + player.getMaxMana()
+                        + ", +" + (levelsGained * rewardConfig.getAutoLevelWpBonus()) + " WP"
+                        + ", HP: " + player.getHp()
+                        + "). Choose a status reward card!");
             }
             map.updateDiscovery(player.getX(), player.getY(), player.getDirection());
             return;
@@ -372,6 +660,7 @@ public class Game {
                 + " damage (Your HP: " + player.getHp() + "/" + player.getMaxHp() + ").");
 
         if (!player.isAlive()) {
+            clearPendingRewards();
             mode = GameMode.GAME_OVER;
             addLog("You have fallen in the Sunken Ward. Press R to restart or Q to quit.");
         }
@@ -401,11 +690,13 @@ public class Game {
     public String toStateJson() {
         StringBuilder sb = new StringBuilder();
         sb.append("{\n");
+        sb.append("  \"seed\": ").append(seed).append(",\n");
         sb.append("  \"mode\": \"").append(mode.name()).append("\",\n");
         sb.append("  \"won\": ").append(isWon()).append(",\n");
         sb.append("  \"gameOver\": ").append(isGameOver()).append(",\n");
         sb.append("  \"running\": ").append(running).append(",\n");
         sb.append("  \"commands\": ").append(commandCount).append(",\n");
+        sb.append("  \"pendingRewards\": ").append(getPendingRewardCount()).append(",\n");
         sb.append("  \"position\": [").append(player.getX()).append(", ").append(player.getY()).append("],\n");
         sb.append("  \"direction\": ").append(player.getDirection().getId()).append(",\n");
         sb.append("  \"facing\": \"").append(player.getDirection().getLabel()).append("\",\n");
@@ -428,7 +719,11 @@ public class Game {
         sb.append("],\n");
         sb.append("  \"exp\": ").append(player.getExp()).append(",\n");
         sb.append("  \"expThreshold\": ").append(player.getExpThreshold()).append(",\n");
+        sb.append("  \"expBonusPercent\": ").append(player.getExpBonusPercent()).append(",\n");
+        sb.append("  \"expFractionHundredths\": ").append(player.getExpFractionHundredths()).append(",\n");
+        sb.append("  \"baseAttack\": ").append(player.getBaseAttack()).append(",\n");
         sb.append("  \"attack\": ").append(player.getAttack()).append(",\n");
+        sb.append("  \"baseDefense\": ").append(player.getBaseDefense()).append(",\n");
         sb.append("  \"defense\": ").append(player.getDefense()).append(",\n");
         sb.append("  \"equippedWeapon\": ");
         if (player.getEquippedWeapon() == null) {

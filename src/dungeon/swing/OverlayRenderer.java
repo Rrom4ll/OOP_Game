@@ -29,6 +29,7 @@ import java.util.List;
 public final class OverlayRenderer {
 
     private static final int TOP_CLEARANCE = 52;
+    private final RewardOverlayRenderer rewardOverlayRenderer = new RewardOverlayRenderer();
 
     public static final class HitRegion {
         public final Rectangle bounds;
@@ -66,6 +67,9 @@ public final class OverlayRenderer {
         g2.fillRect(0, 0, width, height);
 
         switch (mode) {
+            case REWARD:
+                rewardOverlayRenderer.paint(g2, width, height, controller, hoverPoint, hitRegions);
+                break;
             case SKILLS:
                 paintSkills(g2, width, height, controller, hoverPoint, hitRegions);
                 break;

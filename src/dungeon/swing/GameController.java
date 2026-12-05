@@ -12,6 +12,7 @@ import dungeon.KeyItem;
 import dungeon.Player;
 import dungeon.Potion;
 import dungeon.ManaPotion;
+import dungeon.RewardOffer;
 import dungeon.Skill;
 import dungeon.Weapon;
 
@@ -45,6 +46,7 @@ public final class GameController implements GameAnimator.BeatListener {
     private final Presentation presentation;
     private final GameAnimator animator;
     private final MessageFeed feed;
+    private final RewardUiState rewardUiState = new RewardUiState();
     private final Set<String> heldKeys = new HashSet<>();
 
     private OverlayMode overlay = OverlayMode.NONE;
@@ -81,12 +83,14 @@ public final class GameController implements GameAnimator.BeatListener {
         lastInventoryFeedback = "";
         selectedSkillId = null;
         lastSkillFeedback = "";
+        rewardUiState.reset();
         feed.clear();
         feed.recordJournalOnly(
                 "Entered Floor 1: The Sunken Ward. Reach the stairs down at (28, 3).",
                 MessageFeed.Kind.INFO,
                 0
         );
+        syncMandatoryOverlaysIfReady();
     }
 
     public Game getGame() {
@@ -103,6 +107,16 @@ public final class GameController implements GameAnimator.BeatListener {
 
     public MessageFeed getMessageFeed() {
         return feed;
+    }
+
+    public RewardUiState getRewardUiState() {
+        return rewardUiState;
+    }
+
+    public boolean isMandatoryRewardActive() {
+        return overlay == OverlayMode.REWARD
+                || game.getMode() == GameMode.REWARD
+                || game.hasPendingRewards();
     }
 
     public OverlayMode getOverlay() {
@@ -184,14 +198,20 @@ public final class GameController implements GameAnimator.BeatListener {
             return false;
         }
 
-        syncEndOverlayIfReady();
+        syncMandatoryOverlaysIfReady();
 
-        if ("E".equals(keyId) && !isEndMode()) {
+        if (overlay == OverlayMode.REWARD) {
+            return handleRewardKey(keyId);
+        }
+
+        if ("E".equals(keyId) && !isEndMode() && !isMandatoryRewardActive()) {
             toggleOverlay(OverlayMode.SKILLS);
             return true;
         }
 
         switch (overlay) {
+            case REWARD:
+                return handleRewardKey(keyId);
             case VICTORY:
             case GAME_OVER:
                 if ("R".equals(keyId)) {
@@ -234,6 +254,85 @@ public final class GameController implements GameAnimator.BeatListener {
             default:
                 return handleExploreKey(keyId);
         }
+    }
+
+    private boolean handleRewardKey(String keyId) {
+        if ("1".equals(keyId) || "2".equals(keyId) || "3".equals(keyId)) {
+            return interactRewardCard(keyId.charAt(0) - '1');
+        }
+        if ("LEFT".equals(keyId)) {
+            return moveRewardSelection(-1);
+        }
+        if ("RIGHT".equals(keyId)) {
+            return moveRewardSelection(1);
+        }
+        if ("ENTER".equals(keyId) || "SPACE".equals(keyId)) {
+            return confirmRewardSelection();
+        }
+        // Mandatory reward freezes gameplay and cannot be dismissed or cancelled with ESC/0/R/W/A/D/I/M/E.
+        return false;
+    }
+
+    /**
+     * Shared keyboard & mouse handler for reward card slots (0-based index):
+     * - Reveals one hidden card at a time with flip animation (never auto-selects or auto-claims).
+     * - Once all cards are revealed and flipped, selects the clicked/pressed card.
+     */
+    public boolean interactRewardCard(int index) {
+        if (overlay != OverlayMode.REWARD || animator.isInputLocked() || rewardUiState.isFlipping()) {
+            return false;
+        }
+        RewardOffer offer = game.getActiveRewardOffer();
+        if (offer == null || !offer.isValidIndex(index)) {
+            syncMandatoryOverlaysIfReady();
+            return false;
+        }
+        if (!offer.isRevealed(index)) {
+            executeCoreAction("REVEAL " + (index + 1));
+            if (offer.isRevealed(index)) {
+                rewardUiState.startFlip(offer, index);
+                return true;
+            }
+            return false;
+        }
+        if (offer.areAllRevealed() && rewardUiState.areAllFacesVisible(offer)) {
+            executeCoreAction("SELECT " + (index + 1));
+            return offer.getSelectedIndex() == index;
+        }
+        return false;
+    }
+
+    public boolean moveRewardSelection(int delta) {
+        if (overlay != OverlayMode.REWARD || animator.isInputLocked() || rewardUiState.isFlipping()) {
+            return false;
+        }
+        RewardOffer offer = game.getActiveRewardOffer();
+        if (offer == null || !offer.areAllRevealed() || !rewardUiState.areAllFacesVisible(offer)) {
+            return false;
+        }
+        int count = offer.getCardCount();
+        int current = offer.getSelectedIndex();
+        int next = current < 0 ? (delta < 0 ? count - 1 : 0) : (current + delta + count) % count;
+        executeCoreAction("SELECT " + (next + 1));
+        return offer.getSelectedIndex() == next;
+    }
+
+    /**
+     * Explicit reward confirmation (keyboard Enter/Space or clicking Confirm button).
+     * Claims the selected card ONCE via core Game, then advances queue or closes overlay.
+     */
+    public boolean confirmRewardSelection() {
+        if (overlay != OverlayMode.REWARD || animator.isInputLocked() || rewardUiState.isFlipping()) {
+            return false;
+        }
+        RewardOffer offer = game.getActiveRewardOffer();
+        if (offer == null || !offer.areAllRevealed() || !rewardUiState.areAllFacesVisible(offer)
+                || offer.getSelectedIndex() < 0) {
+            return false;
+        }
+        ActionOutcome outcome = executeCoreAction("CONFIRM");
+        syncMandatoryOverlaysIfReady();
+        return outcome != null && outcome.claimedRewardCard != null;
     }
 
     private boolean handleExploreKey(String keyId) {
@@ -360,7 +459,7 @@ public final class GameController implements GameAnimator.BeatListener {
     // ---- HUD / Overlay navigation methods (shared by keyboard & mouse) ----
 
     public void toggleOverlay(OverlayMode target) {
-        if (animator.isInputLocked()) {
+        if (animator.isInputLocked() || isMandatoryRewardActive()) {
             return;
         }
         if (overlay == OverlayMode.VICTORY || overlay == OverlayMode.GAME_OVER) {
@@ -395,7 +494,7 @@ public final class GameController implements GameAnimator.BeatListener {
     }
 
     public void openSkills() {
-        if (animator.isInputLocked() || isEndMode()) return;
+        if (animator.isInputLocked() || isEndMode() || isMandatoryRewardActive()) return;
         ensureCoreExploreBeforeSwitching();
         overlay = OverlayMode.SKILLS;
         selectedSkillId = null;
@@ -452,7 +551,7 @@ public final class GameController implements GameAnimator.BeatListener {
     }
 
     public void openInventory() {
-        if (animator.isInputLocked() || isEndMode()) {
+        if (animator.isInputLocked() || isEndMode() || isMandatoryRewardActive()) {
             return;
         }
         ensureCoreExploreBeforeSwitching();
@@ -467,7 +566,7 @@ public final class GameController implements GameAnimator.BeatListener {
     }
 
     public void openMap() {
-        if (animator.isInputLocked() || isEndMode()) {
+        if (animator.isInputLocked() || isEndMode() || isMandatoryRewardActive()) {
             return;
         }
         ensureCoreExploreBeforeSwitching();
@@ -478,7 +577,7 @@ public final class GameController implements GameAnimator.BeatListener {
     }
 
     public void openJournal() {
-        if (animator.isInputLocked() || isEndMode()) {
+        if (animator.isInputLocked() || isEndMode() || isMandatoryRewardActive()) {
             return;
         }
         ensureCoreExploreBeforeSwitching();
@@ -487,7 +586,7 @@ public final class GameController implements GameAnimator.BeatListener {
     }
 
     public void openPause() {
-        if (animator.isInputLocked() || isEndMode()) {
+        if (animator.isInputLocked() || isEndMode() || isMandatoryRewardActive()) {
             return;
         }
         ensureCoreExploreBeforeSwitching();
@@ -496,7 +595,8 @@ public final class GameController implements GameAnimator.BeatListener {
     }
 
     public void closeOverlay() {
-        if (overlay == OverlayMode.NONE || overlay == OverlayMode.VICTORY || overlay == OverlayMode.GAME_OVER) {
+        if (overlay == OverlayMode.NONE || overlay == OverlayMode.VICTORY
+                || overlay == OverlayMode.GAME_OVER || overlay == OverlayMode.REWARD) {
             return;
         }
         if (game.getMode() == GameMode.INVENTORY || game.getMode() == GameMode.MAP) {
@@ -651,6 +751,12 @@ public final class GameController implements GameAnimator.BeatListener {
     private void recordOutcomeMessages(ActionOutcome o) {
         int turn = game.getCommandCount();
         switch (o.type) {
+            case REWARD_ACTION:
+                if (o.claimedRewardCard != null && o.lastCoreMessage != null && !o.lastCoreMessage.isEmpty()) {
+                    MessageFeed.Kind kind = o.hpHealed > 0 ? MessageFeed.Kind.HEAL : MessageFeed.Kind.KEY_GOLD;
+                    feed.post(o.lastCoreMessage, kind, turn);
+                }
+                break;
             case SKILL_ACTION:
                 if (!o.command.startsWith("VIEW ")) {
                     feed.post(o.lastCoreMessage, o.skillLearned || o.skillActivated
@@ -823,16 +929,31 @@ public final class GameController implements GameAnimator.BeatListener {
 
     @Override
     public void onAnimationSequenceFinished(ActionOutcome outcome) {
-        syncEndOverlayIfReady();
+        syncMandatoryOverlaysIfReady();
     }
 
-    private void syncEndOverlayIfReady() {
+    private void syncMandatoryOverlaysIfReady() {
+        if (animator.isAnimating()) {
+            return;
+        }
         if (animator.isEndOverlayReady(game)) {
+            if (game.getMode() == GameMode.GAME_OVER) {
+                overlay = OverlayMode.GAME_OVER;
+                rewardUiState.reset();
+                return;
+            }
             if (game.getMode() == GameMode.VICTORY) {
                 overlay = OverlayMode.VICTORY;
-            } else if (game.getMode() == GameMode.GAME_OVER) {
-                overlay = OverlayMode.GAME_OVER;
+                rewardUiState.reset();
+                return;
             }
+        }
+        if (game.getMode() == GameMode.REWARD && game.hasPendingRewards()) {
+            overlay = OverlayMode.REWARD;
+            rewardUiState.syncWithOffer(game.getActiveRewardOffer());
+        } else if (overlay == OverlayMode.REWARD) {
+            overlay = OverlayMode.NONE;
+            rewardUiState.reset();
         }
     }
 
@@ -842,7 +963,10 @@ public final class GameController implements GameAnimator.BeatListener {
     public void tick(double dtSeconds) {
         animator.update(dtSeconds, game);
         feed.update(dtSeconds);
-        syncEndOverlayIfReady();
+        syncMandatoryOverlaysIfReady();
+        if (overlay == OverlayMode.REWARD) {
+            rewardUiState.update(dtSeconds, game.getActiveRewardOffer());
+        }
     }
 
     /**
@@ -850,7 +974,10 @@ public final class GameController implements GameAnimator.BeatListener {
      */
     public void completeAnimations() {
         animator.completeAnimations(game);
-        syncEndOverlayIfReady();
+        syncMandatoryOverlaysIfReady();
+        if (overlay == OverlayMode.REWARD) {
+            rewardUiState.completeFlip(game.getActiveRewardOffer());
+        }
     }
 
     /**
@@ -946,7 +1073,8 @@ public final class GameController implements GameAnimator.BeatListener {
         if (item instanceof Armor) {
             Armor a = (Armor) item;
             boolean eq = p.getEquippedArmor() == a;
-            return "Raises Defense by +" + a.getDefenseBonus() + " (Total DEF: " + a.getDefenseBonus() + "), "
+            int projected = p.getBaseDefense() + a.getDefenseBonus();
+            return "Raises Defense by +" + a.getDefenseBonus() + " (Total DEF: " + projected + "), "
                     + "reducing surviving enemy counterattacks (minimum 1 damage)."
                     + (eq ? " Currently equipped. Use the same button to unequip." : " Not equipped.");
         }

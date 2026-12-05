@@ -27,6 +27,9 @@ public class Renderer {
         }
 
         switch (game.getMode()) {
+            case REWARD:
+                renderRewardViewport(game, viewport, sw, sh);
+                break;
             case INVENTORY:
                 renderInventoryViewport(game, viewport, sw, sh);
                 break;
@@ -366,6 +369,46 @@ public class Renderer {
         list.add(new Billboard(kind, z, sx));
     }
 
+    private void renderRewardViewport(Game game, char[][] buf, int sw, int sh) {
+        RewardOffer offer = game.getActiveRewardOffer();
+        Player player = game.getPlayer();
+        int col = Math.max(2, (sw - Math.min(sw - 4, 72)) / 2);
+        int row = 2;
+
+        String title = offer != null ? offer.getTitle() : "LEVEL UP REWARD";
+        writeText(buf, row++, col, "=== " + title + " ===");
+        if (game.getPendingRewardCount() > 1) {
+            writeText(buf, row++, col, "Pending Rewards in Queue: " + game.getPendingRewardCount());
+        }
+        row++;
+        if (offer == null) {
+            writeText(buf, row++, col, "(No active reward offer.)");
+            return;
+        }
+        for (int i = 0; i < offer.getCardCount() && row < sh - 4; i++) {
+            if (!offer.isRevealed(i)) {
+                writeText(buf, row++, col, "  [" + (i + 1) + "] ??? (Hidden Card - enter " + (i + 1) + " to reveal)");
+            } else {
+                RewardCard card = offer.getRevealedCard(i);
+                RewardPreview preview = card.preview(player);
+                String selectedTag = (offer.getSelectedIndex() == i) ? " << SELECTED" : "";
+                writeText(buf, row++, col, "  [" + (i + 1) + "] [" + card.getRarity().getLabel().toUpperCase() + "] "
+                        + card.getTitle() + " " + card.getHeadlineDelta()
+                        + " (" + preview.statLabel() + ": " + preview.formatTransition() + ")" + selectedTag);
+            }
+            row++;
+        }
+        int footerRow = Math.min(sh - 3, row + 1);
+        if (!offer.areAllRevealed()) {
+            writeText(buf, footerRow, col, "Enter 1-" + offer.getCardCount() + " to reveal each card one at a time.");
+        } else if (offer.getSelectedIndex() < 0) {
+            writeText(buf, footerRow, col, "All cards revealed. Enter 1-" + offer.getCardCount() + " to select one.");
+        } else {
+            writeText(buf, footerRow, col, "Enter CONFIRM/ENTER to claim Card " + (offer.getSelectedIndex() + 1)
+                    + ", or 1-" + offer.getCardCount() + " to change.");
+        }
+    }
+
     private void renderInventoryViewport(Game game, char[][] buf, int sw, int sh) {
         Player player = game.getPlayer();
         List<Item> items = player.getInventory();
@@ -567,7 +610,11 @@ public class Renderer {
         if (!compact) {
             lines.add("");
         }
-        if (game.getMode() == GameMode.INVENTORY) {
+        if (game.getMode() == GameMode.REWARD) {
+            lines.add("1-3: Reveal/Select");
+            lines.add("ENTER: Confirm");
+            lines.add("Q: Quit");
+        } else if (game.getMode() == GameMode.INVENTORY) {
             lines.add("1-N: Use / Equip");
             lines.add("0: Back");
             lines.add("Q: Quit");
@@ -630,6 +677,8 @@ public class Renderer {
             contextHint = "VICTORY: Floor 1 complete. Press R to restart or Q to quit.";
         } else if (game.getMode() == GameMode.GAME_OVER) {
             contextHint = "GAME OVER: You were defeated. Press R to restart or Q to quit.";
+        } else if (game.getMode() == GameMode.REWARD) {
+            contextHint = "REWARD: Reveal all 3 cards (1-3), select one, then enter CONFIRM or ENTER.";
         } else if (game.getMode() == GameMode.INVENTORY) {
             contextHint = "INVENTORY: Enter an item number to equip/use/inspect, 0 to return, Q to quit.";
         } else if (game.getMode() == GameMode.MAP) {

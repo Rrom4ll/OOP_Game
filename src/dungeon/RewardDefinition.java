@@ -1,0 +1,14 @@
+package dungeon;
+
+/**
+ * Reusable catalog definition for a reward entry.
+ * Future equipment and skill definitions implement this same contract so
+ * RewardGenerator, RewardOffer, and RewardOverlayRenderer work unchanged.
+ */
+public interface RewardDefinition {
+    String getId();
+    String getName();
+    RewardCategory getCategory();
+    boolean isEligible(Player player, RewardConfig config);
+    RewardCard createCard(RewardRarity rarity, RewardConfig config);
+}

@@ -175,6 +175,8 @@ public final class GamePanel extends JPanel {
         bindKey(im, am, KeyEvent.VK_ESCAPE, 0, "ESCAPE");
         bindKey(im, am, KeyEvent.VK_UP, 0, "UP");
         bindKey(im, am, KeyEvent.VK_DOWN, 0, "DOWN");
+        bindKey(im, am, KeyEvent.VK_LEFT, 0, "LEFT");
+        bindKey(im, am, KeyEvent.VK_RIGHT, 0, "RIGHT");
         bindKey(im, am, KeyEvent.VK_PAGE_UP, 0, "PAGE_UP");
         bindKey(im, am, KeyEvent.VK_PAGE_DOWN, 0, "PAGE_DOWN");
         bindKey(im, am, KeyEvent.VK_ENTER, 0, "ENTER");
@@ -337,7 +339,9 @@ public final class GamePanel extends JPanel {
             if (activeOverlay != OverlayMode.NONE) {
                 hitRegions.clear();
                 overlayRenderer.paintOverlay(g2, w, h, controller, hoverPoint, hitRegions);
-                boolean topLinksActive = (activeOverlay != OverlayMode.VICTORY && activeOverlay != OverlayMode.GAME_OVER);
+                boolean topLinksActive = (activeOverlay != OverlayMode.VICTORY
+                        && activeOverlay != OverlayMode.GAME_OVER
+                        && activeOverlay != OverlayMode.REWARD);
                 paintTopBar(g2, w, topLinksActive);
             } else {
                 paintTopBar(g2, w, true);

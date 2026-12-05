@@ -2,8 +2,8 @@ package dungeon;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.List;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 public class Player {
@@ -11,6 +11,7 @@ public class Player {
     private static final int START_MAX_HP = 20;
     private static final int BASE_ATTACK_AT_LEVEL_1 = 2;
 
+    private final RewardConfig rewardConfig;
     private int x;
     private int y;
     private Direction direction;
@@ -18,9 +19,14 @@ public class Player {
     private int hp;
     private int maxHp;
     private int exp;
+    private int expBonusPercent;
+    private int expFractionHundredths;
+    private int lastEffectiveExpGained;
     private int mana = 10;
     private int maxMana = 10;
     private int wishdomPoints;
+    private int bonusBaseAttack;
+    private int bonusBaseDefense;
     private final Set<String> learnedSkillIds = new HashSet<>();
     private final Set<String> viewedSkillIds = new HashSet<>();
     private PendingSkillEffect pendingSkillEffect;
@@ -29,6 +35,11 @@ public class Player {
     private final ArrayList<Item> inventory;
 
     public Player(int startX, int startY, Direction startDirection) {
+        this(startX, startY, startDirection, RewardConfig.DEFAULT);
+    }
+
+    public Player(int startX, int startY, Direction startDirection, RewardConfig rewardConfig) {
+        this.rewardConfig = rewardConfig != null ? rewardConfig : RewardConfig.DEFAULT;
         this.x = startX;
         this.y = startY;
         this.direction = startDirection;
@@ -36,6 +47,11 @@ public class Player {
         this.maxHp = START_MAX_HP;
         this.hp = START_MAX_HP;
         this.exp = 0;
+        this.expBonusPercent = 0;
+        this.expFractionHundredths = 0;
+        this.lastEffectiveExpGained = 0;
+        this.bonusBaseAttack = 0;
+        this.bonusBaseDefense = 0;
         this.equippedWeapon = null;
         this.equippedArmor = null;
         this.inventory = new ArrayList<>();
@@ -86,13 +102,68 @@ public class Player {
         return 10 + 5 * (level - 1);
     }
 
+    /** Additive percentage points above the 100% baseline EXP multiplier (e.g. 10 = 110%). */
+    public int getExpBonusPercent() {
+        return expBonusPercent;
+    }
+
+    /** Effective EXP rate percentage applied to future EXP awards (100% baseline + bonus). */
+    public int getExpMultiplierPercent() {
+        return 100 + expBonusPercent;
+    }
+
+    public int getMaxExpBonusPercent() {
+        return rewardConfig.getMaxExpBonusPercent();
+    }
+
+    /** Carried fractional EXP remainder in hundredths of 1 EXP (0..99). */
+    public int getExpFractionHundredths() {
+        return expFractionHundredths;
+    }
+
+    public double getExpFraction() {
+        return expFractionHundredths / 100.0;
+    }
+
+    /** Whole EXP added by the most recent {@link #gainExp(int)} call after multiplier & fraction carry. */
+    public int getLastEffectiveExpGained() {
+        return lastEffectiveExpGained;
+    }
+
+    /** Base ATK including level growth (0 by provisional Phase 1 default) and permanent-for-run boosts, excluding equipped weapon. */
     public int getBaseAttack() {
-        return BASE_ATTACK_AT_LEVEL_1 + (level - 1);
+        return BASE_ATTACK_AT_LEVEL_1 + (level - 1) * rewardConfig.getAutoLevelAtkBonus() + bonusBaseAttack;
+    }
+
+    /** Permanent-for-run base ATK boosts granted by status rewards (separate from equipped weapon). */
+    public int getBonusBaseAttack() {
+        return bonusBaseAttack;
+    }
+
+    public int getWeaponAttackBonus() {
+        return equippedWeapon != null ? equippedWeapon.getAttackBonus() : 0;
     }
 
     public int getAttack() {
-        int bonus = equippedWeapon != null ? equippedWeapon.getAttackBonus() : 0;
-        return getBaseAttack() + bonus;
+        return getBaseAttack() + getWeaponAttackBonus();
+    }
+
+    /** Base DEF from permanent-for-run status boosts (separate from equipped armor). */
+    public int getBaseDefense() {
+        return bonusBaseDefense;
+    }
+
+    /** Permanent-for-run base DEF boosts granted by status rewards (separate from equipped armor). */
+    public int getBonusBaseDefense() {
+        return bonusBaseDefense;
+    }
+
+    public int getArmorDefenseBonus() {
+        return equippedArmor != null ? equippedArmor.getDefenseBonus() : 0;
+    }
+
+    public int getDefense() {
+        return getBaseDefense() + getArmorDefenseBonus();
     }
 
     public int getMana() { return mana; }
@@ -124,6 +195,50 @@ public class Player {
 
     public void addWishdomPoints(int amount) {
         if (isAlive() && amount > 0) wishdomPoints += amount;
+    }
+
+    // ---- Package-private status reward mutators (called only by core reward application) ----
+
+    int increaseMaxHp(int amount) {
+        if (!isAlive() || amount <= 0) {
+            return 0;
+        }
+        maxHp += amount;
+        return amount;
+    }
+
+    int increaseMaxMana(int amount) {
+        if (!isAlive() || amount <= 0) {
+            return 0;
+        }
+        maxMana += amount;
+        return amount;
+    }
+
+    int addBaseAttack(int amount) {
+        if (!isAlive() || amount <= 0) {
+            return 0;
+        }
+        bonusBaseAttack += amount;
+        return amount;
+    }
+
+    int addBaseDefense(int amount) {
+        if (!isAlive() || amount <= 0) {
+            return 0;
+        }
+        bonusBaseDefense += amount;
+        return amount;
+    }
+
+    int addExpBonusPercent(int percentagePoints) {
+        if (!isAlive() || percentagePoints <= 0) {
+            return 0;
+        }
+        int cap = rewardConfig.getMaxExpBonusPercent();
+        int actual = Math.min(percentagePoints, Math.max(0, cap - expBonusPercent));
+        expBonusPercent += actual;
+        return actual;
     }
 
     public List<Skill> getAvailableSkills() {
@@ -180,10 +295,6 @@ public class Player {
         return bonus;
     }
 
-    public int getDefense() {
-        return equippedArmor != null ? equippedArmor.getDefenseBonus() : 0;
-    }
-
     public Weapon getEquippedWeapon() {
         return equippedWeapon;
     }
@@ -238,22 +349,35 @@ public class Player {
     }
 
     /**
-     * Grants EXP and performs any resulting level-ups.
-     * Current HP intentionally remains unchanged on level-up.
+     * Grants base EXP with additive EXP bonus multiplier and fractional carry,
+     * then performs small automatic per-level growth according to {@link RewardConfig}.
+     * With provisional Phase 1 defaults: Max HP +1, Max Mana +1, WP +1, ATK +0,
+     * and current HP/Mana are not refilled automatically.
      */
-    public int gainExp(int amount) {
-        if (amount <= 0 || !isAlive()) {
+    public int gainExp(int baseAmount) {
+        if (baseAmount <= 0 || !isAlive()) {
+            lastEffectiveExpGained = 0;
             return 0;
         }
-        exp += amount;
+        long totalHundredths = (long) baseAmount * (100L + expBonusPercent) + expFractionHundredths;
+        int effectiveWholeExp = (int) (totalHundredths / 100L);
+        expFractionHundredths = (int) (totalHundredths % 100L);
+        lastEffectiveExpGained = effectiveWholeExp;
+
+        exp += effectiveWholeExp;
         int levelsGained = 0;
         while (exp >= getExpThreshold()) {
             exp -= getExpThreshold();
             level++;
-            maxHp += 5;
-            maxMana += 2;
-            restoreMana(5);
-            addWishdomPoints(1);
+            maxHp += rewardConfig.getAutoLevelMaxHpBonus();
+            if (rewardConfig.getAutoLevelHpRefill() > 0) {
+                heal(rewardConfig.getAutoLevelHpRefill());
+            }
+            maxMana += rewardConfig.getAutoLevelMaxManaBonus();
+            if (rewardConfig.getAutoLevelManaRefill() > 0) {
+                restoreMana(rewardConfig.getAutoLevelManaRefill());
+            }
+            addWishdomPoints(rewardConfig.getAutoLevelWpBonus());
             levelsGained++;
         }
         return levelsGained;

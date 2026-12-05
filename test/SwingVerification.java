@@ -4,6 +4,9 @@ import dungeon.Game;
 import dungeon.GameMode;
 import dungeon.Item;
 import dungeon.Player;
+import dungeon.RewardCard;
+import dungeon.RewardOffer;
+import dungeon.StatusRewardCard;
 import dungeon.swing.ActionOutcome;
 import dungeon.swing.GameAnimator;
 import dungeon.swing.GameController;
@@ -649,7 +652,12 @@ public final class SwingVerification {
         assertEquals(1, p.getLevel(), context + ": Lv=1");
         assertEquals(0, p.getExp(), context + ": EXP=0");
         assertEquals(2, p.getAttack(), context + ": ATK=2");
+        assertEquals(0, p.getBonusBaseAttack(), context + ": BonusBaseATK=0");
         assertEquals(0, p.getDefense(), context + ": DEF=0");
+        assertEquals(0, p.getBonusBaseDefense(), context + ": BonusBaseDEF=0");
+        assertEquals(0, p.getExpBonusPercent(), context + ": ExpBonus=0");
+        assertEquals(0, p.getExpFractionHundredths(), context + ": ExpFraction=0");
+        assertTrue(!game.hasPendingRewards(), context + ": no pending rewards");
         assertTrue(p.getInventory().isEmpty(), context + ": empty inventory");
         assertTrue(p.getEquippedWeapon() == null, context + ": empty hands");
         assertTrue(p.getEquippedArmor() == null, context + ": no armor");
@@ -731,10 +739,54 @@ public final class SwingVerification {
         GameController ctrl = panel.getController();
         Game game = ctrl.getGame();
 
+        boolean sawLevelUpReward = false;
+        int expectedHp = 14;
+        int expectedMaxHp = 21;
+        int expectedMana = 10;
+        int expectedMaxMana = 11;
+        int expectedAtk = 7;
+        int expectedDef = 2;
+        int expectedExpBonus = 0;
+
         for (String raw : lines) {
             String cmd = raw.trim().toUpperCase();
             if (cmd.isEmpty() || "Q".equals(cmd)) {
                 continue;
+            }
+            if (ctrl.getOverlay() == OverlayMode.REWARD && "ENTER".equals(cmd)) {
+                RewardOffer offer = game.getActiveRewardOffer();
+                assertTrue(offer != null && offer.areAllRevealed(), "Win route revealed all 3 cards before confirm");
+                assertEquals(0, offer.getSelectedIndex(), "Win route selected card 1 before confirm");
+                RewardCard chosen = offer.getRevealedCard(0);
+                assertTrue(chosen instanceof StatusRewardCard, "Level-up card is a StatusRewardCard");
+                StatusRewardCard sc = (StatusRewardCard) chosen;
+                int mag = sc.getMagnitude();
+                switch (sc.getStatType()) {
+                    case MAX_HP:
+                        expectedMaxHp += mag;
+                        break;
+                    case HEAL_HP:
+                        expectedHp = Math.min(expectedMaxHp, expectedHp + mag);
+                        break;
+                    case MAX_MANA:
+                        expectedMaxMana += mag;
+                        break;
+                    case RESTORE_MANA:
+                        expectedMana = Math.min(expectedMaxMana, expectedMana + mag);
+                        break;
+                    case BASE_ATK:
+                        expectedAtk += mag;
+                        break;
+                    case BASE_DEF:
+                        expectedDef += mag;
+                        break;
+                    case EXP_BONUS:
+                        expectedExpBonus = Math.min(game.getPlayer().getMaxExpBonusPercent(), expectedExpBonus + mag);
+                        break;
+                    default:
+                        break;
+                }
+                sawLevelUpReward = true;
             }
             ctrl.onKeyPressed(cmd);
             ctrl.onKeyReleased(cmd);
@@ -742,16 +794,21 @@ public final class SwingVerification {
         }
 
         Player p = game.getPlayer();
+        assertTrue(sawLevelUpReward, "Swing playthrough triggered and resolved mandatory Level 2 reward card");
+        assertTrue(!game.hasPendingRewards(), "No pending rewards remain at VICTORY");
         assertEquals(GameMode.VICTORY, game.getMode(), "Swing playthrough reaches VICTORY");
         assertEquals(OverlayMode.VICTORY, ctrl.getOverlay(), "Swing playthrough shows VICTORY overlay");
         assertEquals(28, p.getX(), "Victory X=28");
         assertEquals(3, p.getY(), "Victory Y=3");
         assertEquals(2, p.getLevel(), "Victory Lv=2");
-        assertEquals(14, p.getHp(), "Victory HP=14");
-        assertEquals(25, p.getMaxHp(), "Victory MaxHP=25");
+        assertEquals(expectedHp, p.getHp(), "Victory HP matches pre-reward + chosen card");
+        assertEquals(expectedMaxHp, p.getMaxHp(), "Victory MaxHP matches auto growth + chosen card");
+        assertEquals(expectedMana, p.getMana(), "Victory Mana matches pre-reward + chosen card");
+        assertEquals(expectedMaxMana, p.getMaxMana(), "Victory MaxMana matches auto growth + chosen card");
         assertEquals(0, p.getExp(), "Victory EXP=0");
-        assertEquals(8, p.getAttack(), "Victory ATK=8");
-        assertEquals(2, p.getDefense(), "Victory DEF=2");
+        assertEquals(expectedAtk, p.getAttack(), "Victory ATK matches weapon + chosen card");
+        assertEquals(expectedDef, p.getDefense(), "Victory DEF matches armor + chosen card");
+        assertEquals(expectedExpBonus, p.getExpBonusPercent(), "Victory EXP bonus matches chosen card");
 
         // Render Victory screen at 1440x900
         BufferedImage vicImg = renderPanel(panel, 1440, 900);

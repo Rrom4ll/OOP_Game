@@ -261,6 +261,7 @@ public final class GameAnimator {
                 break;
 
             case INVENTORY_ACTION:
+            case REWARD_ACTION:
                 if (outcome.hpHealed > 0) {
                     triggerHealFeedback(outcome.hpHealed);
                 }

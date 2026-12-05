@@ -73,13 +73,16 @@ public final class ManaSkillVerification {
         player.takeDamage(3);
         equals(1, player.gainExp(10), "First threshold grants one level");
         equals(2, player.getLevel(), "Reached Level 2");
-        equals(12, player.getMaxMana(), "Level up adds Max Mana 2");
-        equals(7, player.getMana(), "Level up restores Mana 5");
+        equals(11, player.getMaxMana(), "Level up adds small auto Max Mana 1");
+        equals(2, player.getMana(), "Level up does not auto-refill Mana");
         equals(1, player.getWishdomPoints(), "Level up adds WP 1");
         equals(17, player.getHp(), "Level up preserves current HP");
+        equals(21, player.getMaxHp(), "Level up adds small auto Max HP 1");
         equals(2, player.gainExp(35), "One award can grant multiple levels");
-        equals(16, player.getMaxMana(), "Each resulting level increases Max Mana");
-        equals(16, player.getMana(), "Multiple restorations cap at new Max Mana");
+        equals(13, player.getMaxMana(), "Each resulting level increases Max Mana by 1");
+        equals(2, player.getMana(), "Multiple level-ups preserve Mana without free refill");
+        equals(11, player.restoreMana(99), "Manual Mana restoration caps at new Max Mana 13");
+        equals(13, player.getMana(), "Mana reached new Max Mana cap");
         equals(3, player.getWishdomPoints(), "WP awarded for each actual level");
         player.gainExp(0);
         equals(3, player.getWishdomPoints(), "No reward for zero EXP");
@@ -133,17 +136,17 @@ public final class ManaSkillVerification {
         Game game = learnedSurgeGame();
         Player player = game.getPlayer();
         player.equipWeapon(new Weapon("Iron Sword", 'W', 5));
-        equals(8, player.getAttack(), "Level-2 equipped base attack");
+        equals(7, player.getAttack(), "Level-2 equipped base attack (no auto ATK growth)");
         ActionOutcome cast = ActionOutcome.execute(game, "CAST surge");
         equals(ActionOutcome.Type.SKILL_ACTION, cast.type, "Skill command has typed outcome");
         check(cast.skillActivated, "Successful cast recorded");
-        equals(12, cast.beforeMana, "Cast snapshots Mana before spending");
-        equals(7, cast.afterMana, "Cast snapshots Mana after spending");
+        equals(10, cast.beforeMana, "Cast snapshots Mana before spending");
+        equals(5, cast.afterMana, "Cast snapshots Mana after spending");
         equals(5, player.getPendingAttackBonus(), "Surge prepares one attack bonus");
-        equals("8 (+5)", player.getAttackDisplay(), "Pending bonus displayed beside base ATK");
-        equals(8, player.getAttack(), "Reading base ATK does not include or consume pending effect");
+        equals("7 (+5)", player.getAttackDisplay(), "Pending bonus displayed beside base ATK");
+        equals(7, player.getAttack(), "Reading base ATK does not include or consume pending effect");
         game.handleCommand("CAST surge");
-        equals(7, player.getMana(), "Repeated cast does not charge or stack");
+        equals(5, player.getMana(), "Repeated cast does not charge or stack");
         equals(5, player.getPendingAttackBonus(), "Repeated cast preserves original bonus");
         game.handleCommand("A");
         game.handleCommand("D");
@@ -156,12 +159,12 @@ public final class ManaSkillVerification {
         game.handleCommand("W"); // Copper Door, no key
         game.handleCommand("invalid");
         equals(5, player.getPendingAttackBonus(), "Menu, rotation, wall and locked door preserve Surge");
-        equals(7, player.getMana(), "Non-combat commands do not regenerate Mana");
+        equals(5, player.getMana(), "Non-combat commands do not regenerate Mana");
         player.turnLeft();
         player.setPosition(3, 21);
         game.handleCommand("W");
         equals(5, player.getPendingAttackBonus(), "Walking does not consume pending attack");
-        equals(7, player.getMana(), "Walking does not regenerate Mana");
+        equals(5, player.getMana(), "Walking does not regenerate Mana");
 
         player.setPosition(7, 7);
         Enemy goblin = game.getMap().getLivingEnemyAt(7, 6);
@@ -169,21 +172,21 @@ public final class ManaSkillVerification {
         check(!goblin.isAlive(), "Surge adds bonus to actual enemy strike");
         equals(12, strike.enemyDamageDealt, "Damage is capped to remaining target HP");
         equals(0, player.getPendingAttackBonus(), "Successful strike consumes Surge once");
-        equals(7, player.getMana(), "Boosted strike does not grant normal-attack Mana");
+        equals(5, player.getMana(), "Boosted strike does not grant normal-attack Mana");
         equals(1, player.getWishdomPoints(), "Kill grants WP once");
         game.handleCommand("W"); // enter dead enemy tile
         equals(1, player.getWishdomPoints(), "Dead enemy tile cannot grant another reward");
-        equals(7, player.getMana(), "Walking onto dead enemy does not regenerate Mana");
+        equals(5, player.getMana(), "Walking onto dead enemy does not regenerate Mana");
 
         player.setPosition(20, 6);
         ActionOutcome basic = ActionOutcome.execute(game, "W");
         check(!basic.enemyDefeated, "Basic attack can leave enemy alive");
-        equals(9, player.getMana(), "Normal hit restores 2 Mana");
+        equals(7, player.getMana(), "Normal hit restores 2 Mana");
         equals(2, basic.manaRestored, "Typed result records normal regeneration");
-        equals(7, basic.beforeMana, "Normal strike captures prior Mana");
-        equals(9, basic.afterMana, "Normal strike captures restored Mana");
+        equals(5, basic.beforeMana, "Normal strike captures prior Mana");
+        equals(7, basic.afterMana, "Normal strike captures restored Mana");
         game.handleCommand("W");
-        equals(11, player.getMana(), "Normal killing strike also restores 2 Mana");
+        equals(9, player.getMana(), "Normal killing strike also restores 2 Mana");
         equals(2, player.getWishdomPoints(), "Second kill grants exactly one more WP");
     }
 
@@ -193,14 +196,14 @@ public final class ManaSkillVerification {
         player.equipWeapon(new Weapon("Iron Sword", 'W', 5));
         game.handleCommand("CAST surge");
         player.equipWeapon(null);
-        equals("3 (+5)", player.getAttackDisplay(), "Unequipping changes base but preserves prepared bonus");
+        equals("2 (+5)", player.getAttackDisplay(), "Unequipping changes base but preserves prepared bonus");
         player.setPosition(7, 7);
         Enemy goblin = game.getMap().getLivingEnemyAt(7, 6);
         game.handleCommand("W");
-        equals(4, goblin.getHp(), "Damage uses current equipment: 3 plus Surge 5");
-        equals(3, player.getAttack(), "Temporary bonus never becomes permanent ATK");
+        equals(5, goblin.getHp(), "Damage uses current equipment: 2 plus Surge 5");
+        equals(2, player.getAttack(), "Temporary bonus never becomes permanent ATK");
         equals(0, player.getPendingAttackBonus(), "Bonus gone after nonlethal attack too");
-        equals(7, player.getMana(), "Nonlethal skill strike gives no normal regeneration");
+        equals(5, player.getMana(), "Nonlethal skill strike gives no normal regeneration");
         game.handleCommand("CAST surge");
         player.takeDamage(999);
         equals(0, player.getPendingAttackBonus(), "Death clears prepared skill");
@@ -227,8 +230,9 @@ public final class ManaSkillVerification {
         equals(2, player.getLevel(), "Second Goblin kill crosses first level threshold");
         equals(3, player.getWishdomPoints(), "Two kills plus one level give the 3 WP needed for Surge");
         equals(2, secondKill.wpGained, "Killing and leveling award both WP resources together");
-        equals(12, secondKill.afterMaxMana, "Killing-level snapshot captures Max Mana increase");
-        equals(12, secondKill.afterMana, "Attack and level restorations cap at new Max Mana");
+        equals(11, secondKill.afterMaxMana, "Killing-level snapshot captures small Max Mana increase");
+        equals(10, secondKill.afterMana, "Basic attack caps at prior Max Mana with no free level refill");
+        equals(dungeon.GameMode.REWARD, game.getMode(), "Level-up kill enters mandatory REWARD mode");
 
         Enemy enemy = new Enemy(0, 0, "Reward probe", 1, 1, 5, 2);
         equals(new Enemy.Reward(0, 0), enemy.claimReward(), "Living enemy grants no rewards");
@@ -359,18 +363,18 @@ public final class ManaSkillVerification {
         controller.onKeyReleased("E");
         equals(OverlayMode.NONE, controller.getOverlay(), "Busy E does not open overlay");
         check(!player.hasViewedSkill(SkillCatalog.SURGE), "Busy E cannot mark NEW read");
-        equals(7, player.getMana(), "Busy E does not spend or regenerate Mana");
+        equals(5, player.getMana(), "Busy E does not spend or regenerate Mana");
         advanceTo(controller, GameAnimator.Phase.COMBAT_IMPACT);
         equals(0, controller.getAnimator().getDisplayedPendingAttackBonus(player), "HUD removes bonus on impact");
         controller.completeAnimations();
         controller.executeCoreAction("W");
-        equals(9, player.getMana(), "Normal attack restores Mana in core once");
-        equals(7, controller.getAnimator().getDisplayedMana(player), "HUD stages Mana until normal impact");
+        equals(7, player.getMana(), "Normal attack restores Mana in core once");
+        equals(5, controller.getAnimator().getDisplayedMana(player), "HUD stages Mana until normal impact");
         advanceTo(controller, GameAnimator.Phase.COMBAT_IMPACT);
-        equals(9, controller.getAnimator().getDisplayedMana(player), "HUD shows normal recovery at impact");
+        equals(7, controller.getAnimator().getDisplayedMana(player), "HUD shows normal recovery at impact");
         controller.completeAnimations();
         controller.tick(1);
-        equals(9, player.getMana(), "Idle animation time never grants extra Mana");
+        equals(7, player.getMana(), "Idle animation time never grants extra Mana");
 
         Game leveling = new Game();
         player = leveling.getPlayer();
@@ -382,16 +386,19 @@ public final class ManaSkillVerification {
         controller.executeCoreAction("W");
         controller.completeAnimations();
         controller.executeCoreAction("W");
-        equals(12, player.getMaxMana(), "Killing-level increase already resolved in core");
+        equals(11, player.getMaxMana(), "Killing-level increase already resolved in core");
         equals(10, controller.getAnimator().getDisplayedMaxMana(player), "HUD stages old Max Mana during windup");
         equals(0, controller.getAnimator().getDisplayedWishdomPoints(player), "HUD stages WP until death beat");
+        equals(OverlayMode.NONE, controller.getOverlay(), "Reward overlay waits until combat death finishes");
         advanceTo(controller, GameAnimator.Phase.COMBAT_IMPACT);
         equals(4, controller.getAnimator().getDisplayedMana(player), "Impact shows basic attack recovery before level reward");
         advanceTo(controller, GameAnimator.Phase.COMBAT_ENEMY_DEATH);
-        equals(12, controller.getAnimator().getDisplayedMaxMana(player), "Death beat reveals new Max Mana");
-        equals(9, controller.getAnimator().getDisplayedMana(player), "Death beat reveals level recovery");
+        equals(11, controller.getAnimator().getDisplayedMaxMana(player), "Death beat reveals new Max Mana");
+        equals(4, controller.getAnimator().getDisplayedMana(player), "Death beat keeps Mana at 4 (no free level refill)");
         equals(2, controller.getAnimator().getDisplayedWishdomPoints(player), "Death beat reveals kill plus level WP");
+        equals(OverlayMode.NONE, controller.getOverlay(), "Reward overlay still waits during enemy death animation");
         controller.completeAnimations();
+        equals(OverlayMode.REWARD, controller.getOverlay(), "Reward overlay opens after death animation completes");
     }
 
     private static void advanceTo(GameController controller, GameAnimator.Phase phase) {

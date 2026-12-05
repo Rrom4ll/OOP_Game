@@ -304,6 +304,14 @@ if (-not $SkipTests -and (Test-Path -LiteralPath $testDir)) {
                 exit $LASTEXITCODE
             }
         }
+        if (Test-Path -LiteralPath (Join-Path $testClassesDir 'RewardVerification.class')) {
+            Write-Host "[TEST] Running RewardVerification (headless)..."
+            & $bundledJava @testJavaArgs RewardVerification (Join-Path $rootDir 'build\reward-previews')
+            if ($LASTEXITCODE -ne 0) {
+                Write-Error "RewardVerification failed with exit code $LASTEXITCODE"
+                exit $LASTEXITCODE
+            }
+        }
     }
 }
 

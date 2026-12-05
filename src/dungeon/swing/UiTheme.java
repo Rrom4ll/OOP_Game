@@ -59,6 +59,23 @@ public final class UiTheme {
     public static final Color MANA_WHITE = new Color(248, 249, 252);
     public static final Color MANA_TRACK = new Color(30, 50, 70);
 
+    // Reward rarity accents (strictly applied ONLY AFTER a card face is revealed)
+    public static final Color RARITY_NORMAL = new Color(234, 238, 246);
+    public static final Color RARITY_NORMAL_BG = new Color(30, 34, 46);
+    public static final Color RARITY_RARE = new Color(78, 168, 255);
+    public static final Color RARITY_RARE_BG = new Color(18, 32, 54);
+    public static final Color RARITY_EPIC = new Color(188, 110, 255);
+    public static final Color RARITY_EPIC_BG = new Color(36, 20, 54);
+    public static final Color RARITY_LEGENDARY = new Color(255, 58, 58);
+    public static final Color RARITY_LEGENDARY_BRIGHT = new Color(255, 134, 94);
+    public static final Color RARITY_LEGENDARY_BG = new Color(52, 16, 20);
+
+    // Neutral face-down card back colors (identical across all rarities)
+    public static final Color CARD_BACK_BG = new Color(20, 25, 36);
+    public static final Color CARD_BACK_PATTERN = new Color(31, 39, 54);
+    public static final Color CARD_BACK_BORDER = new Color(96, 112, 142);
+    public static final Color CARD_BACK_BORDER_HOVER = new Color(176, 190, 214);
+
     private static final Font BASE_PIXEL_FONT;
     private static final boolean BUNDLED_PIXEL_LOADED;
 
