@@ -16,8 +16,12 @@ import dungeon.swing.OverlayMode;
 import dungeon.swing.OverlayRenderer;
 import dungeon.swing.Presentation;
 import dungeon.swing.SceneRenderer;
+import dungeon.swing.SoundManager;
 import dungeon.swing.UiTheme;
 
+import javax.sound.sampled.AudioFormat;
+import javax.sound.sampled.AudioInputStream;
+import javax.sound.sampled.AudioSystem;
 import javax.swing.Action;
 import javax.swing.ActionMap;
 import javax.swing.InputMap;
@@ -35,6 +39,7 @@ import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -71,6 +76,7 @@ public final class SwingVerification {
                 verifyWinRouteThroughSwingController();
                 verifyStationaryResizePreservesSceneDetails();
                 verifyBundledPixelFontAndLicenseFromClasspath();
+                verifyBundledAudio();
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }
@@ -454,6 +460,16 @@ public final class SwingVerification {
         tapKey(panel, KeyEvent.VK_ESCAPE);
         assertEquals(OverlayMode.PAUSE, ctrl.getOverlay(), "ESCAPE opens Pause from exploration");
         assertEquals(0, ctrl.getPauseSelectionIndex(), "Pause starts on Resume (0)");
+        int initialVolume = ctrl.getSoundVolume();
+        tapKey(panel, KeyEvent.VK_LEFT);
+        assertEquals(initialVolume - 10, ctrl.getSoundVolume(), "Pause LEFT lowers sound volume");
+        tapKey(panel, KeyEvent.VK_M);
+        assertTrue(ctrl.isSoundMuted(), "Pause M mutes audio");
+        assertEquals(OverlayMode.PAUSE, ctrl.getOverlay(), "Muting keeps Pause open");
+        tapKey(panel, KeyEvent.VK_RIGHT);
+        assertEquals(initialVolume, ctrl.getSoundVolume(), "Pause RIGHT adjusts volume while muted");
+        tapKey(panel, KeyEvent.VK_M);
+        assertTrue(!ctrl.isSoundMuted(), "Pause M unmutes audio");
         tapKey(panel, KeyEvent.VK_DOWN);
         assertEquals(1, ctrl.getPauseSelectionIndex(), "Pause DOWN moves to Restart (1)");
         tapKey(panel, KeyEvent.VK_DOWN);
@@ -887,6 +903,36 @@ public final class SwingVerification {
             String licenseText = new String(is.readAllBytes(), StandardCharsets.UTF_8);
             assertTrue(licenseText.contains("SIL OPEN FONT LICENSE"),
                     "OFL license resource must contain SIL Open Font License text");
+        }
+    }
+
+    private static void verifyBundledAudio() throws Exception {
+        String[] clips = {"ambience", "defeat", "door", "enemy-hit", "level-up", "pickup", "player-hurt",
+                "potion", "step", "surge", "sword", "ui-click", "ui-equip", "ui-inventory", "ui-skill",
+                "ui-unequip", "victory"};
+        for (String name : clips) {
+            URL resource = SoundManager.class.getResource("/audio/" + name + ".wav");
+            assertTrue(resource != null, "Bundled WAV: " + name);
+            verifyPlayableAudio(resource, name);
+        }
+        URL chest = SoundManager.class.getResource("/audio/chest-open.wav");
+        if (chest != null) {
+            verifyPlayableAudio(chest, "chest-open");
+        }
+    }
+
+    private static void verifyPlayableAudio(URL resource, String name) throws Exception {
+        AudioFormat mixerFormat = new AudioFormat(22_050, 16, 1, true, false);
+        try (AudioInputStream decoded = AudioSystem.getAudioInputStream(resource)) {
+            if (mixerFormat.matches(decoded.getFormat())) {
+                assertTrue(decoded.readNBytes(mixerFormat.getFrameSize()).length == mixerFormat.getFrameSize(),
+                        "WAV has playable samples: " + name);
+            } else {
+                try (AudioInputStream converted = AudioSystem.getAudioInputStream(mixerFormat, decoded)) {
+                    assertTrue(converted.readNBytes(mixerFormat.getFrameSize()).length == mixerFormat.getFrameSize(),
+                            "WAV has playable samples in the mixer format: " + name);
+                }
+            }
         }
     }
 

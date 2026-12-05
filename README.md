@@ -27,7 +27,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\Build.ps1 -VerifyAll
 .\release\Play.vbs
 ```
 
-`Build.ps1` (และ `-VerifyAll`) จะ compile `--release 21`, รวมฟอนต์/ใบอนุญาตเข้า `game.jar`, สร้าง portable Windows `runtime/` (Java `java.desktop`), คัดลอกตัวเปิดทั้งหมดเข้า `release/` และรันชุดตรวจอัตโนมัติครบ **11 suites แบบ fail-fast** (โหลด `game.jar` ก่อนและไม่ข้ามหาก fixture/verifier หาย)
+`Build.ps1` (และ `-VerifyAll`) จะ compile `--release 21`, รวมฟอนต์ ใบอนุญาต และเสียง WAV เข้า `game.jar`, สร้าง portable Windows `runtime/` (Java `java.desktop`), คัดลอกตัวเปิดทั้งหมดเข้า `release/` และรันชุดตรวจอัตโนมัติครบ **11 suites แบบ fail-fast** (โหลด `game.jar` ก่อนและไม่ข้ามหาก fixture/verifier หาย)
 
 หลัง build แล้วสามารถย้ายทั้งโฟลเดอร์ `release/` ไปเปิดบนเครื่อง Windows อื่นได้โดยไม่ต้องติดตั้ง Java:
 - **`release\Play.vbs`** (แนะนำ) / **`release\Play.cmd`**: เปิดเกมรอบสุ่มปกติ (ไม่มีปุ่ม debug ใน HUD)
@@ -61,6 +61,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\Build.ps1 -VerifyAll
 | `1` / `2` / `3`, `Left`/`Right`, `Enter` | เปิดการ์ดรางวัลทีละใบ เลือก 1 ใบ และยืนยันรับรางวัล |
 | `Enter` / `Y` หรือ `Esc` / `N` | ยืนยันจ่ายหรือปฏิเสธในหน้าต่าง `Cursed Chest` |
 | `Esc` | ปิดหน้าต่างย่อย หรือเปิดเมนู Pause (Resume / Restart / Quit); ไม่สามารถข้ามหน้ารับรางวัลบังคับ |
+| `M` / `Left` / `Right` ใน Pause | ปิดหรือเปิดเสียง และลดหรือเพิ่มระดับเสียง |
 | `R` | เริ่มรอบใหม่หลังชนะ/แพ้ (ระหว่างเล่นใช้ Pause → Restart) |
 | `Q` | ออกจากเกมอย่างสะอาด |
 
@@ -70,6 +71,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\Build.ps1 -VerifyAll
 - `src/dungeon/`: Core กติกาเกม, Reward/Chest/Skill catalogs & configs, AI (`EnemyBehavior`), Procedural generator & validator, `ReviewScenarios`, และ Terminal frontend รอง
 - `src/dungeon/swing/`: Swing UI, ฉาก First Person, คบเพลิง/มอน/หีบ, แอนิเมชัน, Overlay ต่าง ๆ และ `ReviewScenarioLauncherMain`
 - `resources/fonts/`: Pixelify Sans และใบอนุญาต SIL OFL
+- `resources/audio/`: เสียงบรรยากาศ เอฟเฟกต์ และเสียงปุ่ม ไฟล์ `door.wav` ใช้กับการเปิดหีบจนกว่าจะมี `chest-open.wav` [รายการไฟล์เสียง](resources/audio/README.md)
 - `test/`: ชุดตรวจอัตโนมัติทั้ง 11 suites + `test/data/win-route.txt` (ผังอ้างอิง `--fixed-map` สำหรับ regression)
 - `launcher/`: ต้นฉบับ `Play.vbs`, `Play.cmd`, `ReviewScenarios.vbs`, `ReviewScenarios.cmd`, `Launch.ps1`, `README.txt`
 - `docs/`: เอกสารกติกา, โครงสร้าง/Mermaid, คู่มือเพิ่มเนื้อหา และเช็กลิสต์

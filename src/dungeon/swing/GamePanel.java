@@ -281,6 +281,7 @@ public final class GamePanel extends JPanel {
     }
 
     private void handleMouseClick(Point pt, int clickCount) {
+        if (controller.isQuitRequested()) return;
         for (int i = hitRegions.size() - 1; i >= 0; i--) {
             OverlayRenderer.HitRegion region = hitRegions.get(i);
             if (region.bounds.contains(pt)) {
