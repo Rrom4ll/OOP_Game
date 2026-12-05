@@ -1,29 +1,8 @@
-# ทำงานร่วมกัน — Java OOP_Game
+# Git และการตรวจ
 
-อัปเดต 6 ธันวาคม 2026 งานเกม Java อยู่ OOP_Game ไม่ใช่ Unity OOP223-game
+`main` เป็นรุ่นปัจจุบันของเกม Java การแก้กติกาและ UI ใช้สาขางานจาก main และรัน `.\Build.ps1 -VerifyAll` ก่อนรวม รักษาสาขางานของสมาชิกทีมและใช้การ push ปกติ
 
-## Branch ที่ต้องรักษา
-
-- main รุ่นก่อนงานนี้ `5902692` คงให้ทีมใช้งานได้
-- `codex/endless-progression`: งาน endless/rarity/slots/content/scripts/docs ใน worktree แยก ตรวจแล้วส่ง draft PR ให้ review
-- `feat/dark-fantasy-audio`: งานของ Jesdakorn Haikam พบที่ `b49e026` อิง `23c0d79`; เก็บ branch เดิมไว้; รุ่นเสียงที่ปรับใหม่บน main 4eab0cf ถูกรวมเข้า Endless ตามคำสั่งผู้ใช้แล้ว แก้ GameController/GameAnimator/GamePanel/GameWindow/OverlayRenderer และเพิ่ม SoundManager/audio assets
-- รักษา `feat/world-view`, `feat/player-combat` และ phase/integration branches เดิม ไม่ reset/rebase/force-push branch เพื่อน ไม่ย้าย worktree หลักของเพื่อน
-
-ไฟล์ Swing ที่ทับกันต้องรวมตามหน้าที่: core emit ActionOutcome แล้ว animator/audio อ่าน beat เดียวกัน ไม่ให้เสียงหรือ Timer เรียก damage/turn ซ้ำ งานนี้คง FLOOR_DESCENDED และ hotkeys 1–4 แล้ว แยก ActionSoundPolicy ให้ทดสอบ cue โดยไม่ต้องมีอุปกรณ์เสียง main ยังให้ผู้ใช้อัปเดตเอง
-
-## ตรวจและส่งงาน
-
-```powershell
-.\Build.ps1 -VerifyAll
-# ตรวจ git status / diff ก่อน commit เฉพาะ source/resources/test/scripts/docs/AGENTS
-# หลัง commit + VerifyAll สำเร็จตรง HEAD จึง export packet ใหม่
-.\scripts\playtest\Export.ps1 -Destination 'C:\path\to\new-packet'
-```
-
-Root Build.ps1 ยังคงคำสั่งเดิม Implementation อยู่ scripts/build; assets launcher อยู่ scripts/launch; script test อยู่ scripts/test; export อยู่ scripts/playtest
-
-Build ต้องรันครบ 16 suites แบบ fail-fast รวม resource/license/hash/fixtures; ห้าม skip suite เพราะ fail หรือทำ fixture production ให้ย้อนกติกาเก่าเพื่อผ่าน แยก focused regression กับ production tests ชัดเจน ไม่ commit build/, release/, supervision/, runtime, JAR, ZIP หรือ log
-
-ผล automated verification ไม่แทน manual user playtest ส่ง packet พร้อม TEST-THIS.txt, RESULT.txt และ BUILD-INFO.json และคง packets รุ่นก่อนทั้งหมด
-
-Codex เขียนโค้ดและ integrate ได้ตามคำสั่งล่าสุด ใช้ Antigravity Claude ผ่าน CLI ช่วยงานอย่างมีขอบเขต ไม่คุมจอ ไม่ให้ Ant commit/push และเก็บ transcript ใน ignored supervision/
+- `src/dungeon/` ถือสถานะเกมและประมวลผลหนึ่งครั้งต่อเทิร์น Swing อ่าน `ActionOutcome` และ `EnemyTurnEvent` เพื่อแสดงภาพและเสียง
+- `game.jar` ที่โฟลเดอร์หลักคือไบนารีสำหรับเปิดเล่น ใช้รุ่นเดียวกับโค้ดที่ส่งขึ้น main ส่วน `build/`, `release/`, runtime, ZIP และ log เป็นผลสร้างในเครื่อง
+- `scripts/playtest/Export.ps1` ใช้ผลตรวจที่ตรงกับ commit และ SHA-256 เพื่อสร้างชุด Windows ใหม่พร้อม Java, `TEST-THIS.txt`, `RESULT.txt` และ `BUILD-INFO.json`
+- ดูกติกาที่ [GAME_DESIGN.md](GAME_DESIGN.md) และขอบเขตที่ทดสอบแล้วที่ [EXECUTION_STATUS.md](EXECUTION_STATUS.md)

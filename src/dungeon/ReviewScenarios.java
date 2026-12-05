@@ -56,6 +56,7 @@ public final class ReviewScenarios {
     public static final String MAP_MEDIUM = "map-medium";
     public static final String MAP_LARGE = "map-large";
     public static final String INVENTORY_CAPACITY="inventory-capacity";
+    public static final String WARDEN_ARENA = "warden-arena";
     public static final String TACTICAL_LOADOUT = "tactical-loadout";
     private static final SkillRegistry SURGE_REVIEW = new SkillRegistry(List.of(SkillCatalog.SURGE), List.of());
 
@@ -110,7 +111,9 @@ public final class ReviewScenarios {
                     3003L
             ),
             new ScenarioDescriptor(TACTICAL_LOADOUT, "New Skills, Gear & Enemy Roles",
-                    "Combat sandbox: six learned skills, four slots, all gear, Archer/Brute/Crawler/Mage. E then 1-4 swaps a selected learned skill while safe.", 7201L)
+                    "Combat sandbox: six learned skills, four slots, all gear, Archer/Brute/Crawler/Mage. E then 1-4 swaps a selected learned skill while safe.", 7201L),
+            new ScenarioDescriptor(WARDEN_ARENA, "Gate Warden - Floor 5",
+                    "Fight the Warden in its real arena. Dodge the marked lane or shelter behind a pillar.", 7203L)
     );
 
     private static final Map<String, ScenarioDescriptor> BY_ID = indexDescriptors();
@@ -149,6 +152,8 @@ public final class ReviewScenarios {
         }
         long seed = SeedCode.normalize(seedOverride != null ? seedOverride : desc.getDefaultSeed());
         switch (desc.getId()) {
+            case WARDEN_ARENA:
+                return buildWardenArena(desc, seed);
             case INVENTORY_CAPACITY:
                 return buildInventoryCapacity(desc,seed);
             case TACTICAL_LOADOUT:
@@ -210,6 +215,25 @@ public final class ReviewScenarios {
                     }
                     for(int n=0;n<3;n++) p.unlockSkillSlot();
                     for(Skill skill:SkillCatalog.getAll()) p.acquireOrUpgradeSkillFromChest(skill,RewardRarity.NORMAL,skill.getAttackBonus());
+                });
+    }
+
+    private static Game buildWardenArena(ScenarioDescriptor desc, long seed) {
+        DungeonMap map = new RunFloorFactory(new ProceduralDungeonGenerator())
+                .createFloor(seed, WardenArena.FLOOR, RewardConfig.DEFAULT);
+        return Game.createPlayableScenario(desc.getId(), desc.getTitle(), seed, null, map, false,
+                map.getStartX(), map.getStartY(), map.getStartDirection(), RewardConfig.DEFAULT,
+                RiskRewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY, EnemyAiConfig.DEFAULT, game -> {
+                    Player player = game.getPlayer();
+                    Weapon spear = (Weapon) EquipmentCatalog.SPEAR.createItem(RewardRarity.NORMAL, map.getItemLevel());
+                    Armor armor = (Armor) EquipmentCatalog.LEATHER_ARMOR.createItem(RewardRarity.NORMAL, map.getItemLevel());
+                    player.addItem(spear);
+                    player.equipWeapon(spear);
+                    player.addItem(armor);
+                    player.equipArmor(armor);
+                    player.addItem(new Potion("Healing Potion", '!', 10));
+                    player.addItem(new Potion("Healing Potion", '!', 10));
+                    player.acquireOrUpgradeSkillFromChest(SkillCatalog.BRACE, RewardRarity.NORMAL, SkillCatalog.BRACE.getAttackBonus());
                 });
     }
 

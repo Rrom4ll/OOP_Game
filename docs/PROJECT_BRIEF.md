@@ -1,10 +1,10 @@
 # Project brief — The Sunken Ward
 
-อัปเดต 6 ธันวาคม 2026 รุ่นงานใหม่เป็น Java Swing endless roguelike มุมมอง first-person ASCII ตาม [กติกาปัจจุบัน](GAME_DESIGN.md) พัฒนาต่อจาก P7 `5902692`
+อัปเดต 6 ธันวาคม 2026 รุ่นงานใหม่เป็น Java Swing endless roguelike มุมมอง first-person ASCII ตาม [กติกาปัจจุบัน](GAME_DESIGN.md)
 
 ผู้เล่นสำรวจดันเจี้ยนสุ่มและจัดบิลด์จากการ์ดเลเวล/หีบ เลือกความเสี่ยงจาก Elite และหีบต้องสาป ลงชั้นต่อไปจนตายแล้วเริ่มรอบใหม่ ไม่มีพลังถาวรหลังตาย
 
-F1 ไม่มีล็อก/กุญแจ; F2–F4 ค่อยเพิ่ม prefix Copper→Silver→Iron ชั้นถัดไปใช้สามชนิดเดิมและไต่ความยาก โอกาสของหายากขึ้นกับเลเวลตอนรับ offer ดองหีบได้ตามกลยุทธ์ ไม่มีบทลงโทษและไม่มี rarity snapshot ตอนเข้าชั้น
+F1 ไม่มีล็อก/กุญแจ; F2–F4 ค่อยเพิ่ม prefix Copper→Silver→Iron ชั้นทั่วไปหลังจากนั้นใช้สามชนิดเดิม ส่วนชั้น 5 เป็นห้อง Warden โอกาสของหายากขึ้นกับเลเวลตอนรับ offer ดองหีบได้ตามกลยุทธ์ ไม่มีบทลงโทษและไม่มี rarity snapshot ตอนเข้าชั้น
 
 ## หลักวิชา
 
@@ -12,7 +12,8 @@ Core เป็น Java มาตรฐาน แยก encapsulated state, inher
 
 ## ของที่เล่นได้
 
-- ผัง/ขนาดสุ่มทุกชั้น 25×19,35×25,45×31 และ persistent run state
+- ผังสุ่มตาม Seed 8 ตัว ขนาดโตตามชั้น และรักษาสถานะข้ามชั้น
+- Warden ชั้น 5 มีแนวเตือนการพุ่ง เสาแตก และฉากทดลองโดยตรง
 - การ์ดสามใบเปิดทีละใบ, rarity curve, หีบสามประเภท, status/recovery/skill-slot cards
 - Regular skill offers + WP, chest union เรียนฟรี, exact half-base duplicates, equipped slots เริ่มหนึ่งสูงสุดสี่
 - สกิลหกแบบ, gear แปดแบบ, iLv/Mana tradeoffs, HP/Mana/Antidote/Bomb
@@ -23,5 +24,3 @@ Core เป็น Java มาตรฐาน แยก encapsulated state, inher
 ## สถานะส่งมอบ
 
 [Checklist](CHECKLIST.md) / [ผลตรวจ](EXECUTION_STATUS.md) / [คู่มือทดสอบ](PLAYTEST_GUIDE.md) แยก automated checks กับ user playtest
-
-ใช้ `codex/endless-progression` ใน worktree แยก รักษา main และ branch ของเพื่อน โดยเฉพาะ `feat/dark-fantasy-audio` โดยรวมรุ่นที่ตรวจแล้วจาก main 4eab0cf เข้า Endless ตามคำสั่งผู้ใช้ และให้ผู้ใช้อัปเดต main เอง Relic/save/shop/multiplayer ยังพักไว้

@@ -1,7 +1,6 @@
-> สถานะ 6 ธันวาคม 2026: รักษาการแบ่งงาน/branch ของทีมตามบันทึกนี้ งานขยายล่าสุดแยกใน codex/endless-progression; audio ของเพื่อนอยู่ feat/dark-fantasy-audio ยังไม่รวม main รายการกติกา/คลัง/ชั้นล่าสุดให้อ้าง [GAME_DESIGN](GAME_DESIGN.md) และ [TEAM_WORKFLOW](TEAM_WORKFLOW.md)
 # Jezz — ตัวละคร ไอเทม สกิล และระบบรางวัล/การต่อสู้
 
-ความรับผิดชอบของ B (Jezz) ในรุ่น **Swing v2 — Floor 1: The Sunken Ward**; สถานะด้านล่างระบุว่าระบบมีอยู่ใน repository แล้ว **ไม่ใช่การระบุว่า Jezz เป็นผู้เขียนโค้ดที่พัฒนาผ่าน Antigravity/Codex**
+ความรับผิดชอบของ B (Jezz) ในรุ่น **The Sunken Ward — Endless Swing**; สถานะด้านล่างระบุว่าระบบมีอยู่ใน repository แล้ว **ไม่ใช่การระบุว่า Jezz เป็นผู้เขียนโค้ดที่พัฒนาผ่าน Antigravity/Codex**
 
 ## ส่วนที่ดูแล
 
@@ -16,13 +15,13 @@
 
 ใช้ package `dungeon` และ enum `Direction` ตามโค้ดปัจจุบัน `Player` และ `Enemy` ไม่มีเมธอด `attack()`: `Game.resolveCombat()` ประสานการโจมตีของผู้เล่นก่อน (เรียก `Enemy.takeDamage()`) แล้วเดินเทิร์นศัตรูผ่าน `EnemyTurnScheduler` (ไม่มีการสวน inline ซ้ำซ้อน — ศัตรูแต่ละตัวง้าง `WINDUP` อย่างน้อย 1 เทิร์นและโจมตีได้ไม่เกิน 1 ครั้งต่อ 1 `worldTurn` ผ่าน `Player.takeDamage()`)
 
-## ระบบที่มีแล้วใน Repository (Phases 0–7)
+## ระบบที่มีแล้วใน Repository
 
 - [x] `Player` HP/Mana/WP/EXP, แยก Base ATK/DEF ถาวรในรอบออกจากโบนัสอาวุธ/เกราะ, เศษ EXP 1/100 และตัวคูณ EXP%
 - [x] `Item` inheritance และ polymorphism ผ่าน `getSummary()` / `useFromInventory(Player)` (รวม `ManaPotion` และ `RewardRarity` บนอุปกรณ์)
 - [x] Equip/Unequip ไม่บวกซ้ำ, ยา HP/Mana ไม่หายเมื่อเต็ม, กุญแจตรงชนิด, หีบปิดไม่สปอยล์ประเภท
 - [x] การเติบโตเมื่อเลเวลอัป: โบนัสอัตโนมัติขนาดเล็ก (`+1 Max HP`, `+1 Max Mana`, `+1 WP`, **+0 ATK อัตโนมัติ**, ไม่เติม current HP/Mana ฟรี) + คิวการ์ดสถานะ 3 ใบเปิดทีละใบ 4 rarity
-- [x] สกิลสองสาย (`REGULAR` จ่าย WP เมื่อถูกเสนอตอนเลเวลอัป vs `CHEST_EXCLUSIVE` ว่างพร้อมขยาย), หีบสกิล 0 WP, สกิลซ้ำอัป `+50%` ของ Base ใบที่รับแบบไม่ทบต้นเก็บเศษครึ่งหน่วยใน `SkillProgress`
+- [x] สกิลสองสาย (`REGULAR` จ่าย WP เมื่อถูกเสนอตอนเลเวลอัป vs `CHEST_EXCLUSIVE` มี Fire Bolt และ Life Drain), หีบสกิล 0 WP, สกิลซ้ำอัป `+50%` ของ Base ใบที่รับแบบไม่ทบต้นเก็บเศษครึ่งหน่วยใน `SkillProgress`
 - [x] ระบบต่อสู้เทิร์นโลกเดียว (`worldTurn`), `Enemy.claimReward()` ครั้งเดียว, Cursed Chest preflight ไม่หักค่าเมื่อ pool ว่าง, และ Dormant Elite Goblin (`Attack to engage`)
 
 ## งาน Review ด้วยมือและงานนำเสนอของ Jezz (ยังไม่ได้ทำ — Manual Unperformed)

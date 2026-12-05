@@ -5,6 +5,7 @@ import dungeon.DungeonSizePreset;
 import dungeon.Game;
 import dungeon.ReviewScenarios;
 
+import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 
@@ -44,7 +45,17 @@ public final class SwingMain {
             } catch (Exception ignored) {
                 // Default L&F is fine; GamePanel custom-paints its UI.
             }
-            GameWindow window = new GameWindow(gameToRun);
+            Game selectedGame = gameToRun;
+            if (args.length == 0) {
+                String play = "Play Endless";
+                String warden = "Try Gate Warden";
+                String[] options = {play, warden};
+                int choice = JOptionPane.showOptionDialog(null, "Choose where to start.", "The Sunken Ward",
+                        JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, play);
+                if (choice < 0) return;
+                if (choice == 1) selectedGame = ReviewScenarios.createScenario(ReviewScenarios.WARDEN_ARENA);
+            }
+            GameWindow window = new GameWindow(selectedGame);
             window.setVisible(true);
         });
     }

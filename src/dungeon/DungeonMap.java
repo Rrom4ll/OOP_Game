@@ -36,11 +36,35 @@ public class DungeonMap {
     private final ArrayList<Enemy> enemies;
     private final ArrayList<Chest> chests;
     private final int traversableCellCount;
+    private WardenArena wardenArena;
     private int floorNumber = 1;
     private int itemLevel = 1;
 
     public int getFloorNumber() { return floorNumber; }
     public int getItemLevel() { return itemLevel; }
+    public WardenArena getWardenArena() { return wardenArena; }
+
+    void setWardenArena(FloorPlan plan, WardenArena arena) {
+        floorNumber = plan.number();
+        itemLevel = plan.itemLevel();
+        wardenArena = arena;
+    }
+
+    public boolean isPillar(int x, int y) {
+        return wardenArena != null && wardenArena.hasPillar(x, y);
+    }
+
+    public boolean isChargeWarning(int x, int y) {
+        return wardenArena != null && wardenArena.isWarningTile(x, y);
+    }
+
+    public boolean isStairsSealed() {
+        return wardenArena != null && wardenArena.isStairsSealed(this);
+    }
+
+    public Enemy getWarden() {
+        return wardenArena == null ? null : getEnemyById(WardenArena.BOSS_ID);
+    }
 
     /** Apply the retained lock prefix to a fresh, validated four-zone layout. */
     DungeonMap forRunFloor(FloorPlan plan) {
@@ -269,6 +293,7 @@ public class DungeonMap {
     private DungeonMap preserveDepth(DungeonMap copy) {
         copy.floorNumber = floorNumber;
         copy.itemLevel = itemLevel;
+        if (wardenArena != null) copy.wardenArena = new WardenArena();
         return copy;
     }
 
@@ -366,7 +391,7 @@ public class DungeonMap {
         if (!inBounds(x, y)) {
             return true;
         }
-        return walls[y][x];
+        return walls[y][x] || isPillar(x, y);
     }
 
     public boolean isSolidForRay(int x, int y) {
@@ -642,6 +667,7 @@ public class DungeonMap {
     }
 
     public String describeAhead(int x, int y) {
+        if (isPillar(x, y)) return "Stone pillar - blocks one Warden charge";
         if (isWall(x, y)) {
             return "Stone wall";
         }
@@ -665,7 +691,7 @@ public class DungeonMap {
             return door.getName();
         }
         if (isStairs(x, y)) {
-            return "Stairs to Floor 2";
+            return isStairsSealed() ? "Stairs sealed by the Gate Warden" : "Stairs to Floor " + (floorNumber + 1);
         }
         Chest chest = getChestAt(x, y);
         if (chest != null) {

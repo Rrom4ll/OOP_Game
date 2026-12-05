@@ -4,6 +4,7 @@
 /dist/
 *.class
 *.jar
+!/game.jar
 *.zip
 *.log
 hs_err_pid*

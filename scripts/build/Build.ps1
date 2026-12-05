@@ -195,7 +195,7 @@ foreach ($resRel in $requiredResources) {
 }
 
 Write-Host "[3/5] Building executable JAR (Main-Class: dungeon.swing.SwingMain)..."
-& $jarExe --create --file $rootJarPath --main-class dungeon.swing.SwingMain -C $classesDir .
+& $jarExe --create --date=2026-01-01T00:00:00Z --file $rootJarPath --main-class dungeon.swing.SwingMain -C $classesDir .
 if ($LASTEXITCODE -ne 0) {
     Write-Error "JAR creation failed with exit code $LASTEXITCODE"
     exit $LASTEXITCODE
@@ -310,7 +310,8 @@ if (-not $SkipTests) {
         @{ Name = 'dungeon.EndlessProgressionVerification'; Label = 'Endless floors / ten-floor bots / skills / roles'; OutDir = $null },
         @{ Name = 'dungeon.AudioIntegrationVerification'; Label = 'Merged audio / skill hotkeys 1-4 / typed cues and animation beats'; OutDir = $null },
         @{ Name = 'dungeon.swing.ItemArtSeedSizeVerification'; Label = 'Unique item art / progressive sizes / replay codes'; OutDir = $null },
-        @{ Name = 'dungeon.InventoryCapacityVerification'; Label = 'Capacity stacks / atomic replace / skill status / dismissible chests'; OutDir = $null }
+        @{ Name = 'dungeon.InventoryCapacityVerification'; Label = 'Capacity stacks / atomic replace / skill status / dismissible chests'; OutDir = $null },
+        @{ Name = 'dungeon.WardenVerification'; Label = 'Warden arena / charge warning / pillar cover / enrage / Swing'; OutDir = (Join-Path $rootDir 'build/warden-previews') }
     )
 
     foreach ($suite in $requiredSuites) {

@@ -999,14 +999,16 @@ public final class GameController implements GameAnimator.BeatListener {
                 if (o.reachedStairs) {
                     feed.post("You descend the stairs. Floor 1 complete!", MessageFeed.Kind.VICTORY, turn);
                 } else if (o.nowFacingStairs) {
-                    feed.post("Stairs down ahead. Press W to descend (no return).", MessageFeed.Kind.KEY_GOLD, turn);
+                    feed.post(game.getMap().isStairsSealed() ? "Defeat the Gate Warden to open the stairs."
+                            : "Stairs down ahead. Press W to descend (no return).", MessageFeed.Kind.KEY_GOLD, turn);
                 }
                 break;
 
             case TURNED_LEFT:
             case TURNED_RIGHT:
                 if (o.nowFacingStairs) {
-                    feed.post("Stairs down ahead. Press W to descend (no return).", MessageFeed.Kind.KEY_GOLD, turn);
+                    feed.post(game.getMap().isStairsSealed() ? "Defeat the Gate Warden to open the stairs."
+                            : "Stairs down ahead. Press W to descend (no return).", MessageFeed.Kind.KEY_GOLD, turn);
                 }
                 break;
 
@@ -1139,6 +1141,16 @@ public final class GameController implements GameAnimator.BeatListener {
                     break;
                 case WINDUP:
                     feed.post(ev.enemyName() + " winds up to strike!", MessageFeed.Kind.WARNING, turn);
+                    break;
+                case WARDEN_WARN:
+                    feed.post("Charge in 3 turns. Move off the marked lane.", MessageFeed.Kind.WARNING, turn);
+                    break;
+                case WARDEN_PILLAR:
+                    feed.post("Pillar shattered. Attack now.", MessageFeed.Kind.WARNING, turn);
+                    break;
+                case WARDEN_CRASH:
+                    feed.post(ev.intentAfter() == dungeon.EnemyIntent.WINDUP
+                            ? "Return charge in 3 turns." : "Wall impact. Attack now.", MessageFeed.Kind.WARNING, turn);
                     break;
                 case LOST_TARGET:
                     feed.recordJournalOnly(ev.enemyName() + " loses track of you.", MessageFeed.Kind.INFO, turn);

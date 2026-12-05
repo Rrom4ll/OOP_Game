@@ -1,64 +1,39 @@
-# OOP_Game — The Sunken Ward (Endless Swing v2)
+# The Sunken Ward
 
-เกม Java OOP มุมมอง First-Person ASCII เปิดใน Java Swing กดเดิน/หันได้ทันทีโดยไม่ต้อง Enter สุ่มผังทุกชั้นและเพิ่มขนาดตามชั้น ลงต่อเรื่อย ๆ จนตาย เน้นการเลือกบิลด์ระหว่างรอบ
+เกมดันเจียน Java Swing มุมมองบุคคลที่หนึ่งแบบ ASCII เล่นเป็นเทิร์น ลงชั้นต่อเนื่องจนตาย และเปลี่ยนบิลด์ระหว่างรอบด้วยไอเทม สกิล และการ์ดรางวัล
 
-งานใหม่อยู่ branch `codex/endless-progression` พัฒนาต่อจาก `5902692` และรวมงานเสียงของเพื่อนจาก main `4eab0cf` แล้ว ดู [แผน/สถานะ](docs/ENDLESS_PLAN.md)
+## เปิดเกม
 
-## เล่นและสร้างรุ่น
-
-ผู้เล่นเปิด `Play.vbs` ใน portable packet ได้เลย ไม่ต้องติดตั้ง Java เลือก `ReviewScenarios.vbs` → `New Skills, Gear & Enemy Roles` เพื่อลองเนื้อหาใหม่โดยตรง
-
-ผู้พัฒนาใช้ JDK 21+ แบบเต็ม จาก root ของ Java repo นี้:
+ดับเบิลคลิก `game.jar` ในโฟลเดอร์หลักเมื่อเครื่องมี Java 21 ขึ้นไป แล้วเลือก **Play Endless** เพื่อเริ่มชั้น 1 หรือ **Try Gate Warden** เพื่อเข้าห้องบอสชั้น 5 ทันที ชุด Windows พกพาเปิดด้วย `Play.vbs` และมี Java ติดมาด้วย ส่วน `ReviewScenarios.vbs` เปิดรายการฉากทดสอบทั้งหมด
 
 ```powershell
 .\Build.ps1 -VerifyAll
-.\release\Play.vbs
+java -jar game.jar --scenario warden-arena
 .\release\Play.cmd --seed K7MP4X9R
-.\release\Play.cmd --scenario tactical-loadout
 ```
 
-หรือใช้ `scripts/test/Verify.ps1` สร้าง `game.jar`, `release/` พร้อม runtime และรัน 16 suites แบบ fail-fast Root Build.ps1 ยังเป็นคำสั่งเดิม ส่วน implementation อยู่ `scripts/build/`
+ใช้ JDK 21 ขึ้นไปสำหรับบิลด์ ภายใต้ `release/` มีตัวเปิดเกมกับ runtime จากการบิลด์
 
-## กติกาปัจจุบัน
+## รุ่นปัจจุบันบน main
 
-- F1 ไม่มีกุญแจ/ประตูล็อก; F2 สูงสุด Copper; F3 Copper→Silver; F4+ Copper→Silver→Iron มีโอกาสล็อกสั้นลง ความยากตามความลึก
-- ลงชั้นเก็บ HP/Mana/EXP/ของ/สกิล/บัฟ/ช่องเดิม ไม่ฮีลฟรี ตายแล้วล้างรอบ ไม่มีพลังถาวรหลังตาย
-- การ์ดสามใบ เปิดทีละใบแล้วเลือกหนึ่ง; rarity ตามเลเวล L1 = 90/9/0.9/0.1%, L20+ = 72/20/7/1% ไม่ reroll เพราะ pool เล็ก
-- **ดองหีบได้ ใช้เลเวลตอนเปิด** หีบสามประเภทเปิดครั้งเดียวและเก็บ offer: Equipment แดง, Skill ฟ้า, Status เขียว ส่วนสีขอบการ์ดคือ rarity แสดงหลังเปิดเท่านั้น
-- สกิลเริ่มหนึ่งช่อง เพิ่มผ่านการ์ดทีละช่องสูงสุดสี่; regular สุ่มเสนอเมื่อเลเวลขึ้นและจ่าย WP, หีบเรียนฟรีจากทุก pool, ซ้ำเพิ่มครึ่ง incoming Base แบบไม่ทบต้น
-- สกิล Surge/Cleave/Brace/Frost Bind/Fire Bolt/Life Drain, อุปกรณ์แปดแบบ, iLv แยก rarity, Mana tradeoff, Bomb/Antidote และมอน Goblin/Guard/Archer/Brute/Crawler/Mage
-- Enemy phase เดียว: เดิน/หัน/ตี/ใช้ของเสียเทิร์น เมนูฟรี; มอนมี leash/windup ห้ามเดินและตีซ้อน ยามประตูไม่เดิน Elite/หีบต้องสาปเป็นทางเลือก; หีบเสี่ยงเพิ่ม odds แบบจำกัด **ไม่มี default Rare guarantee**
-- Pixelify Sans + ตัวเลข monospace หนา, คบเพลิงขยับ, มอนขยายต่อเนื่อง, Minimal HUD/Map, ไม่มี F1 Help
+- **Gate Warden ชั้น 5** อยู่ในห้อง 17×13 ช่อง มีเสา 4 ต้นและบันไดที่เปิดเมื่อชนะ บอสเตือน 3 เทิร์นก่อนพุ่งถึงผนัง เสารับการพุ่งได้ครั้งเดียวก่อนแตก เปิดจังหวะสวนเมื่อชนผนังหรือเสา เมื่อ HP เหลือหนึ่งในสาม บอสพุ่งแรงขึ้นและมีท่าพุ่งกลับ
+- **Endless** ชั้นทั่วไปสุ่มผังและเพิ่มขนาดทีละช่วง ใช้ Seed 8 ตัวเล่นซ้ำ ลงชั้นแล้วเก็บ HP/Mana/EXP/ของและสกิล ตายแล้วเริ่มรอบใหม่
+- **การ์ดและหีบ** เปิดทีละใบแล้วเลือก 1 จาก 3 หีบอุปกรณ์ สกิล และสถานะใช้เลเวลขณะเปิดกำหนดโอกาส rarity พักรางวัลหีบแล้วกลับมาเลือกได้
+- **สกิลและของ** มีสกิล 6 แบบ ของ 16 แบบ และช่องสกิลสูงสุด 4 ช่อง กระเป๋าสำรองเริ่มที่อาวุธ 3 เกราะ 3 ของใช้ 5 ช่อง ของใช้ชนิดเดียวกันซ้อนได้ 3 ชิ้นต่อช่อง
+- **ศัตรูและความเสี่ยง** มีศัตรูทั่วไป 6 บทบาท, Elite ทางเลือก, หีบต้องสาป, พิษ และการโจมตีแบบเตือนล่วงหน้า ภาพและเสียงเล่นตามจังหวะคำสั่งที่เกมประมวลผลแล้ว
 
 ## ปุ่ม
 
 | ปุ่ม | ทำอะไร |
 |---|---|
-| W / A / D | เดิน/ตี/เปิด หรือหัน 90°; ไม่มี S |
-| E | Skills: อ่าน/เรียน/ใช้; เลือก Learned แล้วกดช่อง 1–4 เพื่อเปลี่ยนตอนปลอดภัย |
-| I | Inventory: ลูกศรเลือก, Enter หรือเลขเพื่อใส่/ถอด/ใช้ |
-| M / F3 | Map / Log (seed อยู่ใน Log) |
-| 1 / 2 / 3, Enter | เปิดการ์ด เลือก และยืนยัน |
-| Esc | ปิดหน้าต่าง/Pause; ข้ามเลเวลอัปปัจจุบัน หรือเก็บรางวัลหีบไว้เลือกภายหลัง |
-| M / Left / Right ใน Pause | Mute/Unmute และลด/เพิ่มเสียง |
-| R / Q | เริ่มรอบใหม่หลังตาย / ออก |
+| W / A / D | เดิน โจมตี หรือเปิดสิ่งที่อยู่ตรงหน้า / หันซ้าย–ขวา |
+| 1–4 / E | ใช้สกิลทันที / เปิดหน้าสกิลเพื่ออ่าน เรียน หรือจัดช่อง |
+| I | กระเป๋า ใช้เมาส์หรือลูกศรกับ Enter กด X เมื่อต้องการทิ้ง |
+| M / F3 | แผนที่ / บันทึกและ Seed |
+| Esc | ปิดหน้าต่างหรือ Pause ข้ามการ์ดเลเวลปัจจุบัน หรือพักรางวัลหีบ |
+| M / ← / → ใน Pause | เปิดปิดและปรับระดับเสียง |
+| R / Q | เริ่มใหม่หลังจบรอบ / ออก |
 
-## โฟลเดอร์
+## เอกสาร
 
-`src/dungeon` core Java; `src/dungeon/swing` GUI/animation; `resources/art/items` ภาพไอเทมเฉพาะชนิด; `resources/fonts` ฟอนต์/ใบอนุญาต; `resources/audio` เสียง WAV; `test` verification/fixtures; `scripts/build`, `scripts/launch`, `scripts/test`, `scripts/playtest`; `docs` คู่มือปัจจุบันและ `docs/history` ประวัติ P7
-
-`build/`, `release/`, JAR/runtime/ZIP และ `supervision/` เป็นผลสร้าง ไม่ commit งานนี้ไม่เกี่ยวกับ Unity repo `OOP223-game`
-
-แมพ: F1–2 17×13 → F3–4 25×19 → F5–8 35×25 → F9+ 45×31; Seed แสดงเป็นรหัส 8 ตัวใน F3/หน้าจอตาย ใช้รหัสเดิมกับรุ่นและค่าตั้งเดียวกันเพื่อเล่นซ้ำ
-
-## อ่านต่อ
-
-[กติกาและค่าทดลอง](docs/GAME_DESIGN.md) · [โครงสร้าง/แผนภาพ](docs/PROJECT_PLAN.md) · [เพิ่มเนื้อหา](docs/ADDING_CONTENT.md) · [Checklist](docs/CHECKLIST.md) · [สถานะการตรวจ](docs/EXECUTION_STATUS.md) · [ให้ผู้ใช้ลอง](docs/PLAYTEST_GUIDE.md) · [ทำงานร่วมกัน](docs/TEAM_WORKFLOW.md)
-
-ผลอัตโนมัติไม่เท่ากับผู้ใช้ทดสอบผ่าน บอทสิบชั้นใช้ค่าสถานะทดสอบสูงเพื่อตรวจเส้นทาง ยังรอปรับ balance จากการเล่นจริง รวมเสียงของเพื่อนจาก main แล้ว; Relic/save/shop/multiplayer ยังพักไว้
-
-`--fixed-map` และ review map-small/medium/large เป็น fixture สามประตูที่จบด่านเพื่อรักษา regression เดิม Normal Play เป็น endless พร้อม pool ใหม่; Terminal fallback เปิดผ่าน `Play.cmd --cli --plain`
-
-เสียง: มี ambience และ effects ตาม animation beats, ปรับเสียง/Mute ใน Pause ได้; เปิดหีบใช้ door.wav เมื่อไม่มี chest-open.wav สกิลใหม่ใช้ magic cue เดิมร่วมกัน ดู resources/audio/README.md
-
-รุ่นถัดจาก 2ecd7fb: ปุ่ม 1–4 ใช้สกิลบนหน้าเกม, กระเป๋าเริ่ม 3/3/5 ซ้อนของใช้ 3 ไม่รวมของสวม/กุญแจ, Capacity cards อยู่ Status และโตได้เรื่อย ๆ; Esc ข้ามเลเวลอัปหรือเก็บชุดการ์ดหีบไว้กลับมาเลือก หีบที่รับแล้วหายและเดินผ่านได้
+[กติกาปัจจุบัน](docs/GAME_DESIGN.md) · [สถานะและผลตรวจ](docs/EXECUTION_STATUS.md) · [คู่มือทดลองเล่น](docs/PLAYTEST_GUIDE.md) · [โครงสร้าง](docs/PROJECT_PLAN.md) · [เพิ่มเนื้อหา](docs/ADDING_CONTENT.md)

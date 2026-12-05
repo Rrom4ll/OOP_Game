@@ -1,7 +1,7 @@
-> ส่วนเพิ่ม Endless (6 ธันวาคม 2026): RarityPolicy, LevelRarityPolicy, ConfiguredRarityPolicy; FloorPlan, RunFloorFactory, FloorValidator; SkillLoadout, SkillSlotRewardDefinition, TacticalSkill; WeaponTrait, EnemyArchetype, EnemyCatalog, RoleBehavior; Antidote/Bomb; RoleAsciiArt (Swing only). รายละเอียดความสัมพันธ์ปัจจุบันอยู่ [PROJECT_PLAN](PROJECT_PLAN.md) และกติกาอยู่ [GAME_DESIGN](GAME_DESIGN.md) รายการคลาสฐาน P7 ด้านล่างยังมีอยู่ แต่ข้อความจำนวน pool/จบด่านเดิมไม่ใช่กติกาปัจจุบัน
+> ส่วนเพิ่ม Endless (6 ธันวาคม 2026): RarityPolicy, LevelRarityPolicy, ConfiguredRarityPolicy; FloorPlan, RunFloorFactory, FloorValidator; SkillLoadout, SkillSlotRewardDefinition, TacticalSkill; WeaponTrait, EnemyArchetype, EnemyCatalog, RoleBehavior; Antidote/Bomb; RoleAsciiArt (Swing only). รายละเอียดความสัมพันธ์ปัจจุบันอยู่ [PROJECT_PLAN](PROJECT_PLAN.md) และกติกาอยู่ [GAME_DESIGN](GAME_DESIGN.md)
 # Class, Interface, Enum และ Object ของเกม The Sunken Ward
 
-อัปเดต 5 ธันวาคม 2026 — อ้างอิงโค้ดจริงของรุ่นส่งมอบ **Swing v2 — Floor 1: The Sunken Ward (Phases 0–7)** รวมทั้ง Terminal fallback พร้อมส่วนเพิ่ม Endless และชุดทดสอบ 16 suites
+อัปเดต 6 ธันวาคม 2026 อ้างอิง Java Swing Endless และ Terminal fallback ใน main
 
 ## 1. แผนภาพ OOP ความสัมพันธ์หลัก (Mermaid)
 
@@ -135,7 +135,7 @@ classDiagram
 | `RewardOverlayRenderer` / `RewardUiState` | class | วาดหน้ารางวัล 3 การ์ด, แอนิเมชันพลิกทีละใบ, สีหัวหีบ แดง/เขียว/ฟ้า และ Legendary red burst หลังเปิด |
 | `UiTheme` / `MessageFeed` | class | ฟอนต์ Pixelify Sans + ตัวเลข monospace หนา, พาเลตสี, toast 4 วินาที และ journal history |
 
-## 6. ชุดทดสอบอัตโนมัติ (`test/` — รันครบ 11 Suites แบบ Fail-Fast ใน `Build.ps1 -VerifyAll`)
+## 6. ชุดทดสอบอัตโนมัติ (`test/` — รันครบ 17 suites แบบ Fail-Fast ใน `Build.ps1 -VerifyAll`)
 
 | ชุดตรวจ | หน้าที่หลัก |
 |---|---|
@@ -158,13 +158,13 @@ classDiagram
 | คลาส | หน้าที่ |
 |---|---|
 | CompactFloorGenerator | ผัง 17×13 สองโซน F1–2 เส้นทางสำรอง จุดเกิดปลอดภัยและ risk ที่เลือกข้ามได้ |
-| RunFloorFactory | เลือกขนาดตามชั้น F1–2/F3–4/F5–8/F9+ แล้วตรวจ FloorValidator; forced preset เป็น override |
+| RunFloorFactory | เลือกขนาดตามชั้น F1–2/F3–4/F6–8/F9+ และใช้ WardenArena ที่ F5 แล้วตรวจ FloorValidator |
 | SeedCode | encode/parse รหัส 8 ตัวแบบกลับค่าได้ normalize integer เก่าเข้าช่วงรหัส |
 | Item / ItemDefinition | artId คงที่ ไม่อิงชื่อ/rarity/iLv |
 | ItemArtCatalog / ItemArtPainter | โหลดภาพ ASCII 16 แบบจาก resources/art/items และวาด portrait จริง |
 | ItemArtSeedSizeVerification | floor corpus 3,000, code round-trip 10,000, unique rendered portraits/held poses และ preview/browse read-only |
 
-### กระเป๋าและปุ่มสกิล — iteration หลัง main 2ecd7fb
+### กระเป๋าและปุ่มสกิล
 
 | คลาส | หน้าที่ |
 |---|---|
@@ -177,3 +177,7 @@ classDiagram
 | InventoryCapacityVerification / SkillInventoryUiVerification | ชุดตรวจที่ 16 รวมธุรกรรม/เทิร์น/รีเซ็ต/Escหีบและปุ่มจริง พร้อมภาพ UI |
 
 Game เก็บ offer ที่ออกจากหน้าหีบไว้ใน Chest; จบแล้วเอา chest ออกจาก DungeonMap เพื่อคืนช่องเดิน ไม่สร้างสถานะ GameMode ใหม่เพื่อรอเปลี่ยนของ ใช้ InventoryDecision และ OverlayMode.INVENTORY_CHOICE คุมการรับคำสั่งแทน
+
+### Warden
+
+`WardenArena` ถือสถานะผัง เสา เตือน พุ่ง และพักฟื้นของชั้น 5; `RunFloorFactory` เลือกผัง; `DungeonMap` ให้ renderer อ่านเสาและตำแหน่งเตือน; `WardenVerification` ตรวจรอบปกติและฉากทดลอง

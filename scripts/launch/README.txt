@@ -12,13 +12,13 @@ Esc close/pause; R restart after death; Q quit. No Enter for moving, no S retrea
 In E select a learned skill then press/click a slot [1-4] to replace while safe.
 Cards: reveal 1/2/3 one at a time, select one after all revealed, Enter to claim.
 
-Maps grow: F1-2 17x13, F3-4 25x19, F5-8 35x25, F9+ 45x31.
+Maps grow: F1-2 17x13, F3-4 25x19, F5 Warden 17x13, F6-8 35x25, F9+ 45x31.
 Log/end summary shows an 8-character replay code. Paste it in ReviewScenarios
 Custom Seed with Progressive Size to replay the same version/settings.
 All 16 items have distinct art; tactical-loadout includes the complete collection.
 
 Normal Play: F1 has no keys/locked doors. F2 max Copper, F3 max Copper/Silver,
-F4+ max Copper/Silver/Iron, with occasional shorter prefixes. Descend until death.
+From F4, procedural floors use at most Copper/Silver/Iron. Descend until death.
 Stairs are one-way; HP/Mana/build carry over without free healing. Death resets.
 Hoarding unopened chests is allowed: current level at opening controls rarity.
 Opened offers are stored once. Normal remains common; no default Rare guarantee.
@@ -37,7 +37,7 @@ The duplicate-surge scenario has a focused Surge-only registry.
 
 คู่มือทดสอบอยู่ TEST-THIS.txt ใน playtest packet; บันทึกผลใน RESULT.txt
 ดู source commit / JAR hash / suites ใน BUILD-INFO.json
-รวมเสียงของเพื่อนจาก main 4eab0cf ใน Endless แล้ว; ผู้ใช้อัปเดต main เอง Relic/save/shop ยังพักไว้
+
 Font: Pixelify Sans (SIL OFL), license OFL.txt. Numeric text uses system bold monospace.
 Audio: Esc Pause -> M mute/unmute; Left/Right adjust volume. Skills [1-4] preserved.
 New magic skills share the existing surge.wav; chest-open falls back to door.wav.
@@ -49,3 +49,7 @@ Identical consumables stack 3 per slot. Status capacity cards increase these bag
 Esc skips the current level-up offer; chest offers remain stored for later, without rerolling.
 Collected chests disappear and their tile is walkable.
 ReviewScenarios -> Skill Hotkeys & Full Bags (inventory-capacity) tests these rules directly.
+
+Gate Warden: Select Try Gate Warden when opening Play.vbs, or choose Gate Warden - Floor 5
+in ReviewScenarios.vbs. Use --scenario warden-arena to launch it directly.
+Normal Play reaches the same arena at Floor 5 and continues to Floor 6 after defeating the boss.

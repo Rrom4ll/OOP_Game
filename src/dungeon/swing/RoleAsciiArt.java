@@ -88,11 +88,32 @@ final class RoleAsciiArt {
             "     /  /\\_________/\\  \\    ",
             " ___/  /             \\  \\___ ",
             "<_____/               \\_____>");
+    static final AsciiArt.Sprite WARDEN=sprite(
+            "          _________          ",
+            "        _/.........\\_        ",
+            "       /...|=====|...\\       ",
+            "       |...| @@@ |...|       ",
+            "  _____\\___|=====|___/_____  ",
+            " /.......\\_|.....|_/.......\\ ",
+            "/..####....\\|#####|/....####..\\",
+            "|..####.../.|#####|.\\...####..|",
+            "\\___________/|#####|\\___________/",
+            "  |.....|  /.........\\  |.....|  ",
+            "  |.....| /...|###|...\\ |.....|  ",
+            "  |.....| |...|###|...| |.....|  ",
+            "  |_____| |...|###|...| |_____|  ",
+            "     |=====|....|###|....|=====|   ",
+            "     |.....|....|===|....|.....|   ",
+            "      \\___/  /..../ \\....\\ \\___/    ",
+            "        __/..../   \\....\\__        ",
+            "       |#######|   |#######|       ",
+            "       |_______|   |_______|       ");
     static AsciiArt.Sprite select(String name, AsciiArt.Sprite fallback) {
         if(name==null)return fallback;
         if(name.contains("Archer"))return ARCHER;
         if(name.contains("Mage"))return MAGE;
         if(name.contains("Brute"))return BRUTE;
+        if(name.contains("Warden"))return WARDEN;
         if(name.contains("Crawler"))return VENOM;
         return fallback;
     }

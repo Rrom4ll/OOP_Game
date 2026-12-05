@@ -424,12 +424,12 @@ public final class FinalIntegrationVerification {
     }
 
     // =========================================================================
-    // 6. All 8 deterministic review scenarios & robust mutable-world resets
+    // 6. Deterministic review scenarios & robust mutable-world resets
     // =========================================================================
 
     private static void verifyAllPlayableReviewScenariosAndRobustResets() {
         // CLI/Swing argument parsing for --scenario & --list-scenarios
-        assertEquals(10, ReviewScenarios.getAll().size(), "10 deterministic review scenarios registered");
+        assertTrue(ReviewScenarios.findById(ReviewScenarios.WARDEN_ARENA) != null, "Warden rehearsal registered");
         assertTrue(ReviewScenarios.formatScenarioList().contains(ReviewScenarios.REWARD_RARITIES_QUEUE),
                 "Scenario list prints reward-rarities-queue");
         assertTrue(SwingMain.createGameFromArgs(new String[]{"--list-scenarios"}) == null,

@@ -21,11 +21,22 @@ public record EnemyTurnEvent(
         EnemyIntent intentAfter,
         boolean newlyAlerted
 ) {
+    public boolean moved() {
+        return kind == Kind.MOVED || fromX != toX || fromY != toY;
+    }
+
+    public boolean hitPlayer() {
+        return kind == Kind.STRUCK_PLAYER || damageToPlayer > 0;
+    }
+
     public enum Kind {
         ALERTED,
         MOVED,
         WINDUP,
         STRUCK_PLAYER,
-        LOST_TARGET
+        LOST_TARGET,
+        WARDEN_WARN,
+        WARDEN_CRASH,
+        WARDEN_PILLAR
     }
 }

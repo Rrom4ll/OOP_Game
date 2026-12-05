@@ -565,8 +565,10 @@ public class Renderer {
                     } else {
                         line.append('@');
                     }
-                } else if (!map.isDiscovered(x, y)) {
+                } else if (map.getWardenArena() == null && !map.isDiscovered(x, y)) {
                     line.append(doubleWidth ? "??" : "?");
+                } else if (map.isPillar(x, y)) {
+                    line.append(doubleWidth ? "PP" : "P");
                 } else if (map.isWall(x, y)) {
                     line.append(doubleWidth ? "##" : "#");
                 } else {
@@ -576,13 +578,15 @@ public class Renderer {
                     Item item = map.getFloorItemAt(x, y);
                     char sym;
                     if (enemy != null) {
-                        sym = enemy.isElite() ? 'G' : 'g';
+                        sym = enemy == map.getWarden() ? 'W' : enemy.isElite() ? 'G' : 'g';
                     } else if (door != null) {
                         sym = door.isOpen() ? '/' : door.getSymbol();
                     } else if (chest != null) {
                         sym = chest.isUnopened() ? 'C' : 'c';
                     } else if (map.isStairs(x, y)) {
-                        sym = '>';
+                        sym = map.isStairsSealed() ? 'X' : '>';
+                    } else if (map.isChargeWarning(x, y)) {
+                        sym = '/';
                     } else if (item != null) {
                         sym = item.getSymbol();
                     } else {
@@ -600,7 +604,9 @@ public class Renderer {
 
         int legendRow = Math.min(sh - 2, startRow + 3 + visibleRows);
         String legend1 = "@^/>/v/< You | ?? Unknown | ## Wall | K/L/M Locked | / Open | g Goblin";
-        String legend2 = "> Stairs | W Sword | A Armor | ! HP / ? Mana | k/l/m Keys | M/0 Back | Q Quit";
+        String legend2 = map.getWardenArena() == null
+                ? "> Stairs | W Sword | A Armor | ! HP / ? Mana | k/l/m Keys | M/0 Back | Q Quit"
+                : "W Warden | P Pillar | / Charge lane | X Sealed stairs | M/0 Back";
         writeText(buf, legendRow, Math.max(1, (sw - legend1.length()) / 2), legend1);
         if (legendRow + 1 < sh) {
             writeText(buf, legendRow + 1, Math.max(1, (sw - legend2.length()) / 2), legend2);
@@ -825,7 +831,7 @@ public class Renderer {
                     contextHint = "Treasure Chest ahead. Press W (or OPEN) to open it.";
                 }
             } else if (map.isStairs(fx, fy)) {
-                contextHint = "Stairs down. You cannot return.";
+                contextHint = map.isStairsSealed() ? "Defeat the Gate Warden first." : "Stairs down. You cannot return.";
             } else {
                 contextHint = "E: Skills | LEARN <id> / CAST <id> / VIEW <id> | Find Copper -> Silver -> Iron keys.";
             }

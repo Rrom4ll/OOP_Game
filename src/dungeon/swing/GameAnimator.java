@@ -331,7 +331,7 @@ public final class GameAnimator {
 
     private void prepareEnemyTurnVisuals(ActionOutcome outcome, Game game) {
         for (EnemyTurnEvent ev : outcome.enemyEvents) {
-            if (ev.kind() == EnemyTurnEvent.Kind.MOVED) {
+            if (ev.moved()) {
                 pendingEnemyMoves.add(ev);
                 if (!presentation.enemyVisuals.containsKey(ev.enemyId())) {
                     Enemy live = game.getMap().getEnemyById(ev.enemyId());
@@ -341,7 +341,8 @@ public final class GameAnimator {
                             ev.enemyId(), ev.fromX(), ev.fromY(), ev.enemyName(),
                             ev.enemyHp(), ev.enemyMaxHp(), false, true, guard, elite));
                 }
-            } else if (ev.kind() == EnemyTurnEvent.Kind.STRUCK_PLAYER) {
+            }
+            if (ev.hitPlayer()) {
                 pendingEnemyStrikes.addLast(ev);
                 if (!presentation.enemyVisuals.containsKey(ev.enemyId())) {
                     Enemy live = game.getMap().getEnemyById(ev.enemyId());

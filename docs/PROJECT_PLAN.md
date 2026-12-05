@@ -1,6 +1,6 @@
 # โครงสร้างและการต่อยอด
 
-อัปเดต 6 ธันวาคม 2026 สำหรับ endless Swing v2 ดู [กติกา](GAME_DESIGN.md), [แผนงาน](ENDLESS_PLAN.md), [ต้นฉบับ P7](history/PROJECT_PLAN_P7.md)
+โครงสร้าง Java Swing Endless บน main ดู [กติกา](GAME_DESIGN.md) และ [สถานะ](EXECUTION_STATUS.md)
 
 ## โฟลเดอร์
 
@@ -14,7 +14,6 @@ scripts/test/        ทางเข้า Verify All
 scripts/playtest/    ส่งออก packet ใหม่พร้อม runtime / TEST-THIS / RESULT / BUILD-INFO
  test/               16 verification suites + focused fixtures + win-route
  docs/               กติกา/คู่มือปัจจุบัน
- docs/history/       เอกสาร P7 ก่อนเปลี่ยนเป็น endless (ไม่ใช่ spec ปัจจุบัน)
  build/ release/ supervision/   ผลสร้างและ CLI logs, ไม่ commit
 ```
 
@@ -66,7 +65,7 @@ Build ใช้ JDK 21+ คอมไพล์ `--release 21`, รวมฟอน
 
 `TestFixtures` อยู่ test เท่านั้น ใช้ registry Surge เดี่ยวสำหรับ regression เฉพาะ และ raw 3-gate geometry สำหรับ bot เดิม; production paths ใช้ catalogs ใหม่และ endless factory ชุด EndlessProgressionVerification ตรวจ production policies เพิ่มต่างหาก จึงไม่แก้กติกา production เพื่อให้ test เก่าผ่าน
 
-## ทำงานร่วมกัน
 
-งานนี้อยู่ `codex/endless-progression` บน worktree แยก main; audio ของเพื่อนอยู่ `feat/dark-fantasy-audio` อย่า force push / rebase / reset branch เพื่อน รวมเสียง main 4eab0cf ใน Endless ตามคำสั่งผู้ใช้แล้ว ใช้ ActionSoundPolicy/animation beats สำหรับเสียง, คง FLOOR_DESCENDED และ hotkeys 1–4 โดยไม่ย้ายกติกาไป Timer; ผู้ใช้เป็นผู้อัปเดต main
-AudioIntegrationVerification เพิ่มเป็น suite ที่ 14: real key presses 1–4, Pause audio controls, typed cue routing, one-hit animation beats, spell/bomb/poison/Cleave side kill และ floor continuity; AudioPlaybackSmoke เป็น optional real-device test แบบ CLI (--play) แยกจาก CI headless
+## ห้อง Warden
+
+RunFloorFactory เลือกผังชั้น 5 โดยเฉพาะ WardenArena ถือสถานะท่าพุ่งและเสาของแผนที่แต่ละรอบ EnemyTurnScheduler เรียกพฤติกรรม Warden และส่งผลให้ Game กับ UI Game คุมการลงบันไดเมื่อบอสตาย ส่วน Swing แสดงแนวเตือน จังหวะสวน และแอนิเมชันจากผลเทิร์นเดียวกัน

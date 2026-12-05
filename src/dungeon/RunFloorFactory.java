@@ -11,6 +11,11 @@ public final class RunFloorFactory implements DungeonMapFactory {
     public DungeonMap createFloor(long seed, int floor, RewardConfig config) {
         FloorPlan plan = FloorPlan.roll(seed, floor);
         long layoutSeed = ProceduralDungeonGenerator.mix64(seed ^ (floor * 0x6D2B79F531BC8A47L));
+        if (floor == WardenArena.FLOOR) {
+            DungeonMap arena = WardenArena.create(layoutSeed, plan);
+            FloorValidator.requireValid(arena, plan);
+            return arena;
+        }
         DungeonMapFactory selected = layoutFactory;
         if (layoutFactory instanceof ProceduralDungeonGenerator generator
                 && generator.getConfig().getForcedSizePreset() == null) {

@@ -135,6 +135,7 @@ public final class SceneRenderer {
 
             DungeonMap map = game.getMap();
             int doorMask = computeDoorMask(map);
+            if (map.getWardenArena() != null) doorMask = map.getWardenArena().getSceneRevision();
             int mapId = System.identityHashCode(map);
             double qCamX = quantizePose(p.cameraX);
             double qCamY = quantizePose(p.cameraY);
@@ -305,6 +306,7 @@ public final class SceneRenderer {
         int[] colMapY = new int[cols];
         int[] colDoorType = new int[cols];
         boolean[] colHasSconce = new boolean[cols];
+        boolean[] colPillar = new boolean[cols];
         boolean[] colCornerEdge = new boolean[cols];
 
         torchFlameCells.clear();
@@ -373,7 +375,8 @@ public final class SceneRenderer {
                 colHasSconce[c] = false;
             } else {
                 colDoorType[c] = 0;
-                boolean sconce = hasWallSconce(mx, my, side);
+                colPillar[c] = map.isPillar(mx, my);
+                boolean sconce = !colPillar[c] && hasWallSconce(mx, my, side);
                 colHasSconce[c] = sconce;
             }
         }
@@ -435,7 +438,12 @@ public final class SceneRenderer {
                             double v = (r - top) / span;
                             double dv = 1.0 / span;
                             int doorType = colDoorType[c];
-                            if (doorType != 0) {
+                            if (colPillar[c]) {
+                                double u = colU[c];
+                                rowChars[c] = (v < 0.12 || v > 0.88) ? '='
+                                        : (u < 0.15 || u > 0.85) ? '|' : ':';
+                                rowColors[c] = d < 4 ? 0xB5A38C : 0x796D61;
+                            } else if (doorType != 0) {
                                 sampleDoor(c, colU[c], v, colDu[c], dv, d, doorType);
                             } else {
                                 sampleWall(c, r, colU[c], v, colDu[c], dv, d, colSide[c],
@@ -768,6 +776,12 @@ public final class SceneRenderer {
         int di = ScenePalette.depthIndex(fd, FLOOR_MAX_DIST);
         int tx = (int) Math.floor(fx);
         int ty = (int) Math.floor(fy);
+
+        if (map.isChargeWarning(tx, ty)) {
+            rowChars[c] = frac(fx * 2) < 0.10 || frac(fy * 2) < 0.14 ? '+' : '/';
+            rowColors[c] = fd < 4.0 ? 0xF5794F : 0xBD513D;
+            return;
+        }
 
         Door door = map.getDoorAt(tx, ty);
         if (door != null && door.isOpen()) {
@@ -1274,7 +1288,7 @@ public final class SceneRenderer {
         } finally {
             sprite.dispose();
         }
-        if (ws.clipZ <= 7.8 && count >= Math.max(3, (last - first + 1) / 5)) {
+        if (ws.sprite != RoleAsciiArt.WARDEN && ws.clipZ <= 7.8 && count >= Math.max(3, (last - first + 1) / 5)) {
             int center = originX + (min + max + 1) * cachedCellW / 2;
             enemyLabels.add(new EnemyLabel(ws.label, ws.hp, ws.maxHp, center, (int) Math.round(top),
                     ws.opacity, ws.windingUp, ws.guard, ws.elite, ws.dormant));

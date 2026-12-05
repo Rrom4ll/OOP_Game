@@ -121,7 +121,10 @@ public final class OverlayRenderer {
         DungeonMap map = game.getMap();
 
         // Floor title only (24px bold Pixelify Sans, fits cleanly at 1024x720+)
-        String title = "FLOOR " + game.getFloorNumber() + " - THE SUNKEN WARD";
+        var arena = map.getWardenArena();
+        var boss = map.getWarden();
+        String title = "FLOOR " + game.getFloorNumber()
+                + (arena == null ? " - THE SUNKEN WARD" : " - WARDEN'S HALL");
         g2.setFont(UiTheme.FONT_PIXEL_TITLE);
         FontMetrics tfm = g2.getFontMetrics();
         int titleY = 50;
@@ -129,7 +132,13 @@ public final class OverlayRenderer {
         int titleX = (w - UiTheme.textWidth(tfm, title)) / 2;
         UiTheme.drawText(g2, title, titleX, titleY);
 
-        int topMargin = titleY + 26;
+        if (arena != null) {
+            String status = arena.getStatus(boss) + "  |  PILLARS " + arena.getPillarsRemaining() + "/4";
+            g2.setColor(UiTheme.ACCENT_AMBER);
+            g2.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
+            UiTheme.drawText(g2, status, (w - UiTheme.textWidth(g2.getFontMetrics(), status)) / 2, titleY + 25);
+        }
+        int topMargin = titleY + (arena == null ? 26 : 47);
         int bottomMargin = 32;
         int sideMargin = 40;
         int availW = Math.max(200, w - sideMargin * 2);
@@ -157,13 +166,21 @@ public final class OverlayRenderer {
 
         for (int y = 0; y < mapH; y++) {
             for (int x = 0; x < mapW; x++) {
-                if (!map.isDiscovered(x, y)) {
+                if (arena == null && !map.isDiscovered(x, y)) {
                     continue;
                 }
 
                 int cx = originX + x * cellSize;
                 int cy = originY + y * cellSize;
 
+                if (map.isPillar(x, y)) {
+                    int inset = Math.max(2, cellSize / 5);
+                    g2.setColor(new Color(174, 153, 129));
+                    g2.drawRect(cx + inset, cy + inset, cellSize - inset * 2, cellSize - inset * 2);
+                    g2.drawLine(cx + inset, cy + inset, cx + cellSize - inset, cy + cellSize - inset);
+                    g2.drawLine(cx + cellSize - inset, cy + inset, cx + inset, cy + cellSize - inset);
+                    continue;
+                }
                 if (map.isWall(x, y)) {
                     g2.setColor(wallFill);
                     g2.fillRect(cx, cy, cellSize, cellSize);
@@ -172,10 +189,21 @@ public final class OverlayRenderer {
                     continue;
                 }
 
-                g2.setColor(floorFill);
+                boolean warning = map.isChargeWarning(x, y);
+                g2.setColor(warning ? new Color(137, 53, 42) : floorFill);
                 g2.fillRect(cx, cy, cellSize, cellSize);
                 g2.setColor(floorEdge);
                 g2.drawRect(cx, cy, cellSize - 1, cellSize - 1);
+
+                if (warning) {
+                    g2.setColor(new Color(244, 123, 98));
+                    g2.drawLine(cx + 2, cy + cellSize - 3, cx + cellSize - 3, cy + 2);
+                }
+                if (boss != null && boss.isAlive() && x == boss.getX() && y == boss.getY()) {
+                    g2.setColor(UiTheme.ACCENT_AMBER);
+                    int inset = Math.max(2, cellSize / 4);
+                    g2.fillOval(cx + inset, cy + inset, cellSize - inset * 2, cellSize - inset * 2);
+                }
 
                 Door door = map.getDoorAt(x, y);
                 if (door != null) {
@@ -196,7 +224,7 @@ public final class OverlayRenderer {
                 }
 
                 if (map.isStairs(x, y)) {
-                    g2.setColor(stairsStep);
+                    g2.setColor(map.isStairsSealed() ? lockedDoorFill : stairsStep);
                     int stepGap = Math.max(3, cellSize / 4);
                     for (int s = 1; s <= 3; s++) {
                         int sy = cy + s * stepGap - 1;

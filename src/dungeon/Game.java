@@ -282,12 +282,14 @@ public class Game {
         } else {
             this.map = this.mapFactory.createMap(runSeed, this.rewardConfig);
         }
+        this.floorNumber = map.getFloorNumber();
         int sx = overrideStartCoords ? overrideStartX : this.map.getStartX();
         int sy = overrideStartCoords ? overrideStartY : this.map.getStartY();
         Direction sDir = overrideStartCoords ? overrideStartDirection : this.map.getStartDirection();
         this.player = new Player(sx, sy, sDir,
                 this.rewardConfig, this.skillRegistry,
                 new Random(ProceduralDungeonGenerator.mix64(runSeed ^ 0x5E6F778899AABB05L)));
+        player.setFloorNumber(floorNumber);
         this.mode = GameMode.EXPLORE;
         this.running = true;
         this.commandCount = 0;
@@ -305,7 +307,7 @@ public class Game {
         this.activeRewardChest = null;
         this.lastClaimedRewardCard = null;
         this.map.updateDiscovery(player.getX(), player.getY(), player.getDirection());
-        addLog("Entered Floor 1: The Sunken Ward (Seed: " + getSeedCode() + ", " + map.getWidth() + "x" + map.getHeight()
+        addLog("Entered Floor " + floorNumber + ": The Sunken Ward (Seed: " + getSeedCode() + ", " + map.getWidth() + "x" + map.getHeight()
                 + "). Reach the stairs down at (" + map.getStairsX() + ", " + map.getStairsY() + ").");
         addLog("Use W (Forward/Attack/Open), A/D (Turn), I (Inventory), M (Map), Q (Quit) + Enter.");
         if (this.scenarioResetPreparer != null) {
@@ -379,6 +381,7 @@ public class Game {
         activeRewardChest = null;
         map.updateDiscovery(player.getX(), player.getY(), player.getDirection());
         addLog("Entered Floor " + floorNumber + ": The Sunken Ward. No return to the previous floor.");
+        if (map.isStairsSealed()) addLog("Defeat the Gate Warden to unseal the stairs.");
     }
 
     public Player getPlayer() {
@@ -597,6 +600,9 @@ public class Game {
         }
         int poisonDamage = player.tickPoison();
         if (poisonDamage > 0) addLog("Poison deals " + poisonDamage + " damage (" + player.getPoisonTurns() + " turns left).");
+        if (map.getWardenArena() != null && !map.isStairsSealed()) {
+            map.getWardenArena().onBossDefeated();
+        }
         List<EnemyTurnEvent> events = enemyScheduler.runEnemyPhase(map, player, worldTurn, provokedEnemy);
         lastTurnEvents = events;
         for (EnemyTurnEvent ev : events) {
@@ -619,6 +625,17 @@ public class Game {
                 case STRUCK_PLAYER:
                     addLog(ev.enemyName() + " strikes you for " + ev.damageToPlayer()
                             + " damage (Your HP: " + ev.playerHpAfter() + "/" + player.getMaxHp() + ").");
+                    break;
+                case WARDEN_WARN:
+                    addLog("Gate Warden marks its charge lane. Three turns to move!");
+                    break;
+                case WARDEN_CRASH, WARDEN_PILLAR:
+                    addLog(ev.kind() == EnemyTurnEvent.Kind.WARDEN_PILLAR
+                            ? "The pillar shatters. The Warden is open to attack!"
+                            : ev.intentAfter() == EnemyIntent.WINDUP
+                                    ? "Gate Warden hits the wall and marks a return charge!"
+                                    : "Gate Warden hits the wall and is open to attack!");
+                    if (ev.hitPlayer()) addLog("The charge hits you for " + ev.damageToPlayer() + " damage.");
                     break;
                 case LOST_TARGET:
                     addLog(ev.enemyName() + " loses track of you and stops.");
@@ -1240,7 +1257,7 @@ public class Game {
 
         // 2. Wall or out-of-bounds: stay in original cell (failed command -> 0 world turns).
         if (!map.inBounds(nx, ny) || map.isWall(nx, ny)) {
-            addLog("A stone wall blocks your path.");
+            addLog(map.isPillar(nx, ny) ? "A stone pillar blocks your path." : "A stone wall blocks your path.");
             return;
         }
 
@@ -1265,6 +1282,11 @@ public class Game {
         Chest chest = map.getChestAt(nx, ny);
         if (chest != null) {
             interactChest(chest);
+            return;
+        }
+
+        if (map.isStairs(nx, ny) && map.isStairsSealed()) {
+            addLog("The stairs are sealed while the Gate Warden lives.");
             return;
         }
 
@@ -1296,7 +1318,7 @@ public class Game {
             if (isEndlessRun()) descend();
             else {
                 mode = GameMode.VICTORY;
-                addLog("Geometry fixture complete.");
+                addLog(map.getWardenArena() == null ? "Geometry fixture complete." : "Gate Warden trial complete.");
             }
             return;
         }
@@ -1533,7 +1555,7 @@ public class Game {
         int fx = player.getX() + player.getDirection().getDx();
         int fy = player.getY() + player.getDirection().getDy();
         if (map.isStairs(fx, fy)) {
-            addLog("Stairs down. You cannot return.");
+            addLog(map.isStairsSealed() ? "Defeat the Gate Warden to unseal these stairs." : "Stairs down. You cannot return.");
         }
     }
 

@@ -339,6 +339,7 @@ public final class GamePanel extends JPanel {
             // 2. Floating scene HUD affordances (lower-left toasts & lower-center context hint)
             paintToastStack(g2, sceneViewport);
             paintContextHint(g2, sceneViewport);
+            paintWardenStatus(g2, sceneViewport);
 
             // 3. Flat bottom HP/EXP HUD
             paintBottomHud(g2, w, h);
@@ -358,6 +359,35 @@ public final class GamePanel extends JPanel {
         } finally {
             g2.dispose();
         }
+    }
+
+    private void paintWardenStatus(Graphics2D g2, Rectangle scene) {
+        DungeonMap map = controller.getGame().getMap();
+        var arena = map.getWardenArena();
+        if (arena == null) return;
+        var boss = map.getWarden();
+        var player = controller.getGame().getPlayer();
+        boolean inLane = map.isChargeWarning(player.getX(), player.getY());
+
+        int width = Math.min(344, scene.width - 16);
+        if (width < 180) return;
+        int x = scene.x + (scene.width - width) / 2;
+        int y = scene.y + 10;
+        g2.setColor(new Color(15, 17, 24, 238));
+        g2.fillRect(x, y, width, 62);
+        g2.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
+        FontMetrics fm = g2.getFontMetrics();
+        String title = "GATE WARDEN  " + boss.getHp() + "/" + boss.getMaxHp();
+        g2.setColor(UiTheme.TEXT_PRIMARY);
+        UiTheme.drawText(g2, title, x + (width - UiTheme.textWidth(fm, title)) / 2, y + 19);
+        g2.setColor(new Color(64, 46, 47));
+        g2.fillRect(x + 14, y + 26, width - 28, 4);
+        g2.setColor(arena.isEnraged(boss) ? new Color(246, 84, 68) : new Color(213, 153, 91));
+        g2.fillRect(x + 14, y + 26, (width - 28) * boss.getHp() / boss.getMaxHp(), 4);
+        String status = arena.getStatus(boss);
+        if (inLane) status += "  |  MOVE";
+        g2.setColor(inLane ? new Color(255, 131, 105) : UiTheme.TEXT_PRIMARY);
+        UiTheme.drawText(g2, status, x + (width - UiTheme.textWidth(fm, status)) / 2, y + 50);
     }
 
     // ==================== TOP BAR ====================

@@ -216,9 +216,10 @@ public final class ActionOutcome {
         boolean struck = false;
         int totalDmg = 0;
         for (EnemyTurnEvent ev : this.enemyEvents) {
-            if (ev.kind() == EnemyTurnEvent.Kind.MOVED) {
+            if (ev.moved()) {
                 moved = true;
-            } else if (ev.kind() == EnemyTurnEvent.Kind.STRUCK_PLAYER) {
+            }
+            if (ev.hitPlayer()) {
                 struck = true;
                 totalDmg += ev.damageToPlayer();
             }
@@ -395,7 +396,7 @@ public final class ActionOutcome {
 
         int enemyTurnDamage = 0;
         for (EnemyTurnEvent ev : turnEvents) {
-            if (ev.kind() == EnemyTurnEvent.Kind.STRUCK_PLAYER) {
+            if (ev.hitPlayer()) {
                 enemyTurnDamage += ev.damageToPlayer();
             }
         }

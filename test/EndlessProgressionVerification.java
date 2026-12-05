@@ -17,7 +17,7 @@ public final class EndlessProgressionVerification {
     }
     private static void floors() {
         Set<Integer> widths = new HashSet<>();
-        for (int n : new int[]{1,2,3,4,5,10,30}) for (long seed=0; seed<150; seed++) {
+        for (int n : new int[]{1,2,3,4,5,6,10,30}) for (long seed=0; seed<150; seed++) {
             RunFloorFactory factory = new RunFloorFactory(new ProceduralDungeonGenerator(DungeonGenerationConfig.DEFAULT));
             DungeonMap map = factory.createFloor(seed,n,RewardConfig.DEFAULT);
             FloorPlan plan = FloorPlan.roll(seed,n);
@@ -214,11 +214,14 @@ public final class EndlessProgressionVerification {
     }
     private static Direction botStep(Game game) {
         DungeonMap m=game.getMap();Player p=game.getPlayer();
+        Enemy boss = m.isStairsSealed() ? m.getWarden() : null;
         boolean[][] seen=new boolean[m.getHeight()][m.getWidth()];ArrayDeque<int[]> q=new ArrayDeque<>();
         q.add(new int[]{p.getX(),p.getY(),-1});seen[p.getY()][p.getX()]=true;
         while(!q.isEmpty()) {
             int[] at=q.removeFirst();
-            if(at[2]>=0&&(m.isStairs(at[0],at[1])||m.getFloorItemAt(at[0],at[1]) instanceof KeyItem))return Direction.values()[at[2]];
+            boolean goal = boss != null ? at[0] == boss.getX() && at[1] == boss.getY()
+                    : m.isStairs(at[0],at[1]) || m.getFloorItemAt(at[0],at[1]) instanceof KeyItem;
+            if (at[2] >= 0 && goal) return Direction.values()[at[2]];
             for(Direction d:Direction.values()) {
                 int x=at[0]+d.getDx(),y=at[1]+d.getDy();
                 if(!m.inBounds(x,y)||seen[y][x]||m.isWall(x,y)||m.getChestAt(x,y)!=null)continue;
@@ -236,7 +239,9 @@ public final class EndlessProgressionVerification {
         same.activateSkill(SkillCatalog.SURGE);
         for(int floor=1;floor<=10;floor++) {
             check(game.getFloorNumber()==floor,"Expected floor");
-            DungeonMap before=game.getMap();int hp=same.getHp(),mana=same.getMana(),turn=game.getWorldTurn();
+            DungeonMap before=game.getMap();
+            if (before.getWarden() != null) before.getWarden().takeDamage(before.getWarden().getMaxHp());
+            int hp=same.getHp(),mana=same.getMana(),turn=game.getWorldTurn();
             // Isolate stair transition; combat/path coverage is handled separately by the command bot.
             Direction entrance=null;
             for(Direction d:Direction.values())if(!before.isWall(before.getStairsX()-d.getDx(),before.getStairsY()-d.getDy())
