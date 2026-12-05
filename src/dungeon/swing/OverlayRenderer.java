@@ -125,9 +125,11 @@ public final class OverlayRenderer {
         int availW = Math.max(200, w - sideMargin * 2);
         int availH = Math.max(160, h - topMargin - bottomMargin);
 
-        int cellSize = Math.max(10, Math.min(availW / DungeonMap.WIDTH, availH / DungeonMap.HEIGHT));
-        int mapPixelW = cellSize * DungeonMap.WIDTH;
-        int mapPixelH = cellSize * DungeonMap.HEIGHT;
+        int mapW = Math.max(1, map.getWidth());
+        int mapH = Math.max(1, map.getHeight());
+        int cellSize = Math.max(4, Math.min(36, Math.min(availW / mapW, availH / mapH)));
+        int mapPixelW = cellSize * mapW;
+        int mapPixelH = cellSize * mapH;
         int originX = (w - mapPixelW) / 2;
         int originY = topMargin + (availH - mapPixelH) / 2;
 
@@ -143,8 +145,8 @@ public final class OverlayRenderer {
         Color openDoorJamb = new Color(110, 142, 120);
         Color stairsStep = new Color(164, 146, 86);
 
-        for (int y = 0; y < DungeonMap.HEIGHT; y++) {
-            for (int x = 0; x < DungeonMap.WIDTH; x++) {
+        for (int y = 0; y < mapH; y++) {
+            for (int x = 0; x < mapW; x++) {
                 if (!map.isDiscovered(x, y)) {
                     continue;
                 }
@@ -935,7 +937,7 @@ public final class OverlayRenderer {
             String title,
             String subtitle,
             Color accent) {
-        Rectangle card = modalRect(w, h, 620, 412);
+        Rectangle card = modalRect(w, h, 640, 444);
         UiTheme.drawRetroFrame(g2, card, UiTheme.BG_CARD, accent);
 
         g2.setColor(accent);
@@ -953,7 +955,7 @@ public final class OverlayRenderer {
         Player p = game.getPlayer();
         DungeonMap m = game.getMap();
 
-        Rectangle summary = new Rectangle(card.x + 26, card.y + 108, card.width - 52, 194);
+        Rectangle summary = new Rectangle(card.x + 26, card.y + 108, card.width - 52, 224);
         UiTheme.drawBox(g2, summary, UiTheme.BG_PANE, UiTheme.BORDER_SUBTLE);
 
         String doorsList = game.getUnlockedDoorOrder().isEmpty()
@@ -961,24 +963,26 @@ public final class OverlayRenderer {
                 : String.join(", ", game.getUnlockedDoorOrder());
 
         String[] lines = {
+                String.format("Seed: %d   Map: %dx%d (%s)",
+                        game.getSeed(), m.getWidth(), m.getHeight(), m.getSizeLabel()),
                 String.format("Position: (%d, %d)   Level: %d   EXP: %d/%d",
                         p.getX(), p.getY(), p.getLevel(), p.getExp(), p.getExpThreshold()),
                 String.format("HP: %d/%d   ATK: %s   DEF: %d",
                         p.getHp(), p.getMaxHp(), p.getAttackDisplay(), p.getDefense()),
-                String.format("Doors Unlocked (%d/3): %s",
-                        game.getUnlockedDoorOrder().size(), doorsList),
+                String.format("Doors Unlocked (%d/%d): %s",
+                        game.getUnlockedDoorOrder().size(), m.getDoors().size(), doorsList),
                 String.format("Goblins Defeated: %d / %d",
                         game.getDefeatedEnemyCoords().size(), m.getEnemies().size()),
-                String.format("Discovered: %d   Actions: %d",
-                        m.getDiscoveredCount(), game.getCommandCount())
+                String.format("Discovered: %d   Turns: %d   Actions: %d",
+                        m.getDiscoveredCount(), game.getWorldTurn(), game.getCommandCount())
         };
 
         g2.setFont(UiTheme.FONT_PIXEL_BODY);
         g2.setColor(UiTheme.TEXT_PRIMARY);
-        int ly = summary.y + 34;
+        int ly = summary.y + 32;
         for (String line : lines) {
             drawClippedString(g2, line, summary.x + 16, ly, summary.width - 32);
-            ly += 33;
+            ly += 32;
         }
 
         int btnY = card.y + card.height - 72;

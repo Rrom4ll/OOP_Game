@@ -34,7 +34,7 @@ public class MonsterVisualVerifier {
         Path out=args.length>0?Path.of(args[0]):Path.of("build","monster-visual-previews");Files.createDirectories(out);int failures=0,maxDrop=0;
         for(int width:new int[]{1024,1440}) {
             int height=width==1024?614:794;
-            Game game=new Game();SceneRenderer renderer=new SceneRenderer();
+            Game game=Game.createFixedMapFixture();SceneRenderer renderer=new SceneRenderer();
             Presentation p=new Presentation();p.cameraX=7.5;p.cameraAngle=-Math.PI/2;p.timeSeconds=0;
             Rectangle prior=null;
             for(int step=0;step<=100;step++) {

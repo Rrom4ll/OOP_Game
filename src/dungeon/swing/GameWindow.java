@@ -28,6 +28,10 @@ public final class GameWindow extends JFrame {
         this(new GamePanel());
     }
 
+    public GameWindow(dungeon.Game game) {
+        this(new GamePanel(new GameController(game != null ? game : new dungeon.Game())));
+    }
+
     public GameWindow(GamePanel gamePanel) {
         super("Floor 1: The Sunken Ward — Dungeon Crawler");
         this.gamePanel = gamePanel;

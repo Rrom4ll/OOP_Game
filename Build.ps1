@@ -336,6 +336,14 @@ if (-not $SkipTests -and (Test-Path -LiteralPath $testDir)) {
                 exit $LASTEXITCODE
             }
         }
+        if (Test-Path -LiteralPath (Join-Path $testClassesDir 'DungeonGenerationVerification.class')) {
+            Write-Host "[TEST] Running DungeonGenerationVerification (headless)..."
+            & $bundledJava @testJavaArgs DungeonGenerationVerification (Join-Path $rootDir 'build\dungeon-gen-previews')
+            if ($LASTEXITCODE -ne 0) {
+                Write-Error "DungeonGenerationVerification failed with exit code $LASTEXITCODE"
+                exit $LASTEXITCODE
+            }
+        }
     }
 }
 

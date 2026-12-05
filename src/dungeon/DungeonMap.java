@@ -3,51 +3,33 @@ package dungeon;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Random;
+import java.util.Locale;
 
+/**
+ * Per-run dungeon world grid holding instance-scoped dimensions, start anchor/facing,
+ * stairs anchor, per-tile zone names, walls, discovery state, floor items, locked doors,
+ * enemies (including dynamically anchored Silver/Iron Guards), and world chests.
+ */
 public class DungeonMap {
-    public static final int WIDTH = 35;
-    public static final int HEIGHT = 25;
-    public static final int START_X = 3;
-    public static final int START_Y = 21;
-    public static final Direction START_DIRECTION = Direction.NORTH;
-    public static final int STAIRS_X = 28;
-    public static final int STAIRS_Y = 3;
     public static final int LOS_DISTANCE = 4;
-
-    private static final String[] LAYOUT_ROWS = {
-        "###################################",
-        "##....#############################",
-        "##.k..###################........##",
-        "##....#######.........###...>....##",
-        "###.#########.........###........##",
-        "##.......####....#..g.###........##",
-        "##.....g.####....#....###........##",
-        "##...#.....K..........######.######",
-        "##........###.!.......######M######",
-        "##........###.........######g######",
-        "##.##.###.###.###.###.###........##",
-        "##.##.###.###.###.###.###........##",
-        "##........###.........###........##",
-        "##......A.###.........###...##...##",
-        "##........###....#....###...##g..##",
-        "##.W......###..........Lg........##",
-        "##........###.........###........##",
-        "##.##.###.###.###.###.###........##",
-        "##........###.###.###.######.###.##",
-        "##........###.........######.###.##",
-        "##.....!..###.........###........##",
-        "##.@......###.g.......###........##",
-        "##.......####....l..!.###.!.#.m..##",
-        "#############.........###........##",
-        "###################################"
-    };
 
     private final int width;
     private final int height;
+    private final int startX;
+    private final int startY;
+    private final Direction startDirection;
     private final int stairsX;
     private final int stairsY;
+    private final long seed;
+    private final DungeonSizePreset sizePreset;
+    private final String sizeLabel;
+    private final boolean fixedFixture;
+    private final boolean fallbackUsed;
+    private final int generationAttempts;
+    private final int criticalPathLength;
+
     private final boolean[][] walls;
+    private final String[][] zoneNames;
     private final boolean[][] discovered;
     private final Item[][] floorItems;
     private final ArrayList<Door> doors;
@@ -55,141 +37,213 @@ public class DungeonMap {
     private final ArrayList<Chest> chests;
     private final int traversableCellCount;
 
-    public DungeonMap() {
-        this(new Random(0L), RewardConfig.DEFAULT);
+    public static DungeonMap createRandom(long seed) {
+        return createRandom(seed, DungeonGenerationConfig.DEFAULT, RewardConfig.DEFAULT);
     }
 
-    public DungeonMap(Random chestRng, RewardConfig rewardConfig) {
-        Random rng = chestRng != null ? chestRng : new Random(0L);
-        RewardConfig cfg = rewardConfig != null ? rewardConfig : RewardConfig.DEFAULT;
-        this.width = WIDTH;
-        this.height = HEIGHT;
-        this.stairsX = STAIRS_X;
-        this.stairsY = STAIRS_Y;
-        this.walls = new boolean[height][width];
-        this.discovered = new boolean[height][width];
-        this.floorItems = new Item[height][width];
-        this.doors = new ArrayList<>();
-        this.enemies = new ArrayList<>();
-        this.chests = new ArrayList<>();
-
-        int openCells = 0;
-        for (int y = 0; y < height; y++) {
-            String row = LAYOUT_ROWS[y];
-            for (int x = 0; x < width; x++) {
-                boolean isWall = row.charAt(x) == '#';
-                walls[y][x] = isWall;
-                if (!isWall) {
-                    openCells++;
-                }
-            }
-        }
-        this.traversableCellCount = openCells;
-
-        placeFloorItem(3, 15, new Weapon("Iron Sword", 'W', 5));
-        placeFloorItem(8, 13, new Armor("Leather Armor", 'A', 2));
-
-        placeFloorItem(7, 20, new Potion("Healing Potion", '!', 10));
-        placeFloorItem(14, 8, new Potion("Healing Potion", '!', 10));
-        placeFloorItem(20, 22, new Potion("Healing Potion", '!', 10));
-        placeFloorItem(26, 22, new Potion("Healing Potion", '!', 10));
-
-        placeFloorItem(2, 1, new ManaPotion("Small Mana Potion", '?', 4));
-        placeFloorItem(32, 23, new ManaPotion("Mana Potion", '?', 8));
-
-        placeFloorItem(3, 2, new KeyItem("Copper Key", 'k', "copper", "Copper Door"));
-        placeFloorItem(17, 22, new KeyItem("Silver Key", 'l', "silver", "Silver Door"));
-        placeFloorItem(30, 22, new KeyItem("Iron Key", 'm', "iron", "Iron Door"));
-
-        doors.add(new Door(11, 7, "Copper Door", 'K', "copper"));
-        doors.add(new Door(23, 15, "Silver Door", 'L', "silver"));
-        doors.add(new Door(28, 8, "Iron Door", 'M', "iron"));
-
-        // Fixed Floor 1 enemy roster: Goblin 4 (Silver) and Goblin 6 (Iron) are stationary Guards;
-        // other existing Goblins pursue within their home-zone leash.
-        enemies.add(new Enemy("goblin_1", 7, 6, "Goblin 1", 12, 5, 5, 1, PursuerBehavior.INSTANCE));
-        enemies.add(new Enemy("goblin_2", 20, 5, "Goblin 2", 12, 5, 5, 1, PursuerBehavior.INSTANCE));
-        enemies.add(new Enemy("goblin_3", 14, 21, "Goblin 3", 12, 5, 5, 1, PursuerBehavior.INSTANCE));
-        enemies.add(new Enemy("goblin_4", 24, 15, "Goblin 4", 12, 5, 5, 1, GuardBehavior.INSTANCE));
-        enemies.add(new Enemy("goblin_5", 30, 14, "Goblin 5", 12, 5, 5, 1, PursuerBehavior.INSTANCE));
-        enemies.add(new Enemy("goblin_6", 28, 9, "Goblin 6", 12, 5, 5, 1, GuardBehavior.INSTANCE));
-
-        // Reachable Floor 1 world chests (no overlap with player start, keys, doors, stairs, items, or monsters).
-        placeChest("chest_entry_1", 5, 21, cfg.rollChestType(rng));
-        placeChest("chest_armory_2", 8, 16, cfg.rollChestType(rng));
-        placeChest("chest_cistern_3", 19, 12, cfg.rollChestType(rng));
-        placeChest("chest_east_4", 31, 16, cfg.rollChestType(rng));
+    public static DungeonMap createRandom(long seed, DungeonGenerationConfig genConfig, RewardConfig rewardConfig) {
+        return new ProceduralDungeonGenerator(genConfig).createMap(seed, rewardConfig);
     }
 
-    private DungeonMap(String[] customLayout, int stairsX, int stairsY,
-                       List<Door> customDoors, List<Enemy> customEnemies, List<Chest> customChests) {
-        if (customLayout == null || customLayout.length == 0 || customLayout[0].isEmpty()) {
-            throw new IllegalArgumentException("Custom layout cannot be empty");
-        }
-        this.height = customLayout.length;
-        this.width = customLayout[0].length();
-        this.stairsX = stairsX;
-        this.stairsY = stairsY;
-        this.walls = new boolean[height][width];
-        this.discovered = new boolean[height][width];
-        this.floorItems = new Item[height][width];
-        this.doors = new ArrayList<>();
-        this.enemies = new ArrayList<>();
-        this.chests = new ArrayList<>();
+    /**
+     * Explicit deterministic 35x25 Floor 1 geometry fixture for legacy geometry regression tests
+     * and the ordinary win-route. Gameplay rules remain current everywhere.
+     */
+    public static DungeonMap createFixedFloor1Fixture(long seed, RewardConfig rewardConfig) {
+        return FixedFloor1MapFactory.INSTANCE.createMap(seed, rewardConfig);
+    }
 
-        int openCells = 0;
-        for (int y = 0; y < height; y++) {
-            String row = customLayout[y];
-            if (row.length() != width) {
-                throw new IllegalArgumentException("Inconsistent layout width at row " + y);
-            }
-            for (int x = 0; x < width; x++) {
-                boolean isWall = row.charAt(x) == '#';
-                walls[y][x] = isWall;
-                if (!isWall) {
-                    openCells++;
-                }
-            }
-        }
-        this.traversableCellCount = openCells;
-        if (customDoors != null) {
-            this.doors.addAll(customDoors);
-        }
-        if (customEnemies != null) {
-            this.enemies.addAll(customEnemies);
-        }
-        if (customChests != null) {
-            this.chests.addAll(customChests);
-        }
+    static DungeonMap createGenerated(
+            int width,
+            int height,
+            int startX,
+            int startY,
+            Direction startDirection,
+            int stairsX,
+            int stairsY,
+            long seed,
+            DungeonSizePreset sizePreset,
+            String sizeLabel,
+            boolean fixedFixture,
+            boolean fallbackUsed,
+            int generationAttempts,
+            int criticalPathLength,
+            boolean[][] walls,
+            String[][] zoneNames,
+            Item[][] floorItems,
+            List<Door> doors,
+            List<Enemy> enemies,
+            List<Chest> chests) {
+        return new DungeonMap(
+                width, height, startX, startY, startDirection, stairsX, stairsY,
+                seed, sizePreset, sizeLabel, fixedFixture, fallbackUsed,
+                generationAttempts, criticalPathLength,
+                walls, zoneNames, floorItems, doors, enemies, chests
+        );
     }
 
     /**
      * Test-only isolated scenario factory for deterministic AI/turn/rendering verification
-     * without adding any debug controls or altering production Floor 1 content.
+     * without adding any debug controls or altering production content.
      */
     public static DungeonMap createScenarioMap(String[] layoutRows, int stairsX, int stairsY,
                                                List<Door> doors, List<Enemy> enemies, List<Chest> chests) {
-        return new DungeonMap(layoutRows, stairsX, stairsY, doors, enemies, chests);
+        return createScenarioMap(layoutRows, 1, 1, Direction.NORTH, stairsX, stairsY, null, doors, enemies, chests);
     }
 
-    private void placeChest(String id, int x, int y, ChestType type) {
-        if (!inBounds(x, y) || walls[y][x]) {
-            throw new IllegalStateException("Cannot place chest in wall at (" + x + "," + y + ")");
+    public static DungeonMap createScenarioMap(String[] layoutRows,
+                                               int startX, int startY, Direction startDirection,
+                                               int stairsX, int stairsY,
+                                               Item[][] floorItems,
+                                               List<Door> doors, List<Enemy> enemies, List<Chest> chests) {
+        if (layoutRows == null || layoutRows.length == 0 || layoutRows[0].isEmpty()) {
+            throw new IllegalArgumentException("Custom layout cannot be empty");
         }
-        if ((x == START_X && y == START_Y) || isStairs(x, y)) {
-            throw new IllegalStateException("Cannot place chest on start/stairs at (" + x + "," + y + ")");
+        int h = layoutRows.length;
+        int w = layoutRows[0].length();
+        boolean[][] walls = new boolean[h][w];
+        String[][] zones = new String[h][w];
+        for (int y = 0; y < h; y++) {
+            String row = layoutRows[y];
+            if (row.length() != w) {
+                throw new IllegalArgumentException("Inconsistent layout width at row " + y);
+            }
+            for (int x = 0; x < w; x++) {
+                walls[y][x] = row.charAt(x) == '#';
+                zones[y][x] = "TEST CHAMBER";
+            }
         }
-        if (floorItems[y][x] != null || getDoorAt(x, y) != null || getLivingEnemyAt(x, y) != null || getChestAt(x, y) != null) {
-            throw new IllegalStateException("Cannot overlap chest with existing object at (" + x + "," + y + ")");
+        Item[][] itemsCopy = new Item[h][w];
+        if (floorItems != null) {
+            for (int y = 0; y < Math.min(h, floorItems.length); y++) {
+                if (floorItems[y] != null) {
+                    System.arraycopy(floorItems[y], 0, itemsCopy[y], 0, Math.min(w, floorItems[y].length));
+                }
+            }
         }
-        chests.add(new Chest(id, x, y, type));
+        return new DungeonMap(
+                w, h, startX, startY,
+                startDirection != null ? startDirection : Direction.NORTH,
+                stairsX, stairsY,
+                0L, null, "Scenario " + w + "x" + h,
+                true, false, 1, -1,
+                walls, zones, itemsCopy, doors, enemies, chests
+        );
     }
 
-    private void placeFloorItem(int x, int y, Item item) {
-        if (!inBounds(x, y) || walls[y][x]) {
-            throw new IllegalStateException("Cannot place item in wall at (" + x + "," + y + ")");
+    private DungeonMap(
+            int width,
+            int height,
+            int startX,
+            int startY,
+            Direction startDirection,
+            int stairsX,
+            int stairsY,
+            long seed,
+            DungeonSizePreset sizePreset,
+            String sizeLabel,
+            boolean fixedFixture,
+            boolean fallbackUsed,
+            int generationAttempts,
+            int criticalPathLength,
+            boolean[][] walls,
+            String[][] zoneNames,
+            Item[][] floorItems,
+            List<Door> doors,
+            List<Enemy> enemies,
+            List<Chest> chests) {
+        if (width <= 0 || height <= 0) {
+            throw new IllegalArgumentException("Map dimensions must be positive");
         }
-        floorItems[y][x] = item;
+        this.width = width;
+        this.height = height;
+        this.startX = startX;
+        this.startY = startY;
+        this.startDirection = startDirection != null ? startDirection : Direction.NORTH;
+        this.stairsX = stairsX;
+        this.stairsY = stairsY;
+        this.seed = seed;
+        this.sizePreset = sizePreset;
+        this.sizeLabel = sizeLabel != null ? sizeLabel : (width + "x" + height);
+        this.fixedFixture = fixedFixture;
+        this.fallbackUsed = fallbackUsed;
+        this.generationAttempts = Math.max(0, generationAttempts);
+        this.criticalPathLength = criticalPathLength;
+
+        this.walls = new boolean[height][width];
+        this.zoneNames = new String[height][width];
+        this.discovered = new boolean[height][width];
+        this.floorItems = new Item[height][width];
+        this.doors = new ArrayList<>();
+        this.enemies = new ArrayList<>();
+        this.chests = new ArrayList<>();
+
+        int openCells = 0;
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                boolean isWall = walls[y][x];
+                this.walls[y][x] = isWall;
+                if (!isWall) {
+                    openCells++;
+                }
+                String label = (zoneNames != null && y < zoneNames.length && zoneNames[y] != null && x < zoneNames[y].length)
+                        ? zoneNames[y][x]
+                        : null;
+                this.zoneNames[y][x] = (label != null && !label.isBlank()) ? label : "THE SUNKEN WARD";
+                if (floorItems != null && y < floorItems.length && floorItems[y] != null && x < floorItems[y].length) {
+                    this.floorItems[y][x] = floorItems[y][x];
+                }
+            }
+        }
+        this.traversableCellCount = openCells;
+        if (doors != null) {
+            this.doors.addAll(doors);
+        }
+        if (enemies != null) {
+            this.enemies.addAll(enemies);
+        }
+        if (chests != null) {
+            this.chests.addAll(chests);
+        }
+    }
+
+    DungeonMap withValidationMetrics(int criticalPathLength, int attempts, boolean fallbackUsed) {
+        return new DungeonMap(
+                width, height, startX, startY, startDirection, stairsX, stairsY,
+                seed, sizePreset, sizeLabel, fixedFixture, fallbackUsed,
+                attempts, criticalPathLength,
+                walls, zoneNames, floorItems, doors, enemies, chests
+        );
+    }
+
+    /**
+     * Reconstructs a completely independent fresh copy of this map with empty discovery,
+     * locked doors, UNOPENED chests, fresh floor items, and full-HP enemies restored to their
+     * immutable {@code (homeX, homeY)} anchors with fresh AI state.
+     */
+    public DungeonMap copyFresh() {
+        List<Door> freshDoors = new ArrayList<>(doors.size());
+        for (Door d : doors) {
+            freshDoors.add(new Door(d.getX(), d.getY(), d.getName(), d.getSymbol(), d.getRequiredKeyType()));
+        }
+        List<Enemy> freshEnemies = new ArrayList<>(enemies.size());
+        for (Enemy e : enemies) {
+            freshEnemies.add(new Enemy(
+                    e.getId(), e.getHomeX(), e.getHomeY(), e.getName(),
+                    e.getMaxHp(), e.getAttack(), e.getExpReward(), e.getWpReward(),
+                    e.getBehavior()
+            ));
+        }
+        List<Chest> freshChests = new ArrayList<>(chests.size());
+        for (Chest c : chests) {
+            freshChests.add(c.copyUnopened());
+        }
+        return new DungeonMap(
+                width, height, startX, startY, startDirection, stairsX, stairsY,
+                seed, sizePreset, sizeLabel, fixedFixture, fallbackUsed,
+                generationAttempts, criticalPathLength,
+                walls, zoneNames, floorItems, freshDoors, freshEnemies, freshChests
+        );
     }
 
     public int getWidth() {
@@ -200,12 +254,52 @@ public class DungeonMap {
         return height;
     }
 
+    public int getStartX() {
+        return startX;
+    }
+
+    public int getStartY() {
+        return startY;
+    }
+
+    public Direction getStartDirection() {
+        return startDirection;
+    }
+
     public int getStairsX() {
         return stairsX;
     }
 
     public int getStairsY() {
         return stairsY;
+    }
+
+    public long getSeed() {
+        return seed;
+    }
+
+    public DungeonSizePreset getSizePreset() {
+        return sizePreset;
+    }
+
+    public String getSizeLabel() {
+        return sizeLabel;
+    }
+
+    public boolean isFixedFixture() {
+        return fixedFixture;
+    }
+
+    public boolean isFallbackUsed() {
+        return fallbackUsed;
+    }
+
+    public int getGenerationAttempts() {
+        return generationAttempts;
+    }
+
+    public int getCriticalPathLength() {
+        return criticalPathLength;
     }
 
     public boolean inBounds(int x, int y) {
@@ -234,6 +328,20 @@ public class DungeonMap {
     public Door getDoorAt(int x, int y) {
         for (Door door : doors) {
             if (door.getX() == x && door.getY() == y) {
+                return door;
+            }
+        }
+        return null;
+    }
+
+    public Door getDoorByKeyType(String keyType) {
+        if (keyType == null) {
+            return null;
+        }
+        String target = keyType.toLowerCase(Locale.ROOT);
+        for (Door door : doors) {
+            if (door.getRequiredKeyType() != null
+                    && target.equals(door.getRequiredKeyType().toLowerCase(Locale.ROOT))) {
                 return door;
             }
         }
@@ -428,16 +536,10 @@ public class DungeonMap {
     }
 
     public String getZoneName(int x, int y) {
-        if (x < 11) {
-            return "ENTRY / ARMORY";
+        if (!inBounds(x, y)) {
+            return "THE SUNKEN WARD";
         }
-        if (x < 23) {
-            return "CISTERN / CRYPT";
-        }
-        if (y < 8) {
-            return "DESCENT CHAMBER";
-        }
-        return "EAST WARD";
+        return zoneNames[y][x];
     }
 
     public String describeAhead(int x, int y) {

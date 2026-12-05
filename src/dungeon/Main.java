@@ -15,6 +15,9 @@ public class Main {
         boolean outputState = false;
         boolean showFrames = false;
         boolean dumpFinalFrame = false;
+        boolean fixedMap = false;
+        Long explicitSeed = null;
+        DungeonSizePreset forcedMapSize = null;
         Path scriptPath = null;
 
         try {
@@ -27,6 +30,22 @@ public class Main {
                     size = RenderSize.parse(args[++i]);
                 } else if (arg.startsWith("--size=")) {
                     size = RenderSize.parse(arg.substring("--size=".length()));
+                } else if ("--seed".equals(arg)) {
+                    if (i + 1 >= args.length) {
+                        throw new IllegalArgumentException("Missing value for --seed");
+                    }
+                    explicitSeed = parseSeed(args[++i]);
+                } else if (arg.startsWith("--seed=")) {
+                    explicitSeed = parseSeed(arg.substring("--seed=".length()));
+                } else if ("--fixed-map".equals(arg)) {
+                    fixedMap = true;
+                } else if ("--map-size".equals(arg)) {
+                    if (i + 1 >= args.length) {
+                        throw new IllegalArgumentException("Missing value for --map-size");
+                    }
+                    forcedMapSize = DungeonSizePreset.parse(args[++i]);
+                } else if (arg.startsWith("--map-size=")) {
+                    forcedMapSize = DungeonSizePreset.parse(arg.substring("--map-size=".length()));
                 } else if ("--plain".equals(arg)) {
                     plain = true;
                 } else if ("--state".equals(arg)) {
@@ -57,7 +76,7 @@ public class Main {
         boolean suppressLiveFrames = (outputState || dumpFinalFrame) && !showFrames;
         boolean useAnsi = !plain && scriptPath == null && !suppressLiveFrames;
 
-        Game game = new Game();
+        Game game = createGame(explicitSeed, fixedMap, forcedMapSize);
         Renderer renderer = new Renderer();
         TerminalDisplay display = new TerminalDisplay(System.out, useAnsi);
 
@@ -117,6 +136,29 @@ public class Main {
         }
     }
 
+    public static Game createGame(Long explicitSeed, boolean fixedMap, DungeonSizePreset forcedMapSize) {
+        if (fixedMap) {
+            return explicitSeed != null
+                    ? Game.createFixedMapFixture(explicitSeed)
+                    : Game.createFixedMapFixture();
+        }
+        DungeonGenerationConfig genConfig = forcedMapSize != null
+                ? DungeonGenerationConfig.forSizePreset(forcedMapSize)
+                : DungeonGenerationConfig.DEFAULT;
+        if (explicitSeed != null) {
+            return Game.createSeededRun(explicitSeed, genConfig, true);
+        }
+        return Game.createRandomRun(genConfig);
+    }
+
+    private static long parseSeed(String raw) {
+        try {
+            return Long.parseLong(raw.trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Invalid numeric --seed value: " + raw);
+        }
+    }
+
     private static BufferedReader openCommandReader(Path scriptPath) throws IOException {
         if (scriptPath != null) {
             return Files.newBufferedReader(scriptPath, StandardCharsets.UTF_8);
@@ -126,15 +168,20 @@ public class Main {
 
     private static void printHelp() {
         System.out.println("Floor 1 - The Sunken Ward (Java Terminal Dungeon Crawler)");
+        System.out.println("Default launch starts a fresh random Floor 1 layout and map size (25x19 / 35x25 / 45x31).");
         System.out.println("Usage:");
-        System.out.println("  java -cp game.jar dungeon.Main [--size 240x70|160x50|120x40] [--plain] [--script <file>] [--state]");
+        System.out.println("  java -cp game.jar dungeon.Main [--seed <long>] [--fixed-map] [--map-size small|medium|large]");
+        System.out.println("                                 [--size 240x70|160x50|120x40] [--plain] [--script <file>] [--state]");
         System.out.println("Options:");
-        System.out.println("  --size <mode>    Display size: 240x70 (default), 160x50, or 120x40");
-        System.out.println("  --plain          Disable ANSI escape sequences");
-        System.out.println("  --script <file>  Read commands from file instead of stdin");
-        System.out.println("  --state          Print final live game state as JSON");
-        System.out.println("  --dump-frame     Print only the final rendered frame");
-        System.out.println("  --show-frames    Also print intermediate frames when --state/--dump-frame is set");
+        System.out.println("  --seed <long>        Run with an explicit deterministic seed (replayed on Restart)");
+        System.out.println("  --fixed-map          Use the deterministic 35x25 Floor 1 geometry fixture (current gameplay rules)");
+        System.out.println("  --map-size <preset>  Force procedural size preset: small (25x19), medium (35x25), or large (45x31)");
+        System.out.println("  --size <mode>        Display size: 240x70 (default), 160x50, or 120x40");
+        System.out.println("  --plain              Disable ANSI escape sequences");
+        System.out.println("  --script <file>      Read commands from file instead of stdin");
+        System.out.println("  --state              Print final live game state as JSON");
+        System.out.println("  --dump-frame         Print only the final rendered frame");
+        System.out.println("  --show-frames        Also print intermediate frames when --state/--dump-frame is set");
         System.out.println("Skills: E lists level-eligible skills; LEARN <id> spends WP; CAST <id> spends Mana.");
         System.out.println("VIEW <id> reads skill details. Surge: Level 2, 3 WP to unlock, 5 Mana to prepare ATK +5.");
     }

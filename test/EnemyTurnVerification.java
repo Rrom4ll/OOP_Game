@@ -218,7 +218,7 @@ public final class EnemyTurnVerification {
     // =========================================================================
 
     private static void verifyActionTurnCostsAndSkillLearningGuard() {
-        Game g = new Game(101L);
+        Game g = Game.createFixedMapFixture(101L);
         Player p = g.getPlayer();
         assertEquals(0, g.getWorldTurn(), "Starts at worldTurn 0");
 
@@ -429,7 +429,7 @@ public final class EnemyTurnVerification {
     // =========================================================================
 
     private static void verifyGuardsStationaryAndTelegraph() {
-        Game floor1 = new Game(202L);
+        Game floor1 = Game.createFixedMapFixture(202L);
         DungeonMap m = floor1.getMap();
         Enemy g4 = m.getEnemyById("goblin_4");
         Enemy g6 = m.getEnemyById("goblin_6");
@@ -786,7 +786,7 @@ public final class EnemyTurnVerification {
         tapKey(chasePanel, KeyEvent.VK_ESCAPE);
 
         // 7B. Export 03-guard-stationary-post-1440.png (Floor 1 Goblin 4 [Guard] behind unlocked Silver Door!)
-        Game guardPreviewGame = new Game(702L);
+        Game guardPreviewGame = Game.createFixedMapFixture(702L);
         guardPreviewGame.getPlayer().addItem(new Weapon("Iron Sword", 'W', 5));
         guardPreviewGame.getPlayer().equipWeapon((Weapon) guardPreviewGame.getPlayer().getInventory().get(0));
         guardPreviewGame.getMap().getDoorAt(23, 15).unlock();
@@ -863,7 +863,7 @@ public final class EnemyTurnVerification {
         assertEquals(GameAnimator.Phase.IDLE, chCtrl.getAnimator().getPhase(), "Post-chest animation finished");
 
         // 7E. Restart resets worldTurn, AI state, and enemy positions cleanly
-        GamePanel resetPanel = new GamePanel(new GameController(new Game(705L)));
+        GamePanel resetPanel = new GamePanel(new GameController(Game.createFixedMapFixture(705L)));
         tapKey(resetPanel, KeyEvent.VK_D);
         tapKey(resetPanel, KeyEvent.VK_A);
         assertEquals(2, resetPanel.getGame().getWorldTurn(), "Advanced 2 world turns before restart");

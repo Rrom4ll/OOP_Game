@@ -122,4 +122,12 @@ public final class Chest {
             this.state = State.CLAIMED;
         }
     }
+
+    /**
+     * Package-private deep clone resetting the chest to a brand-new UNOPENED instance
+     * with the same stable identity, coordinates, and hidden type (used on scenario reset).
+     */
+    Chest copyUnopened() {
+        return new Chest(id, x, y, secretType);
+    }
 }

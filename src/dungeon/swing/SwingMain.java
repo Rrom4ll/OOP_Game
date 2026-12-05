@@ -1,10 +1,17 @@
 package dungeon.swing;
 
+import dungeon.DungeonGenerationConfig;
+import dungeon.DungeonSizePreset;
+import dungeon.Game;
+
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 
 /**
  * Entry point for the Swing edition of Floor 1: The Sunken Ward.
+ * Default launch starts a fresh random Floor 1 dungeon (varying layout and map size).
+ * Supports optional {@code --seed <long>}, {@code --fixed-map}, and {@code --map-size <preset>}
+ * flags for reproducible runs and scenario inspection.
  */
 public final class SwingMain {
 
@@ -12,17 +19,102 @@ public final class SwingMain {
     }
 
     public static void main(String[] args) {
+        Game initialGame;
+        try {
+            initialGame = createGameFromArgs(args);
+        } catch (IllegalArgumentException e) {
+            System.err.println("Error: " + e.getMessage());
+            printHelp();
+            System.exit(2);
+            return;
+        }
+        if (initialGame == null) {
+            return; // --help requested
+        }
+
         System.setProperty("awt.useSystemAAFontSettings", "on");
         System.setProperty("swing.aatext", "true");
 
+        final Game gameToRun = initialGame;
         SwingUtilities.invokeLater(() -> {
             try {
                 UIManager.setLookAndFeel(UIManager.getCrossPlatformLookAndFeelClassName());
             } catch (Exception ignored) {
                 // Default L&F is fine; GamePanel custom-paints its UI.
             }
-            GameWindow window = new GameWindow();
+            GameWindow window = new GameWindow(gameToRun);
             window.setVisible(true);
         });
+    }
+
+    /**
+     * Parses Swing launch arguments and builds the initial {@link Game} instance without
+     * opening a window (also used by headless verification). Returns {@code null} for {@code --help}.
+     */
+    public static Game createGameFromArgs(String[] args) {
+        boolean fixedMap = false;
+        Long explicitSeed = null;
+        DungeonSizePreset forcedMapSize = null;
+
+        if (args != null) {
+            for (int i = 0; i < args.length; i++) {
+                String arg = args[i];
+                if ("--seed".equals(arg)) {
+                    if (i + 1 >= args.length) {
+                        throw new IllegalArgumentException("Missing value for --seed");
+                    }
+                    explicitSeed = parseSeed(args[++i]);
+                } else if (arg.startsWith("--seed=")) {
+                    explicitSeed = parseSeed(arg.substring("--seed=".length()));
+                } else if ("--fixed-map".equals(arg)) {
+                    fixedMap = true;
+                } else if ("--map-size".equals(arg)) {
+                    if (i + 1 >= args.length) {
+                        throw new IllegalArgumentException("Missing value for --map-size");
+                    }
+                    forcedMapSize = DungeonSizePreset.parse(args[++i]);
+                } else if (arg.startsWith("--map-size=")) {
+                    forcedMapSize = DungeonSizePreset.parse(arg.substring("--map-size=".length()));
+                } else if ("--help".equals(arg) || "-h".equals(arg)) {
+                    printHelp();
+                    return null;
+                } else {
+                    throw new IllegalArgumentException("Unknown argument: " + arg);
+                }
+            }
+        }
+
+        if (fixedMap) {
+            return explicitSeed != null
+                    ? Game.createFixedMapFixture(explicitSeed)
+                    : Game.createFixedMapFixture();
+        }
+        DungeonGenerationConfig genConfig = forcedMapSize != null
+                ? DungeonGenerationConfig.forSizePreset(forcedMapSize)
+                : DungeonGenerationConfig.DEFAULT;
+        if (explicitSeed != null) {
+            return Game.createSeededRun(explicitSeed, genConfig, true);
+        }
+        return Game.createRandomRun(genConfig);
+    }
+
+    private static long parseSeed(String raw) {
+        try {
+            return Long.parseLong(raw.trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Invalid numeric --seed value: " + raw);
+        }
+    }
+
+    private static void printHelp() {
+        System.out.println("Floor 1 - The Sunken Ward (Swing Edition)");
+        System.out.println("Default launch starts a fresh random Floor 1 layout and map size (25x19 / 35x25 / 45x31).");
+        System.out.println("Usage:");
+        System.out.println("  java -jar game.jar [--seed <long>] [--fixed-map] [--map-size small|medium|large]");
+        System.out.println("Options:");
+        System.out.println("  --seed <long>        Start with an explicit deterministic seed (replayed on Restart)");
+        System.out.println("  --fixed-map          Use the deterministic 35x25 Floor 1 geometry fixture (current gameplay rules)");
+        System.out.println("  --map-size <preset>  Force procedural size preset: small (25x19), medium (35x25), or large (45x31)");
+        System.out.println("  --help, -h           Show this help message and exit");
     }
 }

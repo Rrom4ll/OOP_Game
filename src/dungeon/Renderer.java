@@ -116,7 +116,8 @@ public class Renderer {
             double sy = (ry < 0 ? py - my : my + 1.0 - py) * distY;
             int side = 0;
 
-            for (int k = 0; k < 100; k++) {
+            int maxSteps = Math.max(100, map.getWidth() + map.getHeight() + 16);
+            for (int k = 0; k < maxSteps; k++) {
                 if (sx < sy) {
                     sx += distX;
                     mx += stepX;
@@ -219,8 +220,10 @@ public class Renderer {
             addBillboardIfInFront(visible, "enemy", e.getX(), e.getY(), px, py, camDx, camDy, sw, projScale);
         }
 
-        for (int iy = 0; iy < DungeonMap.HEIGHT; iy++) {
-            for (int ix = 0; ix < DungeonMap.WIDTH; ix++) {
+        int mapH = map.getHeight();
+        int mapW = map.getWidth();
+        for (int iy = 0; iy < mapH; iy++) {
+            for (int ix = 0; ix < mapW; ix++) {
                 if (ix == x && iy == y) {
                     continue;
                 }
@@ -240,8 +243,10 @@ public class Renderer {
                     chest.getX(), chest.getY(), px, py, camDx, camDy, sw, projScale);
         }
 
-        if (!(DungeonMap.STAIRS_X == x && DungeonMap.STAIRS_Y == y)) {
-            addBillboardIfInFront(visible, "stairs", DungeonMap.STAIRS_X, DungeonMap.STAIRS_Y,
+        int stairsX = map.getStairsX();
+        int stairsY = map.getStairsY();
+        if (map.inBounds(stairsX, stairsY) && !(stairsX == x && stairsY == y)) {
+            addBillboardIfInFront(visible, "stairs", stairsX, stairsY,
                     px, py, camDx, camDy, sw, projScale);
         }
 
@@ -458,61 +463,94 @@ public class Renderer {
     private void renderMapViewport(Game game, char[][] buf, int sw, int sh) {
         DungeonMap map = game.getMap();
         Player player = game.getPlayer();
+        int mapW = map.getWidth();
+        int mapH = map.getHeight();
 
-        int gridWidthChars = 3 + DungeonMap.WIDTH * 2; // "yy " + 35*2 = 73 chars
+        boolean doubleWidth = (3 + mapW * 2) <= sw;
+        int cellChars = doubleWidth ? 2 : 1;
+        int visibleCols = Math.min(mapW, Math.max(1, (sw - 3) / cellChars));
+        int xStart = 0;
+        if (visibleCols < mapW) {
+            xStart = Math.max(0, Math.min(mapW - visibleCols, player.getX() - visibleCols / 2));
+        }
+
+        int availRows = Math.max(1, sh - 5);
+        int visibleRows = Math.min(mapH, availRows);
+        int yStart = 0;
+        if (visibleRows < mapH) {
+            yStart = Math.max(0, Math.min(mapH - visibleRows, player.getY() - visibleRows / 2));
+        }
+
+        int gridWidthChars = 3 + visibleCols * cellChars;
         int startCol = Math.max(1, (sw - gridWidthChars) / 2);
-        int startRow = Math.max(0, (sh - (DungeonMap.HEIGHT + 5)) / 2);
+        int startRow = Math.max(0, (sh - (visibleRows + 5)) / 2);
 
-        writeText(buf, startRow, startCol, "EXPLORED MAP (Floor 1) | Discovered: "
+        writeText(buf, startRow, startCol, "EXPLORED MAP (Floor 1, " + mapW + "x" + mapH + ") | Discovered: "
                 + map.getDiscoveredCount() + " tiles | Facing: " + player.getDirection().getLabel());
 
         StringBuilder tens = new StringBuilder("   ");
         StringBuilder ones = new StringBuilder("   ");
-        for (int x = 0; x < DungeonMap.WIDTH; x++) {
-            tens.append(' ').append(x >= 10 ? (char) ('0' + (x / 10)) : ' ');
-            ones.append(' ').append((char) ('0' + (x % 10)));
+        for (int x = xStart; x < xStart + visibleCols; x++) {
+            if (doubleWidth) {
+                tens.append(' ').append(x >= 10 ? (char) ('0' + (x / 10)) : ' ');
+                ones.append(' ').append((char) ('0' + (x % 10)));
+            } else {
+                tens.append(x >= 10 ? (char) ('0' + (x / 10)) : ' ');
+                ones.append((char) ('0' + (x % 10)));
+            }
         }
         writeText(buf, startRow + 1, startCol, tens.toString());
         writeText(buf, startRow + 2, startCol, ones.toString());
 
-        for (int y = 0; y < DungeonMap.HEIGHT; y++) {
-            int rr = startRow + 3 + y;
+        for (int rowOff = 0; rowOff < visibleRows; rowOff++) {
+            int y = yStart + rowOff;
+            int rr = startRow + 3 + rowOff;
             if (rr >= sh - 2) {
                 break;
             }
             StringBuilder line = new StringBuilder(gridWidthChars);
             line.append(String.format("%2d ", y));
-            for (int x = 0; x < DungeonMap.WIDTH; x++) {
+            for (int x = xStart; x < xStart + visibleCols; x++) {
                 if (x == player.getX() && y == player.getY()) {
-                    line.append('@').append(player.getDirection().getMarker());
+                    if (doubleWidth) {
+                        line.append('@').append(player.getDirection().getMarker());
+                    } else {
+                        line.append('@');
+                    }
                 } else if (!map.isDiscovered(x, y)) {
-                    line.append("??");
+                    line.append(doubleWidth ? "??" : "?");
                 } else if (map.isWall(x, y)) {
-                    line.append("##");
+                    line.append(doubleWidth ? "##" : "#");
                 } else {
                     Enemy enemy = map.getLivingEnemyAt(x, y);
                     Door door = map.getDoorAt(x, y);
                     Chest chest = map.getChestAt(x, y);
                     Item item = map.getFloorItemAt(x, y);
+                    char sym;
                     if (enemy != null) {
-                        line.append(" g");
+                        sym = 'g';
                     } else if (door != null) {
-                        line.append(door.isOpen() ? " /" : (" " + door.getSymbol()));
+                        sym = door.isOpen() ? '/' : door.getSymbol();
                     } else if (chest != null) {
-                        line.append(chest.isUnopened() ? " C" : " c");
+                        sym = chest.isUnopened() ? 'C' : 'c';
                     } else if (map.isStairs(x, y)) {
-                        line.append(" >");
+                        sym = '>';
                     } else if (item != null) {
-                        line.append(' ').append(item.getSymbol());
+                        sym = item.getSymbol();
                     } else {
-                        line.append(" .");
+                        sym = '.';
+                    }
+                    if (doubleWidth) {
+                        line.append(' ').append(sym);
+                    } else {
+                        line.append(sym);
                     }
                 }
             }
             writeText(buf, rr, startCol, line.toString());
         }
 
-        int legendRow = Math.min(sh - 2, startRow + 3 + DungeonMap.HEIGHT);
+        int legendRow = Math.min(sh - 2, startRow + 3 + visibleRows);
         String legend1 = "@^/>/v/< You | ?? Unknown | ## Wall | K/L/M Locked | / Open | g Goblin";
         String legend2 = "> Stairs | W Sword | A Armor | ! HP / ? Mana | k/l/m Keys | M/0 Back | Q Quit";
         writeText(buf, legendRow, Math.max(1, (sw - legend1.length()) / 2), legend1);
@@ -523,22 +561,23 @@ public class Renderer {
 
     private void renderVictoryViewport(Game game, char[][] buf, int sw, int sh) {
         Player p = game.getPlayer();
+        DungeonMap m = game.getMap();
         int boxW = Math.min(sw - 4, 68);
         int col = Math.max(2, (sw - boxW) / 2);
-        int row = Math.max(2, (sh - 16) / 2);
+        int row = Math.max(2, (sh - 18) / 2);
 
         writeText(buf, row++, col, "====================================================================");
         writeText(buf, row++, col, "               FLOOR 1 COMPLETE - VICTORY!                          ");
         writeText(buf, row++, col, "====================================================================");
         row++;
-        writeText(buf, row++, col, "You descended the stairs at (28, 3) and cleared The Sunken Ward.");
-        writeText(buf, row++, col, "This demo covers Floor 1 only.");
+        writeText(buf, row++, col, "You descended the stairs at (" + m.getStairsX() + ", " + m.getStairsY() + ") and cleared The Sunken Ward.");
+        writeText(buf, row++, col, "Seed: " + game.getSeed() + "   |   Map: " + m.getWidth() + "x" + m.getHeight() + " (" + m.getSizeLabel() + ")");
         row++;
         writeText(buf, row++, col, "Final Level       : " + p.getLevel() + " (EXP " + p.getExp() + " / " + p.getExpThreshold() + ")");
         writeText(buf, row++, col, "Final HP          : " + p.getHp() + " / " + p.getMaxHp());
         writeText(buf, row++, col, "Final ATK / DEF   : " + p.getAttackDisplay() + " / " + p.getDefense());
-        writeText(buf, row++, col, "Doors Unlocked    : " + game.getUnlockedDoorOrder().size() + " / 3");
-        writeText(buf, row++, col, "Goblins Defeated  : " + game.getDefeatedEnemyCoords().size() + " / 6");
+        writeText(buf, row++, col, "Doors Unlocked    : " + game.getUnlockedDoorOrder().size() + " / " + m.getDoors().size());
+        writeText(buf, row++, col, "Goblins Defeated  : " + game.getDefeatedEnemyCoords().size() + " / " + m.getEnemies().size());
         writeText(buf, row++, col, "Commands Issued   : " + game.getCommandCount());
         row++;
         writeText(buf, row++, col, "Press R + Enter to play Floor 1 again, or Q + Enter to quit.");
@@ -546,20 +585,22 @@ public class Renderer {
 
     private void renderGameOverViewport(Game game, char[][] buf, int sw, int sh) {
         Player p = game.getPlayer();
+        DungeonMap m = game.getMap();
         int boxW = Math.min(sw - 4, 68);
         int col = Math.max(2, (sw - boxW) / 2);
-        int row = Math.max(2, (sh - 14) / 2);
+        int row = Math.max(2, (sh - 16) / 2);
 
         writeText(buf, row++, col, "====================================================================");
         writeText(buf, row++, col, "                           GAME OVER                                ");
         writeText(buf, row++, col, "====================================================================");
         row++;
         writeText(buf, row++, col, "Your HP dropped to 0 in The Sunken Ward.");
+        writeText(buf, row++, col, "Seed: " + game.getSeed() + "   |   Map: " + m.getWidth() + "x" + m.getHeight() + " (" + m.getSizeLabel() + ")");
         row++;
         writeText(buf, row++, col, "Reached Position  : (" + p.getX() + ", " + p.getY() + ")");
         writeText(buf, row++, col, "Level             : " + p.getLevel() + " (EXP " + p.getExp() + " / " + p.getExpThreshold() + ")");
-        writeText(buf, row++, col, "Doors Unlocked    : " + game.getUnlockedDoorOrder().size() + " / 3");
-        writeText(buf, row++, col, "Goblins Defeated  : " + game.getDefeatedEnemyCoords().size() + " / 6");
+        writeText(buf, row++, col, "Doors Unlocked    : " + game.getUnlockedDoorOrder().size() + " / " + m.getDoors().size());
+        writeText(buf, row++, col, "Goblins Defeated  : " + game.getDefeatedEnemyCoords().size() + " / " + m.getEnemies().size());
         row++;
         writeText(buf, row++, col, "Press R + Enter to start a fresh Floor 1 run, or Q + Enter to quit.");
     }
@@ -673,7 +714,7 @@ public class Renderer {
         }
         lines.add("");
         lines.add("BAG: " + p.getInventory().size() + " item(s)");
-        lines.add("DOORS: " + game.getUnlockedDoorOrder().size() + "/3");
+        lines.add("DOORS: " + game.getUnlockedDoorOrder().size() + "/" + map.getDoors().size());
         return lines;
     }
 

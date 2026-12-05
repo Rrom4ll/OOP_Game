@@ -142,8 +142,8 @@ public final class ChestVerification {
         long equipSeed = findSeedForEntryChestType(ChestType.EQUIPMENT);
         long statusSeed = findSeedForEntryChestType(ChestType.STATUS);
 
-        Game equipGame = new Game(equipSeed);
-        Game statusGame = new Game(statusSeed);
+        Game equipGame = Game.createFixedMapFixture(equipSeed);
+        Game statusGame = Game.createFixedMapFixture(statusSeed);
         DungeonMap map = equipGame.getMap();
         List<Chest> chests = map.getChests();
         assertEquals(4, chests.size(), "4 world chests placed on Floor 1");
@@ -156,7 +156,7 @@ public final class ChestVerification {
             assertTrue(ids.add(c.getId()), "Stable unique chest ID: " + c.getId());
             assertTrue(coords.add(c.getX() + "," + c.getY()), "Distinct chest coordinates");
             assertFalse(map.isWall(c.getX(), c.getY()), "Chest not in wall");
-            assertFalse(c.getX() == DungeonMap.START_X && c.getY() == DungeonMap.START_Y, "Chest not on player start");
+            assertFalse(c.getX() == map.getStartX() && c.getY() == map.getStartY(), "Chest not on player start");
             assertFalse(map.isStairs(c.getX(), c.getY()), "Chest not on stairs");
             assertTrue(map.getFloorItemAt(c.getX(), c.getY()) == null, "Chest does not overlap floor item");
             assertTrue(map.getDoorAt(c.getX(), c.getY()) == null, "Chest does not overlap door");
@@ -214,7 +214,7 @@ public final class ChestVerification {
 
     private static void verifyChestWallDepthClipping() {
         long seed = findSeedForEntryChestType(ChestType.EQUIPMENT);
-        Game game = new Game(seed);
+        Game game = Game.createFixedMapFixture(seed);
         SceneRenderer renderer = new SceneRenderer();
         Presentation pres = new Presentation();
         // Stand in Cistern at (13, 21) facing WEST: wall at x=10..12 separates player from Entry Chest (5,21)!
@@ -258,7 +258,7 @@ public final class ChestVerification {
 
     private static void verifyEquipmentChestFlowComparisonAndManualEquip() {
         long seed = findSeedForEntryChestTypeWithRarity(ChestType.EQUIPMENT, RewardRarity.RARE);
-        Game game = new Game(seed);
+        Game game = Game.createFixedMapFixture(seed);
         Player p = game.getPlayer();
         // Give player a floor Normal Iron Sword (+5) and a permanent ATK boost via level-up card later or equip sword now
         Weapon starterSword = new Weapon("Iron Sword", 'W', 5);
@@ -384,7 +384,7 @@ public final class ChestVerification {
 
     private static void verifyStatusChestFlowAndReuse() {
         long seed = findSeedForEntryChestType(ChestType.STATUS);
-        Game game = new Game(seed);
+        Game game = Game.createFixedMapFixture(seed);
         Player p = game.getPlayer();
         p.takeDamage(6); // 14/20 HP so Heal HP can also be usable
         p.spendMana(4);  // 6/10 Mana
@@ -441,8 +441,8 @@ public final class ChestVerification {
         long seed = findSeedForEntryChestType(ChestType.EQUIPMENT);
 
         // Two games with same seed: open at different animation times & reveal in opposite orders
-        Game g1 = new Game(seed);
-        Game g2 = new Game(seed);
+        Game g1 = Game.createFixedMapFixture(seed);
+        Game g2 = Game.createFixedMapFixture(seed);
         GamePanel p1 = new GamePanel(new GameController(g1));
         GamePanel p2 = new GamePanel(new GameController(g2));
         walkToEntryChest(p1);
@@ -501,7 +501,7 @@ public final class ChestVerification {
         // Claimed empty chest looks visibly different from closed chest in 3D scene
         p1.getPresentation().timeSeconds = 0.0;
         BufferedImage emptyChestScene = renderPanel(p1, 1024, 720);
-        Game freshClosed = new Game(seed);
+        Game freshClosed = Game.createFixedMapFixture(seed);
         GamePanel closedPanel = new GamePanel(new GameController(freshClosed));
         walkToEntryChest(closedPanel);
         closedPanel.getPresentation().timeSeconds = 0.0;
@@ -523,7 +523,7 @@ public final class ChestVerification {
 
     private static void verifyRendererImmutability() {
         long seed = findSeedForEntryChestType(ChestType.EQUIPMENT);
-        Game game = new Game(seed);
+        Game game = Game.createFixedMapFixture(seed);
         GamePanel panel = new GamePanel(new GameController(game));
         walkToEntryChest(panel);
         Chest chest = game.getMap().getChestAt(5, 21);
@@ -552,7 +552,7 @@ public final class ChestVerification {
         long statusSeed = findSeedForEntryChestType(ChestType.STATUS);
 
         // 1. Neutral closed chest in 3D view + neutral context hint
-        Game equipGame = new Game(equipSeed);
+        Game equipGame = Game.createFixedMapFixture(equipSeed);
         equipGame.getPlayer().addItem(new Weapon("Iron Sword", 'W', 5));
         equipGame.getPlayer().equipWeapon((Weapon) equipGame.getPlayer().getInventory().get(0));
         GamePanel equipPanel = new GamePanel(new GameController(equipGame));
@@ -583,7 +583,7 @@ public final class ChestVerification {
         writePreview(equipPanel, outDir.resolve("07-inventory-rarity-gear-1440.png"), 1440, 900);
 
         // 3. Status chest mid-opening GREEN burst & 5. Status chest revealed cards
-        Game statusGame = new Game(statusSeed);
+        Game statusGame = Game.createFixedMapFixture(statusSeed);
         statusGame.getPlayer().takeDamage(6);
         statusGame.getPlayer().spendMana(3);
         GamePanel statusPanel = new GamePanel(new GameController(statusGame));
@@ -616,7 +616,7 @@ public final class ChestVerification {
 
     private static long findSeedForEntryChestType(ChestType target) {
         for (long seed = 1; seed <= 10_000; seed++) {
-            Game g = new Game(seed);
+            Game g = Game.createFixedMapFixture(seed);
             g.handleCommand("D");
             g.handleCommand("W");
             g.handleCommand("W");
@@ -630,7 +630,7 @@ public final class ChestVerification {
 
     private static long findSeedForEntryChestTypeWithRarity(ChestType target, RewardRarity rarity) {
         for (long seed = 1; seed <= 25_000; seed++) {
-            Game g = new Game(seed);
+            Game g = Game.createFixedMapFixture(seed);
             g.handleCommand("D");
             g.handleCommand("W");
             g.handleCommand("W");

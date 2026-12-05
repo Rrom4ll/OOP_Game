@@ -14,16 +14,20 @@ public class Game {
 
     private record PendingRewardRequest(RewardSource source, int sourceLevel) {}
 
-    private final boolean fixedSeed;
+    private final boolean replaySeedOnReset;
     private final RewardConfig rewardConfig;
     private final SkillRegistry skillRegistry;
     private final RewardGenerator rewardGenerator;
     private final EnemyAiConfig aiConfig;
     private final EnemyTurnScheduler enemyScheduler;
-    private final DungeonMap scenarioMap;
-    private final int initialStartX;
-    private final int initialStartY;
-    private final Direction initialStartDirection;
+    private final DungeonMapFactory mapFactory;
+    private final DungeonMap initialScenarioMap;
+    private final DungeonMap pristineScenarioSnapshot;
+    private final boolean overrideStartCoords;
+    private final int overrideStartX;
+    private final int overrideStartY;
+    private final Direction overrideStartDirection;
+    private boolean consumedInitialScenarioMap;
     private long seed;
     private Random gameplayRng;
 
@@ -44,34 +48,96 @@ public class Game {
     private Chest activeRewardChest;
     private RewardCard lastClaimedRewardCard;
 
+    /**
+     * Default production constructor: starts a fresh random dungeon layout & size run.
+     * Calling {@link #reset()} starts a brand-new random seed and fresh map.
+     */
     public Game() {
         this(nextDefaultSeed(), false, RewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY,
-                EnemyAiConfig.DEFAULT, null, DungeonMap.START_X, DungeonMap.START_Y, DungeonMap.START_DIRECTION);
+                EnemyAiConfig.DEFAULT, new ProceduralDungeonGenerator(DungeonGenerationConfig.DEFAULT, EnemyAiConfig.DEFAULT),
+                null, false, 0, 0, Direction.NORTH);
     }
 
+    /**
+     * Explicit seeded procedural dungeon run. Replays the same seed on {@link #reset()}
+     * for reproducible debugging and seeded verification scenarios.
+     */
     public Game(long seed) {
         this(seed, true, RewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY,
-                EnemyAiConfig.DEFAULT, null, DungeonMap.START_X, DungeonMap.START_Y, DungeonMap.START_DIRECTION);
+                EnemyAiConfig.DEFAULT, new ProceduralDungeonGenerator(DungeonGenerationConfig.DEFAULT, EnemyAiConfig.DEFAULT),
+                null, false, 0, 0, Direction.NORTH);
     }
 
     public Game(long seed, RewardConfig rewardConfig) {
         this(seed, true, rewardConfig, SkillCatalog.DEFAULT_REGISTRY,
-                EnemyAiConfig.DEFAULT, null, DungeonMap.START_X, DungeonMap.START_Y, DungeonMap.START_DIRECTION);
+                EnemyAiConfig.DEFAULT, new ProceduralDungeonGenerator(DungeonGenerationConfig.DEFAULT, EnemyAiConfig.DEFAULT),
+                null, false, 0, 0, Direction.NORTH);
     }
 
     public Game(long seed, RewardConfig rewardConfig, SkillRegistry skillRegistry) {
         this(seed, true, rewardConfig, skillRegistry,
-                EnemyAiConfig.DEFAULT, null, DungeonMap.START_X, DungeonMap.START_Y, DungeonMap.START_DIRECTION);
+                EnemyAiConfig.DEFAULT, new ProceduralDungeonGenerator(DungeonGenerationConfig.DEFAULT, EnemyAiConfig.DEFAULT),
+                null, false, 0, 0, Direction.NORTH);
     }
 
     public Game(long seed, RewardConfig rewardConfig, SkillRegistry skillRegistry, EnemyAiConfig aiConfig) {
         this(seed, true, rewardConfig, skillRegistry,
-                aiConfig, null, DungeonMap.START_X, DungeonMap.START_Y, DungeonMap.START_DIRECTION);
+                aiConfig, new ProceduralDungeonGenerator(DungeonGenerationConfig.DEFAULT, aiConfig),
+                null, false, 0, 0, Direction.NORTH);
+    }
+
+    public Game(long seed, DungeonGenerationConfig genConfig, boolean replaySeedOnReset) {
+        this(seed, replaySeedOnReset, RewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY,
+                EnemyAiConfig.DEFAULT, new ProceduralDungeonGenerator(genConfig, EnemyAiConfig.DEFAULT),
+                null, false, 0, 0, Direction.NORTH);
+    }
+
+    /** Starts a fresh random run using the provided generation config (Restart generates a new random seed). */
+    public static Game createRandomRun(DungeonGenerationConfig genConfig) {
+        return new Game(nextDefaultSeed(), false, RewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY,
+                EnemyAiConfig.DEFAULT, new ProceduralDungeonGenerator(genConfig, EnemyAiConfig.DEFAULT),
+                null, false, 0, 0, Direction.NORTH);
+    }
+
+    /** Starts a seeded procedural run with explicit reset-replay policy. */
+    public static Game createSeededRun(long seed, DungeonGenerationConfig genConfig, boolean replaySeedOnReset) {
+        return new Game(seed, replaySeedOnReset, RewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY,
+                EnemyAiConfig.DEFAULT, new ProceduralDungeonGenerator(genConfig, EnemyAiConfig.DEFAULT),
+                null, false, 0, 0, Direction.NORTH);
+    }
+
+    /**
+     * Explicit deterministic 35x25 Floor 1 geometry fixture for legacy geometry tests and the
+     * ordinary win-route. Uses current gameplay rules (NOT a legacy gameplay rules mode).
+     */
+    public static Game createFixedMapFixture() {
+        return new Game(nextDefaultSeed(), false, RewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY,
+                EnemyAiConfig.DEFAULT, FixedFloor1MapFactory.INSTANCE,
+                null, false, 0, 0, Direction.NORTH);
+    }
+
+    public static Game createFixedMapFixture(long seed) {
+        return createFixedMapFixture(seed, RewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY, EnemyAiConfig.DEFAULT);
+    }
+
+    public static Game createFixedMapFixture(long seed, RewardConfig rewardConfig) {
+        return createFixedMapFixture(seed, rewardConfig, SkillCatalog.DEFAULT_REGISTRY, EnemyAiConfig.DEFAULT);
+    }
+
+    public static Game createFixedMapFixture(long seed, RewardConfig rewardConfig, SkillRegistry skillRegistry) {
+        return createFixedMapFixture(seed, rewardConfig, skillRegistry, EnemyAiConfig.DEFAULT);
+    }
+
+    public static Game createFixedMapFixture(long seed, RewardConfig rewardConfig,
+                                             SkillRegistry skillRegistry, EnemyAiConfig aiConfig) {
+        return new Game(seed, true, rewardConfig, skillRegistry, aiConfig,
+                FixedFloor1MapFactory.INSTANCE, null, false, 0, 0, Direction.NORTH);
     }
 
     /**
      * Test-only factory for running isolated deterministic map/AI scenarios without altering
-     * production Floor 1 content or adding production debug controls.
+     * production content or adding production debug controls. Captures a pristine snapshot of
+     * {@code scenarioMap} so every subsequent {@link #reset()} reconstructs a brand-new independent map.
      */
     public static Game createTestScenario(long seed, DungeonMap scenarioMap,
                                           int startX, int startY, Direction startDirection,
@@ -80,23 +146,30 @@ public class Game {
         if (scenarioMap == null) {
             throw new IllegalArgumentException("scenarioMap cannot be null");
         }
-        return new Game(seed, true, rewardConfig, skillRegistry, aiConfig, scenarioMap,
+        return new Game(seed, true, rewardConfig, skillRegistry, aiConfig,
+                null, scenarioMap, true,
                 startX, startY, startDirection != null ? startDirection : Direction.NORTH);
     }
 
-    private Game(long initialSeed, boolean fixedSeed, RewardConfig rewardConfig,
+    private Game(long initialSeed, boolean replaySeedOnReset, RewardConfig rewardConfig,
                  SkillRegistry skillRegistry, EnemyAiConfig aiConfig,
-                 DungeonMap scenarioMap, int startX, int startY, Direction startDirection) {
-        this.fixedSeed = fixedSeed;
+                 DungeonMapFactory mapFactory, DungeonMap scenarioMap,
+                 boolean overrideStartCoords, int startX, int startY, Direction startDirection) {
+        this.replaySeedOnReset = replaySeedOnReset;
         this.rewardConfig = rewardConfig != null ? rewardConfig : RewardConfig.DEFAULT;
         this.skillRegistry = skillRegistry != null ? skillRegistry : SkillCatalog.DEFAULT_REGISTRY;
         this.rewardGenerator = new RewardGenerator(this.rewardConfig, this.skillRegistry);
         this.aiConfig = aiConfig != null ? aiConfig : EnemyAiConfig.DEFAULT;
         this.enemyScheduler = new EnemyTurnScheduler(this.aiConfig);
-        this.scenarioMap = scenarioMap;
-        this.initialStartX = startX;
-        this.initialStartY = startY;
-        this.initialStartDirection = startDirection;
+        this.mapFactory = mapFactory != null ? mapFactory
+                : new ProceduralDungeonGenerator(DungeonGenerationConfig.DEFAULT, this.aiConfig);
+        this.initialScenarioMap = scenarioMap;
+        this.pristineScenarioSnapshot = scenarioMap != null ? scenarioMap.copyFresh() : null;
+        this.consumedInitialScenarioMap = false;
+        this.overrideStartCoords = overrideStartCoords;
+        this.overrideStartX = startX;
+        this.overrideStartY = startY;
+        this.overrideStartDirection = startDirection != null ? startDirection : Direction.NORTH;
         this.seed = initialSeed;
         this.lastTurnEvents = Collections.emptyList();
         this.messageLog = new ArrayList<>();
@@ -108,11 +181,15 @@ public class Game {
 
     private static long nextDefaultSeed() {
         long seq = SEED_SEQUENCE.getAndIncrement();
-        return System.nanoTime() ^ (seq * 0x9E3779B97F4A7C15L);
+        return ProceduralDungeonGenerator.mix64(System.nanoTime() ^ (seq * 0x9E3779B97F4A7C15L));
+    }
+
+    public boolean isReplaySeedOnReset() {
+        return replaySeedOnReset;
     }
 
     public final void reset() {
-        long runSeed = fixedSeed ? this.seed : nextDefaultSeed();
+        long runSeed = replaySeedOnReset ? this.seed : nextDefaultSeed();
         resetInternal(runSeed);
     }
 
@@ -120,19 +197,32 @@ public class Game {
         resetInternal(newSeed);
     }
 
+    /** Always starts a fresh random run with a brand-new seed regardless of replaySeedOnReset. */
+    public void restartFreshRandom() {
+        resetInternal(nextDefaultSeed());
+    }
+
     private void resetInternal(long runSeed) {
         this.seed = runSeed;
-        this.gameplayRng = new Random(runSeed);
-        if (this.scenarioMap != null) {
-            this.map = this.scenarioMap;
-            for (Enemy e : this.map.getEnemies()) {
-                e.resetAiState();
+        // Dedicated reward RNG stream isolated from topology/placement/cosmetic animation
+        this.gameplayRng = new Random(ProceduralDungeonGenerator.mix64(runSeed ^ 0x4D5E6F778899AA04L));
+        if (this.initialScenarioMap != null) {
+            if (!this.consumedInitialScenarioMap) {
+                this.consumedInitialScenarioMap = true;
+                this.map = this.initialScenarioMap;
+            } else {
+                // Reconstruct a brand-new independent map (fresh doors, chests, floor items, HP, enemies, AI)
+                this.map = this.pristineScenarioSnapshot.copyFresh();
             }
         } else {
-            this.map = new DungeonMap(new Random(runSeed ^ 0x5A17C8E57L), this.rewardConfig);
+            this.map = this.mapFactory.createMap(runSeed, this.rewardConfig);
         }
-        this.player = new Player(initialStartX, initialStartY, initialStartDirection,
-                this.rewardConfig, this.skillRegistry, new Random(runSeed ^ 0x51110FFE2L));
+        int sx = overrideStartCoords ? overrideStartX : this.map.getStartX();
+        int sy = overrideStartCoords ? overrideStartY : this.map.getStartY();
+        Direction sDir = overrideStartCoords ? overrideStartDirection : this.map.getStartDirection();
+        this.player = new Player(sx, sy, sDir,
+                this.rewardConfig, this.skillRegistry,
+                new Random(ProceduralDungeonGenerator.mix64(runSeed ^ 0x5E6F778899AABB05L)));
         this.mode = GameMode.EXPLORE;
         this.running = true;
         this.commandCount = 0;
@@ -148,7 +238,8 @@ public class Game {
         this.activeRewardChest = null;
         this.lastClaimedRewardCard = null;
         this.map.updateDiscovery(player.getX(), player.getY(), player.getDirection());
-        addLog("Entered Floor 1: The Sunken Ward. Reach the stairs down at (28, 3).");
+        addLog("Entered Floor 1: The Sunken Ward (Seed: " + seed + ", " + map.getWidth() + "x" + map.getHeight()
+                + "). Reach the stairs down at (" + map.getStairsX() + ", " + map.getStairsY() + ").");
         addLog("Use W (Forward/Attack/Open), A/D (Turn), I (Inventory), M (Map), Q (Quit) + Enter.");
     }
 
@@ -972,6 +1063,13 @@ public class Game {
         StringBuilder sb = new StringBuilder();
         sb.append("{\n");
         sb.append("  \"seed\": ").append(seed).append(",\n");
+        sb.append("  \"mapWidth\": ").append(map.getWidth()).append(",\n");
+        sb.append("  \"mapHeight\": ").append(map.getHeight()).append(",\n");
+        sb.append("  \"sizeLabel\": \"").append(escapeJson(map.getSizeLabel())).append("\",\n");
+        sb.append("  \"fixedMap\": ").append(map.isFixedFixture()).append(",\n");
+        sb.append("  \"fallbackUsed\": ").append(map.isFallbackUsed()).append(",\n");
+        sb.append("  \"startPosition\": [").append(map.getStartX()).append(", ").append(map.getStartY()).append("],\n");
+        sb.append("  \"stairsPosition\": [").append(map.getStairsX()).append(", ").append(map.getStairsY()).append("],\n");
         sb.append("  \"mode\": \"").append(mode.name()).append("\",\n");
         sb.append("  \"won\": ").append(isWon()).append(",\n");
         sb.append("  \"gameOver\": ").append(isGameOver()).append(",\n");

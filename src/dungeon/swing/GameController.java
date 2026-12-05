@@ -88,8 +88,11 @@ public final class GameController implements GameAnimator.BeatListener {
         lastSkillFeedback = "";
         rewardUiState.reset();
         feed.clear();
+        DungeonMap map = game.getMap();
         feed.recordJournalOnly(
-                "Entered Floor 1: The Sunken Ward. Reach the stairs down at (28, 3).",
+                "Entered Floor 1: The Sunken Ward (Seed: " + game.getSeed()
+                        + ", " + map.getWidth() + "x" + map.getHeight()
+                        + "). Reach the stairs down at (" + map.getStairsX() + ", " + map.getStairsY() + ").",
                 MessageFeed.Kind.INFO,
                 0
         );

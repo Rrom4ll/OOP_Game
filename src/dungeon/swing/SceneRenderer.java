@@ -326,7 +326,8 @@ public final class SceneRenderer {
             double sy = (ry < 0 ? camY - my : my + 1.0 - camY) * distY;
             int side = 0;
 
-            for (int step = 0; step < 64; step++) {
+            int maxSteps = Math.max(64, map.getWidth() + map.getHeight() + 8);
+            for (int step = 0; step < maxSteps; step++) {
                 if (sx < sy) {
                     sx += distX;
                     mx += stepX;

@@ -23,7 +23,7 @@ public class RuleVerifier {
     }
 
     private static void verifyMapAndStart() {
-        Game g = new Game();
+        Game g = Game.createFixedMapFixture();
         DungeonMap m = g.getMap();
         Player p = g.getPlayer();
 
@@ -51,7 +51,7 @@ public class RuleVerifier {
     }
 
     private static void verifyInvalidInputAndRotation() {
-        Game g = new Game();
+        Game g = Game.createFixedMapFixture();
         Player p = g.getPlayer();
         g.handleCommand("");
         g.handleCommand("   ");
@@ -73,7 +73,7 @@ public class RuleVerifier {
     }
 
     private static void verifyEquipmentPotionAndMapDiscovery() {
-        Game g = new Game();
+        Game g = Game.createFixedMapFixture();
         Player p = g.getPlayer();
         DungeonMap m = g.getMap();
         Renderer renderer = new Renderer();
@@ -134,7 +134,7 @@ public class RuleVerifier {
     }
 
     private static void verifyDoorLockingAndCombatLevelUp() {
-        Game g = new Game();
+        Game g = Game.createFixedMapFixture();
         Player p = g.getPlayer();
         DungeonMap m = g.getMap();
 
@@ -271,7 +271,7 @@ public class RuleVerifier {
     }
 
     private static void verifyGameOverAndReset() {
-        Game g = new Game();
+        Game g = Game.createFixedMapFixture();
         Player p = g.getPlayer();
 
         // Walk empty-handed toward Goblin 1 (7,6):
@@ -309,7 +309,7 @@ public class RuleVerifier {
     }
 
     private static void verifyEofExit() {
-        Game g = new Game();
+        Game g = Game.createFixedMapFixture();
         assertTrue(g.isRunning(), "Running initially");
         boolean still = g.handleCommand(null);
         assertFalse(still, "EOF returns false");
@@ -318,7 +318,7 @@ public class RuleVerifier {
 
     private static void verifyAllRenderSizesAndModes() {
         Renderer renderer = new Renderer();
-        Game g = new Game();
+        Game g = Game.createFixedMapFixture();
 
         for (RenderSize size : RenderSize.values()) {
             // EXPLORE
@@ -340,7 +340,7 @@ public class RuleVerifier {
                     size.getLabel() + " MAP legend line 2 fits without truncation");
             g.handleCommand("M");
             // REWARD
-            Game rewardGame = new Game(101L);
+            Game rewardGame = Game.createFixedMapFixture(101L);
             rewardGame.grantExp(10);
             verifyFrameDimensions(renderer.render(rewardGame, size), size, "REWARD_HIDDEN");
             rewardGame.handleCommand("1");

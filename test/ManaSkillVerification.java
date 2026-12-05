@@ -99,7 +99,7 @@ public final class ManaSkillVerification {
         equals("Adrenaline surged through the entire body, +5 ATK for the next attack.",
                 surge.getDescription(), "Exact requested description");
 
-        Game game = new Game();
+        Game game = Game.createFixedMapFixture();
         Player player = game.getPlayer();
         player.addWishdomPoints(5);
         game.handleCommand("LEARN surge");
@@ -111,7 +111,7 @@ public final class ManaSkillVerification {
         game.handleCommand("CAST surge");
         equals(10, player.getMana(), "Unlearned cast does not consume Mana");
 
-        Game eligible = new Game();
+        Game eligible = Game.createFixedMapFixture();
         player = eligible.getPlayer();
         player.gainExp(10);
         check(player.getAvailableSkills().contains(surge), "Surge becomes visible at Level 2");
@@ -215,7 +215,7 @@ public final class ManaSkillVerification {
     }
 
     private static void verifyKillAndLevelUpAwards() {
-        Game game = new Game();
+        Game game = Game.createFixedMapFixture();
         Player player = game.getPlayer();
         player.equipWeapon(new Weapon("Iron Sword", 'W', 5));
         player.spendMana(8);
@@ -243,7 +243,7 @@ public final class ManaSkillVerification {
     }
 
     private static void verifyManaPotionsAndSnapshots() {
-        Game game = new Game();
+        Game game = Game.createFixedMapFixture();
         Player player = game.getPlayer();
         ManaPotion small = new ManaPotion("Small Mana Potion", '!', 4);
         ManaPotion large = new ManaPotion("Mana Potion", '!', 8);
@@ -264,14 +264,14 @@ public final class ManaSkillVerification {
         equals(10, player.getMana(), "Large bottle caps at Max Mana");
         equals(3, cap.manaRestored, "Large bottle reports actual capped amount");
         equals(0, player.getInventory().size(), "Second bottle consumed after restoration");
-        Game map = new Game();
+        Game map = Game.createFixedMapFixture();
         equals(11, map.getMap().countRemainingFloorItems(), "Dungeon includes two new Mana bottles");
         check(map.getMap().getFloorItemAt(2, 1) instanceof ManaPotion, "Small Mana bottle is on map");
         check(map.getMap().getFloorItemAt(32, 23) instanceof ManaPotion, "Large Mana bottle is on map");
     }
 
     private static void verifySkillOverlayKeyboardMouseAndReset() {
-        GamePanel panel = new GamePanel();
+        GamePanel panel = new GamePanel(new GameController(Game.createFixedMapFixture()));
         GameController controller = panel.getController();
         Player player = panel.getGame().getPlayer();
         tap(panel, KeyEvent.VK_E);
@@ -376,7 +376,7 @@ public final class ManaSkillVerification {
         controller.tick(1);
         equals(7, player.getMana(), "Idle animation time never grants extra Mana");
 
-        Game leveling = new Game();
+        Game leveling = Game.createFixedMapFixture();
         player = leveling.getPlayer();
         player.gainExp(5);
         player.equipWeapon(new Weapon("Iron Sword", 'W', 5));
@@ -407,7 +407,7 @@ public final class ManaSkillVerification {
     }
 
     private static Game learnedSurgeGame() {
-        Game game = new Game();
+        Game game = Game.createFixedMapFixture();
         game.getPlayer().gainExp(10);
         game.getPlayer().addWishdomPoints(2);
         game.handleCommand("LEARN surge");
