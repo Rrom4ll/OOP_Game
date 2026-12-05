@@ -17,7 +17,8 @@ The user explicitly requires **Antigravity CLI for all game code work**. Use `ag
 See `docs/PHASE_PLAN.md`, `docs/PLAYTEST_GUIDE.md`, `docs/ROGUELIKE_PROPOSAL.md` and `docs/REWARD_SYSTEM_PROPOSAL.md`.
 
 - Keep main stable. One active phase at a time on its own `codex/` branch. Candidate integration uses `codex/roguelike-integration`.
-- After automated checks, hand off a separate playable Windows snapshot and mark WAITING_FOR_USER_TEST. **Wait for the user to report that phase passes before beginning the next phase or merging the phase into the accepted integration state.** Main promotion requires user acceptance.
+- Latest user instruction (5 December 2026) explicitly authorizes **continuing all remaining phases autonomously until finished**. This overrides the older per-phase WAITING_FOR_USER_TEST gates in the planning documents. Review and run appropriate checks each phase, then merge verified work into integration and proceed without waiting for manual acceptance. Manual user tests remain unperformed until actually reported. Complete the final release and publish the finished integration normally, without force pushes.
+- Use only the current item/skill pool for now. Do not invent additional content to pad choices; keep definitions/catalogs and empty future pools easy to extend. Existing skill duplicates remain meaningful upgrades.
 - Keep the existing team branches; never force push. Unused phase branches may need a fast-forward to the latest accepted integration state before work starts.
 - A branch or plan existing is not proof that its feature is implemented. Distinguish automated verification from manual user acceptance.
 - Preserve prior playtest folders. Each packet includes launchers/runtime, TEST-THIS.txt, RESULT.txt and BUILD-INFO with code commit, JAR hash and actual check results. User should not need Java or Git commands to play.
