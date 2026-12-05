@@ -12,7 +12,7 @@ scripts/build/       Build.ps1 ตัวจริง (root Build.ps1 เป็�
 scripts/launch/      ต้นฉบับ launchers; build คัดลอกไป release แบบ flat
 scripts/test/        ทางเข้า Verify All
 scripts/playtest/    ส่งออก packet ใหม่พร้อม runtime / TEST-THIS / RESULT / BUILD-INFO
- test/               13 verification suites + focused fixtures + win-route
+ test/               14 verification suites + focused fixtures + win-route
  docs/               กติกา/คู่มือปัจจุบัน
  docs/history/       เอกสาร P7 ก่อนเปลี่ยนเป็น endless (ไม่ใช่ spec ปัจจุบัน)
  build/ release/ supervision/   ผลสร้างและ CLI logs, ไม่ commit
@@ -68,4 +68,5 @@ Build ใช้ JDK 21+ คอมไพล์ `--release 21`, รวมฟอน
 
 ## ทำงานร่วมกัน
 
-งานนี้อยู่ `codex/endless-progression` บน worktree แยก main; audio ของเพื่อนอยู่ `feat/dark-fantasy-audio` อย่า force push / rebase / reset branch เพื่อน การเชื่อมเสียงในอนาคตใช้ ActionOutcome/animation beats ที่มีอยู่ และเพิ่ม hook สำหรับ FLOOR_DESCENDED โดยไม่ย้ายกติกาไป Timer
+งานนี้อยู่ `codex/endless-progression` บน worktree แยก main; audio ของเพื่อนอยู่ `feat/dark-fantasy-audio` อย่า force push / rebase / reset branch เพื่อน รวมเสียง main 4eab0cf ใน Endless ตามคำสั่งผู้ใช้แล้ว ใช้ ActionSoundPolicy/animation beats สำหรับเสียง, คง FLOOR_DESCENDED และ hotkeys 1–4 โดยไม่ย้ายกติกาไป Timer; ผู้ใช้เป็นผู้อัปเดต main
+AudioIntegrationVerification เพิ่มเป็น suite ที่ 14: real key presses 1–4, Pause audio controls, typed cue routing, one-hit animation beats, spell/bomb/poison/Cleave side kill และ floor continuity; AudioPlaybackSmoke เป็น optional real-device test แบบ CLI (--play) แยกจาก CI headless

@@ -32,5 +32,7 @@ The duplicate-surge scenario has a focused Surge-only registry.
 
 คู่มือทดสอบอยู่ TEST-THIS.txt ใน playtest packet; บันทึกผลใน RESULT.txt
 ดู source commit / JAR hash / suites ใน BUILD-INFO.json
-งานเสียงยังอยู่ branch ของเพื่อนและยังไม่รวมรุ่นนี้ Relic/save/shop ยังพักไว้
+รวมเสียงของเพื่อนจาก main 4eab0cf ใน Endless แล้ว; ผู้ใช้อัปเดต main เอง Relic/save/shop ยังพักไว้
 Font: Pixelify Sans (SIL OFL), license OFL.txt. Numeric text uses system bold monospace.
+Audio: Esc Pause -> M mute/unmute; Left/Right adjust volume. Skills [1-4] preserved.
+New magic skills share the existing surge.wav; chest-open falls back to door.wav.

@@ -28,10 +28,13 @@
 - [ ] ลองช่องสกิลเริ่มหนึ่งช่อง เลือก Slot card และเปลี่ยนสกิลที่ปลอดภัย
 - [ ] อ่านเลข/ข้อความที่ Windows scaling และขนาดหน้าจอจริง
 - [ ] ลองหลบ Mage, ระยะ Spear, windup Axe, พิษ/Antidote, Mana tradeoff
-- [ ] ทีมรีวิว draft PR และรวม audio branch ภายหลังโดยรักษา turn/animation hooks
+- [x] รวมเสียงที่ตรวจแล้วจาก main 4eab0cf เข้า Endless คง hotkeys 1–4 และ turn/animation hooks
+- [ ] ผู้ใช้รีวิวและอัปเดต main เองหลังลอง packet ใหม่
 
 บอทสิบชั้นใช้ค่าสถานะทดสอบสูงเพื่อแยกเส้นทางออกจาก balance ไม่อ้างว่าผู้เล่นปกติผ่านสิบชั้นได้แล้ว ชุดบอท geometry เดิมยังเล่นด้วยทรัพยากรจริงและกติกาปัจจุบันใน fixture เฉพาะ
 
 ## พักไว้
 
-Relic/Relic slots, save, shop/currency, multiplayer, meta power หลังตาย และการ merge งานเสียงที่ยังอยู่ branch เพื่อน
+Relic/Relic slots, save, shop/currency, multiplayer, meta power หลังตาย (เสียงจาก main รวมใน Endless แล้ว; เก็บ branch เพื่อนเดิมไว้)
+- [x] AudioIntegrationVerification: hotkeys 1–4/anti-repeat, audio settings free turns, typed spell/bomb/poison/level cues, single impact/strike beats และการลงชั้น
+- [x] ทดลองเปิดอุปกรณ์เสียงจริงและส่ง playback/mute/volume/restart/close ด้วย CLI (คุณภาพ/ความดังที่ผู้ใช้ฟังจริงยังรอผล)

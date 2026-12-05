@@ -2,7 +2,7 @@
 
 เกม Java OOP มุมมอง First-Person ASCII เปิดใน Java Swing กดเดิน/หันได้ทันทีโดยไม่ต้อง Enter สุ่มผังและขนาดทุกชั้น ลงต่อเรื่อย ๆ จนตาย เน้นการเลือกบิลด์ระหว่างรอบ
 
-งานใหม่อยู่ branch `codex/endless-progression` แยกจาก main `5902692` และงานเสียงของเพื่อน `feat/dark-fantasy-audio` ดู [แผน/สถานะ](docs/ENDLESS_PLAN.md)
+งานใหม่อยู่ branch `codex/endless-progression` พัฒนาต่อจาก `5902692` และรวมงานเสียงของเพื่อนจาก main `4eab0cf` แล้ว ดู [แผน/สถานะ](docs/ENDLESS_PLAN.md)
 
 ## เล่นและสร้างรุ่น
 
@@ -17,7 +17,7 @@
 .\release\Play.cmd --scenario tactical-loadout
 ```
 
-หรือใช้ `scripts/test/Verify.ps1` สร้าง `game.jar`, `release/` พร้อม runtime และรัน 13 suites แบบ fail-fast Root Build.ps1 ยังเป็นคำสั่งเดิม ส่วน implementation อยู่ `scripts/build/`
+หรือใช้ `scripts/test/Verify.ps1` สร้าง `game.jar`, `release/` พร้อม runtime และรัน 14 suites แบบ fail-fast Root Build.ps1 ยังเป็นคำสั่งเดิม ส่วน implementation อยู่ `scripts/build/`
 
 ## กติกาปัจจุบัน
 
@@ -40,11 +40,12 @@
 | M / F3 | Map / Log (seed อยู่ใน Log) |
 | 1 / 2 / 3, Enter | เปิดการ์ด เลือก และยืนยัน |
 | Esc | ปิดหน้าต่างหรือ Pause; หน้ารางวัลบังคับข้ามไม่ได้ |
+| M / Left / Right ใน Pause | Mute/Unmute และลด/เพิ่มเสียง |
 | R / Q | เริ่มรอบใหม่หลังตาย / ออก |
 
 ## โฟลเดอร์
 
-`src/dungeon` core Java; `src/dungeon/swing` GUI/animation; `resources/fonts` ฟอนต์/ใบอนุญาต; `test` verification/fixtures; `scripts/build`, `scripts/launch`, `scripts/test`, `scripts/playtest`; `docs` คู่มือปัจจุบันและ `docs/history` ประวัติ P7
+`src/dungeon` core Java; `src/dungeon/swing` GUI/animation; `resources/fonts` ฟอนต์/ใบอนุญาต; `resources/audio` เสียง WAV; `test` verification/fixtures; `scripts/build`, `scripts/launch`, `scripts/test`, `scripts/playtest`; `docs` คู่มือปัจจุบันและ `docs/history` ประวัติ P7
 
 `build/`, `release/`, JAR/runtime/ZIP และ `supervision/` เป็นผลสร้าง ไม่ commit งานนี้ไม่เกี่ยวกับ Unity repo `OOP223-game`
 
@@ -52,6 +53,8 @@
 
 [กติกาและค่าทดลอง](docs/GAME_DESIGN.md) · [โครงสร้าง/แผนภาพ](docs/PROJECT_PLAN.md) · [เพิ่มเนื้อหา](docs/ADDING_CONTENT.md) · [Checklist](docs/CHECKLIST.md) · [สถานะการตรวจ](docs/EXECUTION_STATUS.md) · [ให้ผู้ใช้ลอง](docs/PLAYTEST_GUIDE.md) · [ทำงานร่วมกัน](docs/TEAM_WORKFLOW.md)
 
-ผลอัตโนมัติไม่เท่ากับผู้ใช้ทดสอบผ่าน บอทสิบชั้นใช้ค่าสถานะทดสอบสูงเพื่อตรวจเส้นทาง ยังรอปรับ balance จากการเล่นจริง เสียงของเพื่อนยังไม่ merge; Relic/save/shop/multiplayer ยังพักไว้
+ผลอัตโนมัติไม่เท่ากับผู้ใช้ทดสอบผ่าน บอทสิบชั้นใช้ค่าสถานะทดสอบสูงเพื่อตรวจเส้นทาง ยังรอปรับ balance จากการเล่นจริง รวมเสียงของเพื่อนจาก main แล้ว; Relic/save/shop/multiplayer ยังพักไว้
 
 `--fixed-map` และ review map-small/medium/large เป็น fixture สามประตูที่จบด่านเพื่อรักษา regression เดิม Normal Play เป็น endless พร้อม pool ใหม่; Terminal fallback เปิดผ่าน `Play.cmd --cli --plain`
+
+เสียง: มี ambience และ effects ตาม animation beats, ปรับเสียง/Mute ใน Pause ได้; เปิดหีบใช้ door.wav เมื่อไม่มี chest-open.wav สกิลใหม่ใช้ magic cue เดิมร่วมกัน ดู resources/audio/README.md

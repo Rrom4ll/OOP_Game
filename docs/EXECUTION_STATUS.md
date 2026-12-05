@@ -1,3 +1,14 @@
+# รวมเสียงเข้า Endless — 6 ธันวาคม 2026
+
+นำเสียงที่เพื่อน push บน main 4eab0cf เข้า codex/endless-progression ตามคำสั่งผู้ใช้ main ให้ผู้ใช้อัปเดตเอง ไม่มี force push หรือแก้ branch เพื่อน
+
+แก้ README/GameController conflicts โดยคงสกิล 1–4, Global E toggle, Pause Mute/volume และ SoundManager เดิม เพิ่ม ActionSoundPolicy สำหรับ magic/bomb/poison/Cleave side kills และ floor transition
+
+ผลตรวจเฉพาะรวมเสียง: AudioIntegrationVerification 119 checks และ SwingVerification 379 ผ่าน; เปิดอุปกรณ์เสียงจริง/ส่ง playback/mute-volume/restart/shutdown ผ่าน CLI แล้ว ชุดตรวจรวมใหม่เป็น 14 suites โดยผลของ commit และ JAR ที่ส่งจริงอยู่ BUILD-INFO.json / AUDIO-SMOKE.json คุณภาพเสียงจากการฟังของผู้ใช้ยังไม่ถือว่าผ่าน
+
+---
+
+## ประวัติ release candidate ก่อนรวมเสียง
 # รุ่นปัจจุบัน — Endless progression (6 ธันวาคม 2026)
 
 งานอยู่ `codex/endless-progression`, ฐาน main `5902692` และแยกจาก audio ของเพื่อน ผลรอบล่าสุดผ่าน 13 suites รวมชุดเดิม 11 และ RarityCurveVerification / EndlessProgressionVerification (6,056 checks ณ จุดตรวจนี้)

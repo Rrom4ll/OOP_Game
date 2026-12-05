@@ -119,4 +119,5 @@ Map แสดงชื่อชั้น แผนที่ส่วนที่
 
 `--fixed-map` และ review map-small/medium/large เป็น geometry fixtures แบบสามกุญแจและจบด่าน เพื่อคง regression เส้นทางเดิม ไม่ใช่ normal endless Play; duplicate-surge จำกัด registry เฉพาะ Surge เพื่อทดสอบซ้ำอย่างแน่นอน ส่วน tactical-loadout ใช้ pool ใหม่ครบ
 
-Relic/ช่อง Relic, ร้านค้า/เงิน, เซฟ, multiplayer และพลังถาวรหลังตายยังพักไว้ ระบบเสียงของเพื่อนอยู่ branch แยกและยังไม่รวมในรุ่นนี้
+Relic/ช่อง Relic, ร้านค้า/เงิน, เซฟ, multiplayer และพลังถาวรหลังตายยังพักไว้ รวมเสียงของเพื่อนจาก main 4eab0cf ใน Endless แล้ว โดยคง audio worker ของเพื่อนและเชื่อมผ่าน ActionSoundPolicy/animation beats; main ให้ผู้ใช้อัปเดตเอง
+เสียงใหม่ใช้ SURGE cue ร่วมกันสำหรับเวท/Brace/Frost Bind และระเบิด (ยังไม่ใช่ไฟล์เสียงเฉพาะแต่ละสกิล) เสียงดาบใช้เฉพาะโจมตีกายภาพ เสียงโดนตี/ศัตรูโดนตีอยู่ animation beat; ระเบิดและ Cleave ฆ่าตัวด้านข้างยังมีเสียงเลเวลอัป เปิด Pause แล้ว M ปิด/เปิดเสียง Left/Right ลด/เพิ่มเสียง การเปลี่ยนเสียงไม่กินเทิร์นหรือ Mana และการลงชั้นไม่ตัด ambience เป็น victory

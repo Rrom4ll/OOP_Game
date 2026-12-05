@@ -24,4 +24,4 @@ Core เป็น Java มาตรฐาน แยก encapsulated state, inher
 
 [Checklist](CHECKLIST.md) / [ผลตรวจ](EXECUTION_STATUS.md) / [คู่มือทดสอบ](PLAYTEST_GUIDE.md) แยก automated checks กับ user playtest
 
-ใช้ `codex/endless-progression` ใน worktree แยก รักษา main และ branch ของเพื่อน โดยเฉพาะ `feat/dark-fantasy-audio` ซึ่งยังไม่รวมรุ่นนี้ Relic/save/shop/multiplayer ยังพักไว้
+ใช้ `codex/endless-progression` ใน worktree แยก รักษา main และ branch ของเพื่อน โดยเฉพาะ `feat/dark-fantasy-audio` โดยรวมรุ่นที่ตรวจแล้วจาก main 4eab0cf เข้า Endless ตามคำสั่งผู้ใช้ และให้ผู้ใช้อัปเดต main เอง Relic/save/shop/multiplayer ยังพักไว้

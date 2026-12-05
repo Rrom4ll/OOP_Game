@@ -1,6 +1,6 @@
 # Scripts
 
-- `build/Build.ps1` — implementation ของ compile, JAR, jlink runtime, 13 verification suites และ verification.json
+- `build/Build.ps1` — implementation ของ compile, JAR, jlink runtime, 14 verification suites และ verification.json
 - `launch/` — ต้นฉบับ Play / ReviewScenarios / Launch / README; build คัดลอกไป release แบบ flat เพื่อย้ายโฟลเดอร์แล้วเล่นได้
 - `test/Verify.ps1` — เรียก build + Verify All
 - `playtest/Export.ps1` — ส่งออก packet ใหม่พร้อม runtime/TEST-THIS/RESULT/BUILD-INFO; ไม่ทับรุ่นเก่า ตรวจ commit/JAR/ผลตรวจให้ตรงกัน

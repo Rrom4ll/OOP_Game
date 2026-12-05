@@ -1,0 +1,155 @@
+package dungeon;
+
+import dungeon.swing.*;
+import dungeon.swing.SoundManager.Cue;
+import javax.swing.SwingUtilities;
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.nio.file.*;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/** Tests real input, typed cue routing and animation beats without requiring an audio device. */
+public final class AudioIntegrationVerification {
+    private static int checks;
+    private static void check(boolean ok, String message) { checks++; if (!ok) throw new AssertionError(message); }
+    public static void main(String[] args) throws Exception {
+        System.setProperty("java.awt.headless", "true");
+        SwingUtilities.invokeAndWait(() -> {
+            try { slotHotkeysAndPause(); combatBeats(); skillAndItemCues(); chestsAndFloors(); }
+            catch (Exception e) { throw new RuntimeException(e); }
+        });
+        System.out.println("AudioIntegrationVerification: ALL " + checks + " checks passed.");
+    }
+    private static Game chamber(List<Enemy> enemies, List<Chest> chests) {
+        String[] rows={"#########","#.......#","#.......#","#.......#","#.......#","#.......#","#########"};
+        DungeonMap map=DungeonMap.createScenarioMap(rows,3,4,Direction.NORTH,7,5,null,List.of(),enemies,chests);
+        return Game.createTestScenario(901,map,3,4,Direction.NORTH,RewardConfig.DEFAULT,SkillCatalog.DEFAULT_REGISTRY,EnemyAiConfig.DEFAULT);
+    }
+    private static Enemy enemy(int y,int hp,int exp) { return new Enemy("audio_enemy",3,y,"Goblin",hp,2,exp,1,GuardBehavior.INSTANCE); }
+    private static void learn(Player p,Skill skill) { p.acquireOrUpgradeSkillFromChest(skill,RewardRarity.NORMAL,skill.getAttackBonus()); }
+    private static GameController controller(Game game) { GameController c=new GameController(game);new GamePanel(c);return c; }
+    private static boolean tap(GameController c,String key) { boolean result=c.onKeyPressed(key);c.onKeyReleased(key);return result; }
+    private static void cues(ActionOutcome o,Cue... expected) {
+        List<Cue> actual=ActionSoundPolicy.cuesFor(o);
+        check(actual.equals(List.of(expected)),"Cues for "+o.command+"/"+o.type+": "+actual+" expected "+List.of(expected));
+        try { actual.add(Cue.STEP); throw new AssertionError("Mutable cue list"); }
+        catch(UnsupportedOperationException expectedException) { checks++; }
+    }
+    private static void slotHotkeysAndPause() throws Exception {
+        Game g=ReviewScenarios.createScenario(ReviewScenarios.TACTICAL_LOADOUT);Player p=g.getPlayer();GameController c=controller(g);
+        int turn=g.getWorldTurn(),mana=p.getMana();
+        check(tap(c,"E")&&c.getOverlay()==OverlayMode.SKILLS,"E opens skills after merge");
+        Skill[] replacements={SkillCatalog.FROST_BIND,SkillCatalog.SURGE,SkillCatalog.CLEAVE,SkillCatalog.BRACE};
+        for(int slot=0;slot<4;slot++) {
+            c.selectSkill(replacements[slot].getId());String key=""+(slot+1);
+            check(c.onKeyPressed(key),"Slot hotkey accepted "+key);
+            check(!c.onKeyPressed(key),"Held slot key does not repeat "+key);c.onKeyReleased(key);
+            check(p.getEquippedSkillIds().get(slot).equals(replacements[slot].getId()),"Slot "+key+" replaces correct entry");
+            check(c.getOverlay()==OverlayMode.SKILLS,"Slot does not close sheet");
+            check(c.getLastOutcome().type==ActionOutcome.Type.NOOP,"Equip sound owned by slot UI, not generic Skill action");
+            check(ActionSoundPolicy.cuesFor(c.getLastOutcome()).isEmpty(),"Slot equip cannot produce a second generic cue");
+        }
+        check(p.getLearnedSkills().size()==6,"Replaced skills remain learned");
+        check(g.getWorldTurn()==turn&&p.getMana()==mana,"Slot/input sounds cost no turns or Mana");
+        check(!tap(c,"5"),"Invalid slot key rejected");
+        check(tap(c,"E")&&c.getOverlay()==OverlayMode.NONE,"Global E closes skills");
+        check(tap(c,"E")&&c.getOverlay()==OverlayMode.SKILLS,"E reopens skills");tap(c,"ESCAPE");
+        check(c.getOverlay()==OverlayMode.NONE,"Escape closes skills");
+        tap(c,"ESCAPE");check(c.getOverlay()==OverlayMode.PAUSE,"Pause opens");
+        int volume=c.getSoundVolume();tap(c,"LEFT");check(c.getSoundVolume()==volume-10,"Pause Left lowers volume");
+        tap(c,"M");check(c.isSoundMuted()&&c.getOverlay()==OverlayMode.PAUSE,"Pause M mutes rather than opening map");
+        tap(c,"RIGHT");check(c.getSoundVolume()==volume,"Volume adjustable while muted");
+        tap(c,"M");check(!c.isSoundMuted(),"Pause M unmutes");
+        c.adjustSoundVolume(Integer.MAX_VALUE);check(c.getSoundVolume()==100,"Upper volume cap");
+        c.adjustSoundVolume(Integer.MIN_VALUE);check(c.getSoundVolume()==0,"Lower volume cap");c.adjustSoundVolume(volume);
+        check(g.getWorldTurn()==turn&&p.getMana()==mana,"Audio controls do not advance gameplay");
+        GamePanel panel=new GamePanel(c);Path out=Path.of("build/audio-integration-previews");Files.createDirectories(out);
+        for(int[] size:new int[][]{{1024,720},{1440,900},{1920,1080}}) {
+            panel.setSize(size[0],size[1]);panel.doLayout();BufferedImage image=new BufferedImage(size[0],size[1],BufferedImage.TYPE_INT_RGB);
+            var graphics=image.createGraphics();panel.paint(graphics);List<OverlayRenderer.HitRegion> hits=new ArrayList<>();
+            new OverlayRenderer().paintOverlay(graphics,size[0],size[1],c,null,hits);graphics.dispose();
+            check(hits.size()==6,"Pause retains three actions and three audio controls");
+            for(var hit:hits)check(hit.bounds.x>=0&&hit.bounds.y>=0&&hit.bounds.getMaxX()<=size[0]&&hit.bounds.getMaxY()<=size[1],"Pause hit target inside viewport");
+            ImageIO.write(image,"png",out.resolve("pause-audio-"+size[0]+".png").toFile());
+        }
+        c.toggleSoundMuted();c.restartGame();check(c.isSoundMuted()&&c.getSoundVolume()==volume,"Restart preserves audio preferences");c.closeAudio();
+    }
+    private static final class Beats implements GameAnimator.BeatListener {
+        final GameController delegate;int impacts,strikes,defeats,steps;
+        Beats(GameController delegate) { this.delegate=delegate; }
+        public void onFootstepFinished(ActionOutcome o){steps++;delegate.onFootstepFinished(o);}
+        public void onEnemyImpactBeat(ActionOutcome o){impacts++;delegate.onEnemyImpactBeat(o);}
+        public void onEnemyDefeatedBeat(ActionOutcome o){defeats++;delegate.onEnemyDefeatedBeat(o);}
+        public void onPlayerCounterattackBeat(ActionOutcome o){delegate.onPlayerCounterattackBeat(o);}
+        public void onEnemyStrikeBeat(ActionOutcome o,EnemyTurnEvent e){strikes++;delegate.onEnemyStrikeBeat(o,e);}
+        public void onAnimationSequenceFinished(ActionOutcome o){delegate.onAnimationSequenceFinished(o);}
+    }
+    private static void combatBeats() {
+        Enemy target=enemy(3,30,0);Game g=chamber(List.of(target),List.of());Player p=g.getPlayer();
+        p.equipWeapon(new Weapon("Iron Sword",'W',5));GameController c=controller(g);Beats beats=new Beats(c);c.getAnimator().setBeatListener(beats);
+        ActionOutcome hit=c.executeCoreAction("W");cues(hit,Cue.SWORD);check(beats.impacts==0,"Hit sound waits for impact beat");
+        c.completeAnimations();check(beats.impacts==1&&beats.strikes==0,"One impact, windup without hurt sound");
+        check(target.getHp()==23&&g.getWorldTurn()==1,"Animation/sound does not apply damage or turn twice");
+        c.completeAnimations();check(beats.impacts==1,"Finishing again never repeats impact");
+        cues(c.executeCoreAction("W"),Cue.SWORD);c.completeAnimations();
+        check(beats.impacts==2&&beats.strikes==1,"Second attack one hit and one enemy strike beat");
+        check(p.getHp()==18&&target.getHp()==16&&g.getWorldTurn()==2,"Single authoritative enemy damage");c.closeAudio();
+        Enemy ranged=enemy(2,30,0);Game spell=chamber(List.of(ranged),List.of());learn(spell.getPlayer(),SkillCatalog.FIRE_BOLT);
+        spell.getPlayer().equipWeapon((Weapon)EquipmentCatalog.STAFF.createItem(RewardRarity.NORMAL));GameController caster=controller(spell);
+        Beats magic=new Beats(caster);caster.getAnimator().setBeatListener(magic);
+        ActionOutcome fire=caster.executeCoreAction("CAST fire_bolt");cues(fire,Cue.SURGE);
+        check(fire.armedStrike&&fire.skillActivated,"Test spell cast while armed");caster.completeAnimations();
+        check(magic.impacts==1&&ranged.getHp()==23&&spell.getPlayer().getMana()==7,"Magic impact once, Staff cost once");
+        cues(caster.executeCoreAction("CAST fire_bolt"),Cue.UI_CLICK);caster.completeAnimations();
+        check(spell.getWorldTurn()==1&&spell.getPlayer().getMana()==7,"Failed cooldown has no cast sound/turn/Mana");caster.closeAudio();
+        Game axe=chamber(List.of(enemy(3,40,0)),List.of());axe.getPlayer().equipWeapon((Weapon)EquipmentCatalog.AXE.createItem(RewardRarity.NORMAL));
+        GameController heavy=controller(axe);cues(heavy.executeCoreAction("W"),Cue.UI_CLICK);heavy.completeAnimations();
+        cues(heavy.executeCoreAction("W"),Cue.SWORD);heavy.completeAnimations();check(axe.getWorldTurn()==2,"Heavy windup and strike remain distinct");heavy.closeAudio();
+    }
+    private static void skillAndItemCues() {
+        check(ActionSoundPolicy.cuesFor(null).isEmpty(),"Null outcome has no cues");
+        Game g=chamber(List.of(),List.of());learn(g.getPlayer(),SkillCatalog.SURGE);GameController c=controller(g);
+        cues(c.executeCoreAction("CAST surge"),Cue.UI_CLICK,Cue.SURGE);c.completeAnimations();
+        check(g.getWorldTurn()==1&&g.getPlayer().getPendingAttackBonus()==5,"Surge still prepares single buff");c.closeAudio();
+        Enemy side=new Enemy("side",4,3,"Goblin",20,2,0,1,GuardBehavior.INSTANCE);
+        Game sweep=chamber(List.of(side,enemy(3,3,10)),List.of());learn(sweep.getPlayer(),SkillCatalog.CLEAVE);
+        GameController cleave=controller(sweep);Beats beats=new Beats(cleave);cleave.getAnimator().setBeatListener(beats);
+        ActionOutcome multi=cleave.executeCoreAction("CAST cleave");cues(multi,Cue.SURGE);
+        check(multi.afterLevel==2&&!multi.enemyDefeated,"Side kill levels up while primary target survives");
+        check(ActionSoundPolicy.completionCuesFor(multi).equals(List.of(Cue.LEVEL_UP)),"Side-target level sound deferred to completion");
+        cleave.completeAnimations();check(beats.defeats==0&&sweep.hasPendingRewards()&&sweep.getWorldTurn()==1,"Cleave level cue has no duplicate defeat beat/turn");cleave.closeAudio();
+        Game heal=chamber(List.of(),List.of());heal.getPlayer().addItem(new Potion("Potion",'!',10));heal.getPlayer().takeDamage(5);GameController drink=controller(heal);
+        drink.executeCoreAction("I");cues(drink.executeCoreAction("1"),Cue.UI_CLICK,Cue.POTION);drink.completeAnimations();
+        check(heal.getPlayer().getHp()==20&&heal.getWorldTurn()==1,"Potion used once");drink.closeAudio();
+        Game cure=chamber(List.of(),List.of());cure.getPlayer().addItem(new Antidote());cure.getPlayer().poison(3);GameController antidote=controller(cure);
+        antidote.executeCoreAction("I");cues(antidote.executeCoreAction("1"),Cue.UI_CLICK,Cue.POTION);antidote.completeAnimations();
+        check(cure.getPlayer().getPoisonTurns()==0&&cure.getWorldTurn()==1,"Antidote cue does not change cure turn");antidote.closeAudio();
+        Game bomb=chamber(List.of(enemy(3,5,10)),List.of());bomb.getPlayer().addItem(new Bomb());GameController blast=controller(bomb);
+        blast.executeCoreAction("I");ActionOutcome explosion=blast.executeCoreAction("1");
+        cues(explosion,Cue.UI_CLICK,Cue.SURGE,Cue.ENEMY_HIT,Cue.LEVEL_UP);blast.completeAnimations();
+        check(bomb.getWorldTurn()==1&&bomb.getPlayer().getLevel()==2&&bomb.getMap().getEnemyById("audio_enemy").getHp()==0,"Bomb kill/reward still one turn");
+        check(bomb.getPlayer().getInventory().isEmpty()&&bomb.hasPendingRewards(),"Bomb consumed once; level card queue retained");blast.closeAudio();
+        check(ActionSoundPolicy.completionCuesFor(explosion).isEmpty(),"Bomb level sound is not repeated on animation completion");
+        Game miss=chamber(List.of(),List.of());miss.getPlayer().addItem(new Bomb());GameController noTarget=controller(miss);noTarget.executeCoreAction("I");
+        cues(noTarget.executeCoreAction("1"),Cue.UI_CLICK);check(miss.getWorldTurn()==0&&miss.getPlayer().getInventory().size()==1,"Failed bomb no blast/no turn");noTarget.closeAudio();
+        Game poison=chamber(List.of(),List.of());poison.getPlayer().poison(3);GameController toxic=controller(poison);
+        cues(toxic.executeCoreAction("A"),Cue.UI_CLICK,Cue.PLAYER_HURT);toxic.completeAnimations();
+        check(poison.getWorldTurn()==1&&poison.getPlayer().getHp()==19,"Poison hurt cue neither skips nor doubles damage");toxic.closeAudio();
+    }
+    private static void chestsAndFloors() {
+        Game chest=chamber(List.of(),List.of(new Chest("sound_chest",3,3,ChestType.STATUS)));GameController opening=controller(chest);
+        cues(opening.executeCoreAction("W"),Cue.CHEST_OPEN);opening.completeAnimations();
+        check(chest.getWorldTurn()==1&&opening.getOverlay()==OverlayMode.REWARD,"Chest open cue retains mandatory reward/deferred turn");opening.closeAudio();
+        Game run=new Game(42);Player p=run.getPlayer();DungeonMap map=run.getMap();Direction entry=null;
+        for(Direction d:Direction.values())if(!map.isWall(map.getStairsX()-d.getDx(),map.getStairsY()-d.getDy())&&map.getChestAt(map.getStairsX()-d.getDx(),map.getStairsY()-d.getDy())==null){entry=d;break;}
+        check(entry!=null,"Stairs entry exists");p.relocate(map.getStairsX()-entry.getDx(),map.getStairsY()-entry.getDy(),entry);p.takeDamage(3);p.spendMana(2);
+        GameController descending=controller(run);descending.adjustSoundVolume(-20);descending.toggleSoundMuted();
+        ActionOutcome floor=descending.executeCoreAction("W");cues(floor,Cue.STEP);descending.completeAnimations();
+        check(run.getFloorNumber()==2&&run.getPlayer()==p&&!run.isWon(),"Audio merge preserves endless descent");
+        check(p.getHp()==17&&p.getMana()==8&&run.getWorldTurn()==1,"No audio-triggered heal or extra turn on stairs");
+        check(descending.isSoundMuted()&&descending.getSoundVolume()==45&&descending.getOverlay()==OverlayMode.NONE,"Audio preferences preserved over floor transition");
+        AtomicInteger quits=new AtomicInteger();descending.setQuitHandler(quits::incrementAndGet);descending.requestQuit();descending.requestQuit();
+        check(quits.get()==1&&descending.isQuitRequested(),"Quit/close idempotent without audio device");
+    }
+}

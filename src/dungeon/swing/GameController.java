@@ -19,7 +19,9 @@ import dungeon.ManaPotion;
 import dungeon.RewardOffer;
 import dungeon.Skill;
 import dungeon.Weapon;
+import dungeon.swing.SoundManager.Cue;
 
+import javax.swing.Timer;
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -45,11 +47,13 @@ public final class GameController implements GameAnimator.BeatListener {
     }
 
     public static final int PAUSE_OPTION_COUNT = 3;
+    private static final int QUIT_SOUND_DELAY_MS = 140;
 
     private final Game game;
     private final Presentation presentation;
     private final GameAnimator animator;
     private final MessageFeed feed;
+    private final SoundManager sound = new SoundManager();
     private final RewardUiState rewardUiState = new RewardUiState();
     private final Set<String> heldKeys = new HashSet<>();
 
@@ -116,6 +120,32 @@ public final class GameController implements GameAnimator.BeatListener {
 
     public MessageFeed getMessageFeed() {
         return feed;
+    }
+
+    public void startAudio() {
+        sound.start();
+    }
+
+    public void closeAudio() {
+        sound.close();
+    }
+
+    public boolean isSoundMuted() {
+        return sound.isMuted();
+    }
+
+    public int getSoundVolume() {
+        return sound.getVolume();
+    }
+
+    public void toggleSoundMuted() {
+        sound.setMuted(!sound.isMuted());
+        sound.play(Cue.UI_CLICK);
+    }
+
+    public void adjustSoundVolume(int delta) {
+        sound.setVolume((int) Math.clamp((long) sound.getVolume() + delta, 0L, 100L));
+        sound.play(Cue.UI_CLICK);
     }
 
     public RewardUiState getRewardUiState() {
@@ -205,6 +235,7 @@ public final class GameController implements GameAnimator.BeatListener {
      * Dispatches a single non-repeating key action according to the active overlay and animation lock.
      */
     public boolean dispatchKey(String keyId) {
+        if (quitRequested) return false;
         if ("Q".equals(keyId)) {
             requestQuit();
             return true;
@@ -250,7 +281,7 @@ public final class GameController implements GameAnimator.BeatListener {
                     equipSelectedSkill(Integer.parseInt(keyId) - 1);
                     return true;
                 }
-                if ("E".equals(keyId) || "ESCAPE".equals(keyId) || "0".equals(keyId)) {
+                if ("ESCAPE".equals(keyId) || "0".equals(keyId)) {
                     closeOverlay();
                     return true;
                 }
@@ -406,9 +437,6 @@ public final class GameController implements GameAnimator.BeatListener {
 
     private boolean handleExploreKey(String keyId) {
         switch (keyId) {
-            case "E":
-                openSkills();
-                return true;
             case "W":
             case "A":
             case "D":
@@ -432,7 +460,11 @@ public final class GameController implements GameAnimator.BeatListener {
     }
 
     private boolean handleInventoryKey(String keyId) {
-        if ("0".equals(keyId) || "ESCAPE".equals(keyId) || "I".equals(keyId)) {
+        if ("I".equals(keyId)) {
+            toggleOverlay(OverlayMode.INVENTORY);
+            return true;
+        }
+        if ("0".equals(keyId) || "ESCAPE".equals(keyId)) {
             closeOverlay();
             return true;
         }
@@ -481,16 +513,26 @@ public final class GameController implements GameAnimator.BeatListener {
     }
 
     private boolean handlePauseKey(String keyId) {
+        if ("M".equals(keyId)) {
+            toggleSoundMuted();
+            return true;
+        }
+        if ("LEFT".equals(keyId) || "RIGHT".equals(keyId)) {
+            adjustSoundVolume("LEFT".equals(keyId) ? -10 : 10);
+            return true;
+        }
         if ("ESCAPE".equals(keyId)) {
             closeOverlay();
             return true;
         }
         if ("UP".equals(keyId)) {
             pauseSelectionIndex = (pauseSelectionIndex + PAUSE_OPTION_COUNT - 1) % PAUSE_OPTION_COUNT;
+            sound.play(Cue.UI_CLICK);
             return true;
         }
         if ("DOWN".equals(keyId)) {
             pauseSelectionIndex = (pauseSelectionIndex + 1) % PAUSE_OPTION_COUNT;
+            sound.play(Cue.UI_CLICK);
             return true;
         }
         if ("ENTER".equals(keyId) || "SPACE".equals(keyId)) {
@@ -535,7 +577,11 @@ public final class GameController implements GameAnimator.BeatListener {
             return;
         }
         if (overlay == target) {
-            closeOverlay();
+            closeOverlay(switch (target) {
+                case SKILLS -> Cue.UI_SKILL;
+                case INVENTORY -> Cue.UI_INVENTORY;
+                default -> Cue.UI_CLICK;
+            });
             return;
         }
         switch (target) {
@@ -568,6 +614,7 @@ public final class GameController implements GameAnimator.BeatListener {
         overlay = OverlayMode.SKILLS;
         selectedSkillId = null;
         lastSkillFeedback = "";
+        sound.play(Cue.UI_SKILL);
     }
 
     public List<Skill> getSkillDisplayOrder() {
@@ -624,8 +671,10 @@ public final class GameController implements GameAnimator.BeatListener {
         if (overlay != OverlayMode.SKILLS || animator.isInputLocked()) return;
         Skill skill = getSelectedSkill();
         if (skill == null || slot < 0 || slot >= game.getPlayer().getSkillCapacity()) return;
+        List<String> before = game.getPlayer().getEquippedSkillIds();
         ActionOutcome outcome = executeCoreAction("EQUIPSKILL " + skill.getId() + " " + (slot + 1));
         lastSkillFeedback = outcome.lastCoreMessage;
+        sound.play(before.equals(game.getPlayer().getEquippedSkillIds()) ? Cue.UI_CLICK : Cue.UI_EQUIP);
     }
 
     public void openInventory() {
@@ -640,6 +689,7 @@ public final class GameController implements GameAnimator.BeatListener {
             List<Integer> order = getInventoryDisplayOrder();
             selectedInventoryIndex = order.isEmpty() ? 0 : order.get(0);
             clampInventorySelection();
+            sound.play(Cue.UI_INVENTORY);
         }
     }
 
@@ -651,6 +701,7 @@ public final class GameController implements GameAnimator.BeatListener {
         executeCoreAction("M");
         if (game.getMode() == GameMode.MAP) {
             overlay = OverlayMode.MAP;
+            sound.play(Cue.UI_CLICK);
         }
     }
 
@@ -661,6 +712,7 @@ public final class GameController implements GameAnimator.BeatListener {
         ensureCoreExploreBeforeSwitching();
         journalScrollFromBottom = 0;
         overlay = OverlayMode.JOURNAL;
+        sound.play(Cue.UI_CLICK);
     }
 
     public void openPause() {
@@ -670,9 +722,14 @@ public final class GameController implements GameAnimator.BeatListener {
         ensureCoreExploreBeforeSwitching();
         pauseSelectionIndex = 0;
         overlay = OverlayMode.PAUSE;
+        sound.play(Cue.UI_CLICK);
     }
 
     public void closeOverlay() {
+        closeOverlay(Cue.UI_CLICK);
+    }
+
+    private void closeOverlay(Cue cue) {
         if (overlay == OverlayMode.NONE || overlay == OverlayMode.VICTORY
                 || overlay == OverlayMode.GAME_OVER || overlay == OverlayMode.REWARD
                 || overlay == OverlayMode.RISK_CONFIRM) {
@@ -682,6 +739,7 @@ public final class GameController implements GameAnimator.BeatListener {
             executeCoreAction("0");
         }
         overlay = OverlayMode.NONE;
+        sound.play(cue);
     }
 
     private void ensureCoreExploreBeforeSwitching() {
@@ -703,6 +761,7 @@ public final class GameController implements GameAnimator.BeatListener {
             return;
         }
         selectedInventoryIndex = Math.max(0, Math.min(inv.size() - 1, index));
+        sound.play(Cue.UI_CLICK);
     }
 
     /** Original inventory indices in the same category order used by the item list. */
@@ -731,7 +790,7 @@ public final class GameController implements GameAnimator.BeatListener {
             return;
         }
         int current = Math.max(0, order.indexOf(getSelectedInventoryIndex()));
-        selectedInventoryIndex = order.get(Math.max(0, Math.min(order.size() - 1, current + delta)));
+        selectInventoryIndex(order.get(Math.max(0, Math.min(order.size() - 1, current + delta))));
     }
 
     public void useSelectedInventoryItem() {
@@ -779,6 +838,7 @@ public final class GameController implements GameAnimator.BeatListener {
     public void scrollJournal(int deltaUp) {
         int maxScroll = Math.max(0, feed.getJournalEntries().size() - 1);
         journalScrollFromBottom = Math.max(0, Math.min(maxScroll, journalScrollFromBottom + deltaUp));
+        sound.play(Cue.UI_CLICK);
     }
 
     public void restartGame() {
@@ -794,16 +854,28 @@ public final class GameController implements GameAnimator.BeatListener {
         }
         clearHeldKeys();
         initializeSessionState();
+        sound.startAmbience();
+        sound.play(Cue.UI_CLICK);
     }
 
     public void requestQuit() {
+        if (quitRequested) return;
         quitRequested = true;
         if (game.isRunning()) {
             ActionOutcome.execute(game, "Q");
         }
-        if (quitHandler != null) {
-            quitHandler.run();
+        if (quitHandler != null && sound.play(Cue.UI_CLICK)) {
+            Timer timer = new Timer(QUIT_SOUND_DELAY_MS, event -> finishQuit());
+            timer.setRepeats(false);
+            timer.start();
+        } else {
+            finishQuit();
         }
+    }
+
+    private void finishQuit() {
+        closeAudio();
+        if (quitHandler != null) quitHandler.run();
     }
 
     /**
@@ -816,13 +888,12 @@ public final class GameController implements GameAnimator.BeatListener {
 
         if (!outcome.stillRunning) {
             quitRequested = true;
-            if (quitHandler != null) {
-                quitHandler.run();
-            }
+            finishQuit();
             return outcome;
         }
 
         animator.startOutcome(outcome, game);
+        playActionSound(outcome);
         if (overlay == OverlayMode.REWARD && game.getMode() != GameMode.REWARD) {
             overlay = OverlayMode.NONE;
             rewardUiState.reset();
@@ -840,6 +911,11 @@ public final class GameController implements GameAnimator.BeatListener {
         syncMandatoryOverlaysIfReady();
         recordOutcomeMessages(outcome);
         return outcome;
+    }
+
+    private void playActionSound(ActionOutcome outcome) {
+        if (outcome.type == ActionOutcome.Type.RESET) sound.startAmbience();
+        for (Cue cue : ActionSoundPolicy.cuesFor(outcome)) sound.play(cue);
     }
 
     private void recordOutcomeMessages(ActionOutcome o) {
@@ -1043,6 +1119,16 @@ public final class GameController implements GameAnimator.BeatListener {
     // ---- GameAnimator.BeatListener ----
 
     @Override
+    public void onFootstepFinished(ActionOutcome outcome) {
+        if (outcome.pickedItem != null) sound.play(Cue.PICKUP);
+    }
+
+    @Override
+    public void onEnemyImpactBeat(ActionOutcome outcome) {
+        if (outcome.enemyDamageDealt > 0) sound.play(Cue.ENEMY_HIT);
+    }
+
+    @Override
     public void onEnemyDefeatedBeat(ActionOutcome o) {
         int turn = game.getCommandCount();
         feed.post(
@@ -1051,6 +1137,7 @@ public final class GameController implements GameAnimator.BeatListener {
                 turn
         );
         if (o.levelsGained > 0) {
+            sound.play(Cue.LEVEL_UP);
             feed.post(
                     "LEVEL UP! Reached Level " + o.afterLevel
                             + " (Max HP " + o.afterMaxHp + ", ATK " + o.afterAttack
@@ -1063,6 +1150,7 @@ public final class GameController implements GameAnimator.BeatListener {
 
     @Override
     public void onPlayerCounterattackBeat(ActionOutcome o) {
+        if (o.playerDamageTaken > 0) sound.play(Cue.PLAYER_HURT);
         int turn = game.getCommandCount();
         feed.post(
                 o.enemyName + " counterattacks for " + o.playerDamageTaken
@@ -1081,6 +1169,7 @@ public final class GameController implements GameAnimator.BeatListener {
 
     @Override
     public void onEnemyStrikeBeat(ActionOutcome o, EnemyTurnEvent strike) {
+        if (strike.damageToPlayer() > 0) sound.play(Cue.PLAYER_HURT);
         int turn = game.getCommandCount();
         feed.post(
                 strike.enemyName() + " strikes you for " + strike.damageToPlayer()
@@ -1099,6 +1188,7 @@ public final class GameController implements GameAnimator.BeatListener {
 
     @Override
     public void onAnimationSequenceFinished(ActionOutcome outcome) {
+        for (Cue cue : ActionSoundPolicy.completionCuesFor(outcome)) sound.play(cue);
         syncMandatoryOverlaysIfReady();
     }
 
@@ -1108,11 +1198,19 @@ public final class GameController implements GameAnimator.BeatListener {
         }
         if (animator.isEndOverlayReady(game)) {
             if (game.getMode() == GameMode.GAME_OVER) {
+                if (overlay != OverlayMode.GAME_OVER) {
+                    sound.stopAmbience();
+                    sound.play(Cue.DEFEAT);
+                }
                 overlay = OverlayMode.GAME_OVER;
                 rewardUiState.reset();
                 return;
             }
             if (game.getMode() == GameMode.VICTORY) {
+                if (overlay != OverlayMode.VICTORY) {
+                    sound.stopAmbience();
+                    sound.play(Cue.VICTORY);
+                }
                 overlay = OverlayMode.VICTORY;
                 rewardUiState.reset();
                 return;

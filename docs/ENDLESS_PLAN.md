@@ -21,3 +21,7 @@ Approved 6 December 2026. Work branch: `codex/endless-progression`, isolated wor
 4. AUTO_VERIFIED / RELEASE_CANDIDATE — 13 suites, 1,050 transformed-floor corpus, ten-floor bots, real UI previews and current docs. Commit-specific clean export, portable packet and remote CI are recorded in the delivered BUILD-INFO / draft PR; manual acceptance remains pending.
 
 Codex authors/integrates; Antigravity Claude supplies scoped reviews. Automated results and manual user results stay separate. Main checkout and teammate work are preserved while this feature is developed.
+
+## Audio integration — 6 December 2026
+
+User explicitly authorized merging reviewed main 4eab0cf into Endless. Resolve README and GameController conflicts by retaining Endless rules, numeric skill slots 1–4, and teammate global E/audio controls. SoundManager and WAVs are preserved. ActionSoundPolicy adds spell/bomb/poison/side-kill cues without touching core turns. Add a 14th AudioIntegrationVerification suite and optional real-device playback smoke. Export a new versioned packet; main is updated by the user, never by this task.

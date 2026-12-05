@@ -131,6 +131,7 @@ classDiagram
 | `ActionOutcome` / `GameAnimator` / `Presentation` | class | Snapshot ก่อน/หลังคำสั่ง, จังหวะภาพ (กล้อง/ฟัน/เดินมอน/ตี/เปิดหีบ), ข้อมูลภาพแบบอ่านอย่างเดียว |
 | `SceneRenderer` / `AsciiArt` / `ScenePalette` / `WallTorch` | class | วาดฉาก First Person ASCII, มอนขยายต่อเนื่อง, ท่าง้าง `WINDUP`, หีบ 3D, คบเพลิง 4 เฟรม |
 | `OverlayMode` / `OverlayRenderer` | enum / class | วาด Minimal Map (ปรับสเกล 3 ขนาด), Inventory, Skills, Log (มี Seed ที่หัว), Cursed Chest รุ่นกระชับ, Pause, Victory, Game Over |
+| `SoundManager` / `SoundManager.Cue` | class / enum | โหลด WAV จาก JAR ผสมเสียงบรรยากาศกับเอฟเฟกต์บนเธรดเสียง และปรับระดับเสียงหรือปิดเสียงจาก Pause |
 | `RewardOverlayRenderer` / `RewardUiState` | class | วาดหน้ารางวัล 3 การ์ด, แอนิเมชันพลิกทีละใบ, สีหัวหีบ แดง/เขียว/ฟ้า และ Legendary red burst หลังเปิด |
 | `UiTheme` / `MessageFeed` | class | ฟอนต์ Pixelify Sans + ตัวเลข monospace หนา, พาเลตสี, toast 4 วินาที และ journal history |
 

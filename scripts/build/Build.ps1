@@ -307,7 +307,8 @@ if (-not $SkipTests) {
         @{ Name = 'RiskRewardVerification'; Label = 'RiskRewardVerification (headless)'; OutDir = (Join-Path $rootDir 'build\risk-reward-previews') },
         @{ Name = 'FinalIntegrationVerification'; Label = 'FinalIntegrationVerification (headless)'; OutDir = (Join-Path $rootDir 'build\final-release-previews') },
         @{ Name = 'dungeon.RarityCurveVerification'; Label = 'Current-level rarity / singleton-pool statistical regression'; OutDir = $null },
-        @{ Name = 'dungeon.EndlessProgressionVerification'; Label = 'Endless floors / ten-floor bots / skills / roles'; OutDir = $null }
+        @{ Name = 'dungeon.EndlessProgressionVerification'; Label = 'Endless floors / ten-floor bots / skills / roles'; OutDir = $null },
+        @{ Name = 'dungeon.AudioIntegrationVerification'; Label = 'Merged audio / skill hotkeys 1-4 / typed cues and animation beats'; OutDir = $null }
     )
 
     foreach ($suite in $requiredSuites) {
