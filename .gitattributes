@@ -8,6 +8,7 @@
 *.vbs text eol=crlf
 *.ttf binary
 *.png binary
+*.wav binary
 .gitattributes text eol=lf
 .gitignore text eol=lf
 # Preserve upstream font license formatting.

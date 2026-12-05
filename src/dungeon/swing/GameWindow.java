@@ -45,6 +45,7 @@ public final class GameWindow extends JFrame {
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowOpened(WindowEvent e) {
+                gamePanel.getController().startAudio();
                 gamePanel.requestFocusInWindow();
             }
 
@@ -52,12 +53,14 @@ public final class GameWindow extends JFrame {
             public void windowClosing(WindowEvent e) {
                 gamePanel.stopTimer();
                 gamePanel.getController().clearHeldKeys();
+                gamePanel.getController().closeAudio();
             }
 
             @Override
             public void windowClosed(WindowEvent e) {
                 gamePanel.stopTimer();
                 gamePanel.getController().clearHeldKeys();
+                gamePanel.getController().closeAudio();
             }
 
             @Override
@@ -86,6 +89,7 @@ public final class GameWindow extends JFrame {
     public void closeCleanly() {
         gamePanel.stopTimer();
         gamePanel.getController().clearHeldKeys();
+        gamePanel.getController().closeAudio();
         dispose();
     }
 

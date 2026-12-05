@@ -824,7 +824,7 @@ public final class OverlayRenderer {
             GameController controller,
             Point hover,
             List<HitRegion> hits) {
-        Rectangle card = modalRect(w, h, 400, 290);
+        Rectangle card = modalRect(w, h, 420, 410);
         UiTheme.drawRetroFrame(g2, card, UiTheme.BG_CARD, UiTheme.BORDER_STRONG);
 
         g2.setFont(UiTheme.FONT_PIXEL_TITLE);
@@ -852,6 +852,51 @@ public final class OverlayRenderer {
             final int option = i;
             hits.add(new HitRegion(btn, () -> controller.activatePauseOption(option), null));
         }
+
+        Rectangle sound = new Rectangle(card.x + 28, card.y + 264, card.width - 56, 122);
+        paintSoundControls(g2, sound, controller, hover, hits);
+    }
+
+    private void paintSoundControls(Graphics2D g2, Rectangle sound, GameController controller,
+                                    Point hover, List<HitRegion> hits) {
+        boolean muted = controller.isSoundMuted();
+        int volume = controller.getSoundVolume();
+        int x = sound.x + 14;
+        int right = sound.x + sound.width - 14;
+        UiTheme.drawBox(g2, sound, UiTheme.BG_PANE, UiTheme.BORDER_SUBTLE);
+
+        g2.setFont(UiTheme.FONT_PIXEL_MED);
+        g2.setColor(UiTheme.TEXT_PRIMARY);
+        UiTheme.drawText(g2, "Sound", x, sound.y + 34);
+
+        Rectangle muteButton = new Rectangle(right - 128, sound.y + 12, 128, 32);
+        UiTheme.drawFlatButton(g2, muteButton, muted ? "Unmute [M]" : "Mute [M]",
+                isHovered(muteButton, hover), false, UiTheme.ACCENT_SILVER, UiTheme.FONT_PIXEL_SMALL_BOLD);
+        hits.add(new HitRegion(muteButton, controller::toggleSoundMuted, null));
+
+        Rectangle lower = new Rectangle(x, sound.y + 54, 36, 34);
+        Rectangle raise = new Rectangle(right - 36, lower.y, 36, lower.height);
+        UiTheme.drawFlatButton(g2, lower, "-", isHovered(lower, hover), false,
+                UiTheme.ACCENT_SILVER, UiTheme.FONT_PIXEL_MED);
+        UiTheme.drawFlatButton(g2, raise, "+", isHovered(raise, hover), false,
+                UiTheme.ACCENT_SILVER, UiTheme.FONT_PIXEL_MED);
+        hits.add(new HitRegion(lower, () -> controller.adjustSoundVolume(-10), null));
+        hits.add(new HitRegion(raise, () -> controller.adjustSoundVolume(10), null));
+
+        int meterX = lower.x + lower.width + 12;
+        int meterWidth = raise.x - 12 - meterX;
+        g2.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
+        g2.setColor(UiTheme.TEXT_PRIMARY);
+        drawCenteredString(g2, "Volume " + volume + "%", meterX, meterWidth, sound.y + 68);
+        Rectangle meter = new Rectangle(meterX, sound.y + 75, meterWidth, 10);
+        UiTheme.drawBox(g2, meter, UiTheme.BG_CARD, UiTheme.BORDER_SUBTLE);
+        int fillWidth = (meter.width - 2) * volume / 100;
+        g2.setColor(muted ? UiTheme.TEXT_MUTED : UiTheme.ACCENT_SILVER);
+        g2.fillRect(meter.x + 1, meter.y + 1, fillWidth, meter.height - 2);
+
+        g2.setFont(UiTheme.FONT_PIXEL_SMALL);
+        g2.setColor(UiTheme.TEXT_SECONDARY);
+        drawCenteredString(g2, "Left / Right adjust volume", x, right - x, sound.y + 108);
     }
 
     // ==================== VICTORY / GAME OVER OVERLAYS ====================

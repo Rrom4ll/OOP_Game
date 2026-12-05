@@ -13,8 +13,11 @@ import dungeon.swing.OverlayMode;
 import dungeon.swing.OverlayRenderer;
 import dungeon.swing.Presentation;
 import dungeon.swing.SceneRenderer;
+import dungeon.swing.SoundManager;
 import dungeon.swing.UiTheme;
 
+import javax.sound.sampled.AudioInputStream;
+import javax.sound.sampled.AudioSystem;
 import javax.swing.Action;
 import javax.swing.ActionMap;
 import javax.swing.InputMap;
@@ -68,6 +71,7 @@ public final class SwingVerification {
                 verifyWinRouteThroughSwingController();
                 verifyStationaryResizePreservesSceneDetails();
                 verifyBundledPixelFontAndLicenseFromClasspath();
+                verifyBundledAudio();
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }
@@ -448,6 +452,16 @@ public final class SwingVerification {
         tapKey(panel, KeyEvent.VK_ESCAPE);
         assertEquals(OverlayMode.PAUSE, ctrl.getOverlay(), "ESCAPE opens Pause from exploration");
         assertEquals(0, ctrl.getPauseSelectionIndex(), "Pause starts on Resume (0)");
+        int initialVolume = ctrl.getSoundVolume();
+        tapKey(panel, KeyEvent.VK_LEFT);
+        assertEquals(initialVolume - 10, ctrl.getSoundVolume(), "Pause LEFT lowers sound volume");
+        tapKey(panel, KeyEvent.VK_M);
+        assertTrue(ctrl.isSoundMuted(), "Pause M mutes without opening Map");
+        assertEquals(OverlayMode.PAUSE, ctrl.getOverlay(), "Mute keeps Pause open");
+        tapKey(panel, KeyEvent.VK_RIGHT);
+        assertEquals(initialVolume, ctrl.getSoundVolume(), "Pause RIGHT raises sound volume while muted");
+        tapKey(panel, KeyEvent.VK_M);
+        assertTrue(!ctrl.isSoundMuted(), "Pause M unmutes");
         tapKey(panel, KeyEvent.VK_DOWN);
         assertEquals(1, ctrl.getPauseSelectionIndex(), "Pause DOWN moves to Restart (1)");
         tapKey(panel, KeyEvent.VK_DOWN);
@@ -824,6 +838,19 @@ public final class SwingVerification {
             String licenseText = new String(is.readAllBytes(), StandardCharsets.UTF_8);
             assertTrue(licenseText.contains("SIL OPEN FONT LICENSE"),
                     "OFL license resource must contain SIL Open Font License text");
+        }
+    }
+
+    private static void verifyBundledAudio() throws Exception {
+        // Decode the actual packaged assets without requiring the CI machine to have an audio device.
+        String[] clips = {"ambience", "step", "sword", "enemy-hit", "player-hurt", "door",
+                "pickup", "potion", "surge", "level-up", "victory", "defeat"};
+        for (String name : clips) {
+            var resource = SoundManager.class.getResource("/audio/" + name + ".wav");
+            assertTrue(resource != null, "Bundled WAV: " + name);
+            try (AudioInputStream stream = AudioSystem.getAudioInputStream(resource)) {
+                assertTrue(stream.getFrameLength() > 0, "WAV has playable samples: " + name);
+            }
         }
     }
 

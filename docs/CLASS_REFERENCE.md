@@ -2,7 +2,7 @@
 
 อ้างอิงโค้ดในโปรเจกต์ ณ วันที่ 5 ธันวาคม 2026 สำหรับเกม Swing ด่านแรก และระบบ Terminal ที่ยังอยู่ในโปรเจกต์
 
-เอกสารนี้ครอบคลุมไฟล์ Java ใน `src/` ทั้งหมด 37 ไฟล์: class 33 ตัว และ enum 4 ตัว รวมถึงชนิดข้อมูลที่ประกาศซ้อนภายในอีก 15 ตัว และ class ทดสอบใน `test/` อีก 4 ตัว เมธอดที่ทำงานใกล้เคียงกันถูกรวมไว้ในแถวเดียว โดยแยกเมธอดภายใน (`private`) ออกจากเมธอดที่ส่วนอื่นเรียกใช้ได้
+เอกสารนี้ครอบคลุมไฟล์ Java ใน `src/` ทั้งหมด 38 ไฟล์ มี class 34 ตัว และ enum 4 ตัว รวมถึงชนิดข้อมูลที่ประกาศซ้อนภายในอีก 17 ตัว และ class ทดสอบใน `test/` อีก 4 ตัว เมธอดที่ทำงานใกล้เคียงกันถูกรวมไว้ในแถวเดียว โดยแยกเมธอดภายใน (`private`) ออกจากเมธอดที่ส่วนอื่นเรียกใช้ได้
 
 ## 1. วิธีอ่าน Class, Subclass และ Object
 
@@ -96,6 +96,7 @@ classDiagram
 | `dungeon.swing.AsciiArt` | utility class, package-private | เก็บภาพและหน้ากากสีของ Swing | [AsciiArt.java](../src/dungeon/swing/AsciiArt.java) |
 | `dungeon.swing.ScenePalette` | utility class, package-private | คำนวณสี วัสดุ และหมอกตามระยะ | [ScenePalette.java](../src/dungeon/swing/ScenePalette.java) |
 | `dungeon.swing.UiTheme` | utility class | ฟอนต์ สี และตัวช่วยวาด UI | [UiTheme.java](../src/dungeon/swing/UiTheme.java) |
+| `dungeon.swing.SoundManager` | class implements `AutoCloseable` | เล่นเสียงพื้นหลังและเอฟเฟกต์ของ Swing | [SoundManager.java](../src/dungeon/swing/SoundManager.java) |
 
 ## 3. คลาสไอเทม: Item และ Subclass
 
@@ -379,6 +380,8 @@ Constructor ภายใน enum: `Direction(int id, int dx, int dy, String labe
 | `useSelectedInventoryItem()`, `useInventorySlot(int oneBasedSlot)` | ใช้ไอเทมที่เลือกหรือระบุช่องด้วยเลขเริ่มจาก 1 |
 | `scrollJournal(int deltaUp)` | เลื่อนประวัติ Log ภายในขอบเขต |
 | `setPauseSelectionIndex(int index)`, `activatePauseOption(int index)` | เลือก/ทำคำสั่ง Resume, Restart, Quit ในเมนูพัก |
+| `startAudio()`, `closeAudio()` | เริ่มและปิดระบบเสียงตามอายุหน้าต่างเกม |
+| `isSoundMuted()`, `getSoundVolume()`, `toggleSoundMuted()`, `adjustSoundVolume(int delta)` | อ่านและปรับเสียงผ่านเมนูพัก |
 | `restartGame()`, `requestQuit()` | เริ่มใหม่หรือเรียก callback เพื่อออกเกม |
 | `tick(double dtSeconds)`, `completeAnimations()` | อัปเดต animator และข้อความ หรือเดินแอนิเมชันจนจบ |
 | `getFrontContextHint()` | สร้าง `ContextHint` สำหรับศัตรู ประตู บันได หรือของในช่องหน้า; ถ้าไม่มีคำแนะนำคืน `null` |
@@ -395,6 +398,7 @@ Constructor ภายใน enum: `Direction(int id, int dx, int dy, String labe
 |---|---|
 | `initializeSessionState()` | ตั้งค่าเริ่ม session และล้างข้อมูล UI |
 | `handleExploreKey(...)`, `handleInventoryKey(...)`, `handleJournalKey(...)`, `handlePauseKey(...)` | แปลปุ่มตามหน้าจอ |
+| `playActionSound(ActionOutcome outcome)` | ส่งเสียงตามผลการเดิน เปิดประตู ฟันดาบ ดื่มยา และเปิดใช้สกิล |
 | `ensureCoreExploreBeforeSwitching()`, `isEndMode()` | จัดโหมด core ก่อนสลับ overlay และตรวจสถานะจบเกม |
 | `clampInventorySelection()` | ปรับ index ของกระเป๋าให้อยู่ในช่วงหลังจำนวนของเปลี่ยน |
 | `inventoryCategoryOrder(Item item)` | กำหนดลำดับหมวดไอเทมสำหรับการแสดงผล |
@@ -451,7 +455,7 @@ Constructor: `GameAnimator(Presentation presentation)` ทำงานกับ�
 
 **Nested enum `Phase`:** `IDLE`, `MOVE_STEP`, `TURN`, `BUMP`, `DOOR_UNLOCK`, `VICTORY_HOLD`, `COMBAT_WINDUP`, `COMBAT_IMPACT`, `COMBAT_ENEMY_DEATH`, `COMBAT_ENEMY_LUNGE`, `COMBAT_PLAYER_HURT` ไม่มีเมธอดที่เขียนเพิ่ม
 
-**Nested interface `BeatListener`:** กำหนด `onEnemyDefeatedBeat(ActionOutcome)`, `onPlayerCounterattackBeat(ActionOutcome)` และ `onAnimationSequenceFinished(ActionOutcome)` โดย `GameController` เป็นผู้ implement ไม่สร้างออบเจ็กต์ interface โดยตรง
+**Nested interface `BeatListener`:** กำหนด `onFootstepFinished(ActionOutcome)`, `onEnemyImpactBeat(ActionOutcome)`, `onEnemyDefeatedBeat(ActionOutcome)`, `onPlayerCounterattackBeat(ActionOutcome)` และ `onAnimationSequenceFinished(ActionOutcome)` โดย `GameController` เป็นผู้ implement เสียงเก็บของและเสียงโจมตีใช้จังหวะจาก callback เหล่านี้
 
 ### 5.7 Presentation — ข้อมูลสำหรับวาดภาพ
 
@@ -498,6 +502,7 @@ Constructor: `GameAnimator(Presentation presentation)` ทำงานกับ�
 | `paintSkills(...)`, `paintSkillList(...)`, `paintSkillResourceBar(...)` | วาดหน้า Skill กลุ่ม Active/Locked ป้าย `[NEW]` Detail ปุ่ม Unlock/Use/In Use และหลอด HP/Mana โดยไม่เปลี่ยนสถานะอ่าน Detail ระหว่างวาด |
 | `itemAccentColor(Item)`, `itemCategoryLabel(Item)`, `itemActionLabel(...)` | เลือกสี หมวดหมู่ และชื่อปุ่มตามไอเทม |
 | `paintLog(...)`, `paintPause(...)` | วาดประวัติและเมนูพัก |
+| `paintSoundControls(...)` | วาดปุ่มปิดหรือเปิดเสียง ตัวปรับระดับเสียง และป้ายเปอร์เซ็นต์ในเมนูพัก |
 | `paintVictory(...)`, `paintGameOver(...)`, `paintEndCard(...)` | วาดผลจบเกมและปุ่มเริ่มใหม่/ออก |
 | `modalRect(...)`, `isHovered(...)` | คำนวณกรอบหน้าต่างย่อยและตรวจเมาส์ชี้ |
 | `drawCenteredString(...)`, `drawClippedString(...)` | วาดข้อความกึ่งกลางหรือตัดให้พอดี |
@@ -588,6 +593,19 @@ Constructor: `SceneRenderer()` วาดฉาก ASCII แบบมีสี �
 | `wrapText(String text, FontMetrics fm, int maxWidth)` | แบ่งข้อความเป็นหลายบรรทัดตามความกว้าง |
 
 เมธอดภายใน: `loadFontResource(...)` โหลดฟอนต์จาก resource, `resolveNumberFamily()` เลือกฟอนต์ตัวเลข, `isNumberPart(...)` และ `runEnd(...)` แยกช่วงตัวเลข/ตัวอักษร และ `splitLongToken(...)` แบ่งคำที่ยาวเกินหนึ่งบรรทัด
+
+### 5.15 SoundManager — เสียงของเกม Swing
+
+`GameController` ถือออบเจ็กต์ `SoundManager` หนึ่งตัวต่อเกมที่เปิดอยู่ ระบบเสียงอ่าน WAV จาก `resources/audio/` และผสมเสียงพื้นหลังกับเอฟเฟกต์บนเธรดเสียง
+
+| Method | สิ่งที่ทำได้ |
+|---|---|
+| `start()`, `close()` | เริ่มเธรดเสียงและแจ้งให้ปิดเมื่อจบการใช้งาน |
+| `startAmbience()`, `stopAmbience()` | เริ่มเสียงวนและหยุดเสียงพื้นหลังเมื่อจบรอบ |
+| `play(Cue cue)` | เข้าคิวเสียงเอฟเฟกต์ตามเหตุการณ์ |
+| `isMuted()`, `setMuted(boolean muted)`, `getVolume()`, `setVolume(int percent)` | อ่านและปรับการปิดเสียงกับระดับเสียงช่วง 0–100 |
+
+`Cue` เป็น enum ที่ระบุไฟล์ของแต่ละเอฟเฟกต์ ส่วน `Voice` เก็บตำแหน่งตัวอย่างเสียงของเอฟเฟกต์ที่กำลังเล่น ตัวจัดการโหลดข้อมูลผ่าน `load()` และ `samples()` จากนั้น `runAudio()` และ `mix()` ส่งเสียงไปยัง Java Sound การเปลี่ยนสถานะที่ต้องหยุดเสียงค้างใช้ `cutPlayback()`
 
 ## 6. คลาสของระบบ Terminal
 
@@ -710,7 +728,7 @@ Constructor: `TerminalDisplay(PrintStream out, boolean ansiEnabled)`
 
 ## 8. ชนิดข้อมูลซ้อนภายในและ Anonymous Class
 
-### 8.1 Named nested types ทั้งหมด 15 ตัว
+### 8.1 Named nested types ทั้งหมด 17 ตัว
 
 | ชื่อเต็ม | ชนิด | เกี่ยวข้องกับอะไร |
 |---|---|---|
@@ -729,6 +747,8 @@ Constructor: `TerminalDisplay(PrintStream out, boolean ansiEnabled)`
 | `SceneRenderer.EnemyGlyphKey` | private record | key ของ cache ภาพศัตรู |
 | `SceneRenderer.WorldSprite` | private static class | ข้อมูลวัตถุที่ฉายลงจอ |
 | `SceneRenderer.EnemyLabel` | private static class | ตำแหน่งชื่อและแถบ HP ศัตรู |
+| `SoundManager.Cue` | public enum | ชนิดเสียงเอฟเฟกต์และชื่อไฟล์ WAV |
+| `SoundManager.Voice` | private static class | ข้อมูลเสียงและตำแหน่งเล่นของเอฟเฟกต์หนึ่งเสียง |
 
 Constructor และ method ของแต่ละตัวอธิบายไว้ใต้คลาสเจ้าของแล้ว nested types เหล่านี้ไม่ใช่ subclass ของคลาสเจ้าของเพียงเพราะประกาศซ้อนอยู่ภายใน
 

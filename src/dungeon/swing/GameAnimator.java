@@ -53,6 +53,8 @@ public final class GameAnimator {
     }
 
     public interface BeatListener {
+        default void onFootstepFinished(ActionOutcome outcome) { }
+        default void onEnemyImpactBeat(ActionOutcome outcome) { }
         void onEnemyDefeatedBeat(ActionOutcome outcome);
         void onPlayerCounterattackBeat(ActionOutcome outcome);
         void onAnimationSequenceFinished(ActionOutcome outcome);
@@ -476,6 +478,9 @@ public final class GameAnimator {
             presentation.cameraX = targetCamX;
             presentation.cameraY = targetCamY;
             presentation.walkBob = 0.0;
+            if (beatListener != null) {
+                beatListener.onFootstepFinished(activeOutcome);
+            }
             if (victoryPendingAfterStep) {
                 victoryPendingAfterStep = false;
                 setFloatingText("FLOOR 1 CLEAR!", COLOR_GOLD, activeOutcome.afterX, activeOutcome.afterY);
@@ -542,6 +547,9 @@ public final class GameAnimator {
                         activeOutcome.enemyX,
                         activeOutcome.enemyY
                 );
+                if (beatListener != null) {
+                    beatListener.onEnemyImpactBeat(activeOutcome);
+                }
             }
             enterPhase(Phase.COMBAT_IMPACT, COMBAT_IMPACT_DURATION);
         }
