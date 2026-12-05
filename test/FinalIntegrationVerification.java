@@ -350,9 +350,11 @@ public final class FinalIntegrationVerification {
                 assertEquals(OverlayMode.RISK_CONFIRM, qp.getController().getOverlay(), "Risk Confirm active before Q");
             } else if ("REWARD".equals(modeLabel)) {
                 assertEquals(OverlayMode.REWARD, qp.getController().getOverlay(), "Reward active before Q");
-                // Esc MUST NOT dismiss mandatory reward
+                int rewardsBefore=qp.getGame().getPendingRewardCount();
+                RewardOffer skippedOffer=qp.getGame().getActiveRewardOffer();
                 tapKey(qp, KeyEvent.VK_ESCAPE);
-                assertEquals(OverlayMode.REWARD, qp.getController().getOverlay(), "Esc cannot dismiss mandatory REWARD");
+                assertEquals(rewardsBefore-1,qp.getGame().getPendingRewardCount(),"Esc skips exactly one queued level-up reward");
+                assertTrue(skippedOffer.isClaimed()&&skippedOffer.getClaimedIndex()==-1,"Skipped reward grants no card");
             }
             tapKey(qp, KeyEvent.VK_Q);
             assertTrue(qp.getController().isQuitRequested(), "Q sets quitRequested from " + modeLabel);
@@ -427,7 +429,7 @@ public final class FinalIntegrationVerification {
 
     private static void verifyAllPlayableReviewScenariosAndRobustResets() {
         // CLI/Swing argument parsing for --scenario & --list-scenarios
-        assertEquals(9, ReviewScenarios.getAll().size(), "8 deterministic review scenarios registered");
+        assertEquals(10, ReviewScenarios.getAll().size(), "10 deterministic review scenarios registered");
         assertTrue(ReviewScenarios.formatScenarioList().contains(ReviewScenarios.REWARD_RARITIES_QUEUE),
                 "Scenario list prints reward-rarities-queue");
         assertTrue(SwingMain.createGameFromArgs(new String[]{"--list-scenarios"}) == null,
@@ -481,7 +483,7 @@ public final class FinalIntegrationVerification {
         assertEquals(GameMode.REWARD, gChests.getMode(), "Opening front chest enters REWARD");
         assertEquals(ChestType.EQUIPMENT, gChests.getMap().getChestAt(6, 2).getRevealedType(), "Front chest reveals Equipment");
         claimFirstCard(gChests);
-        assertTrue(gChests.getMap().getChestAt(6, 2).isClaimed(), "Front chest claimed");
+        assertTrue(gChests.getMap().getChestAt(6,2)==null,"Collected front chest removed");
         gChests.reset();
         assertTrue(gChests.getMap().getChestAt(6, 2).isUnopened()
                         && gChests.getMap().getChestAt(6, 2).getRevealedType() == null,

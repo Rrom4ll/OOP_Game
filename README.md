@@ -17,7 +17,7 @@
 .\release\Play.cmd --scenario tactical-loadout
 ```
 
-หรือใช้ `scripts/test/Verify.ps1` สร้าง `game.jar`, `release/` พร้อม runtime และรัน 15 suites แบบ fail-fast Root Build.ps1 ยังเป็นคำสั่งเดิม ส่วน implementation อยู่ `scripts/build/`
+หรือใช้ `scripts/test/Verify.ps1` สร้าง `game.jar`, `release/` พร้อม runtime และรัน 16 suites แบบ fail-fast Root Build.ps1 ยังเป็นคำสั่งเดิม ส่วน implementation อยู่ `scripts/build/`
 
 ## กติกาปัจจุบัน
 
@@ -60,3 +60,5 @@
 `--fixed-map` และ review map-small/medium/large เป็น fixture สามประตูที่จบด่านเพื่อรักษา regression เดิม Normal Play เป็น endless พร้อม pool ใหม่; Terminal fallback เปิดผ่าน `Play.cmd --cli --plain`
 
 เสียง: มี ambience และ effects ตาม animation beats, ปรับเสียง/Mute ใน Pause ได้; เปิดหีบใช้ door.wav เมื่อไม่มี chest-open.wav สกิลใหม่ใช้ magic cue เดิมร่วมกัน ดู resources/audio/README.md
+
+รุ่นถัดจาก 2ecd7fb: ปุ่ม 1–4 ใช้สกิลบนหน้าเกม, กระเป๋าเริ่ม 3/3/5 ซ้อนของใช้ 3 ไม่รวมของสวม/กุญแจ, Capacity cards อยู่ Status และโตได้เรื่อย ๆ; Esc ข้ามเลเวลอัปหรือเก็บชุดการ์ดหีบไว้กลับมาเลือก หีบที่รับแล้วหายและเดินผ่านได้

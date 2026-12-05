@@ -41,3 +41,11 @@ The duplicate-surge scenario has a focused Surge-only registry.
 Font: Pixelify Sans (SIL OFL), license OFL.txt. Numeric text uses system bold monospace.
 Audio: Esc Pause -> M mute/unmute; Left/Right adjust volume. Skills [1-4] preserved.
 New magic skills share the existing surge.wav; chest-open falls back to door.wav.
+
+NEW: 1-4 casts the corresponding skill in the game; E + 1-4 assigns the selected learned skill.
+Inventory uses mouse/arrows + Enter, not digit shortcuts; X asks before permanent discard.
+Reserve bags start Weapons 3 / Armor 3 / Consumables 5; equipped gear and keys are exempt.
+Identical consumables stack 3 per slot. Status capacity cards increase these bags without a gameplay cap.
+Esc skips the current level-up offer; chest offers remain stored for later, without rerolling.
+Collected chests disappear and their tile is walkable.
+ReviewScenarios -> Skill Hotkeys & Full Bags (inventory-capacity) tests these rules directly.

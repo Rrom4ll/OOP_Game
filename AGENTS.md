@@ -19,8 +19,8 @@ See `docs/PHASE_PLAN.md`, `docs/PLAYTEST_GUIDE.md`, `docs/ROGUELIKE_PROPOSAL.md`
 - Keep main stable. One active phase at a time on its own `codex/` branch. Candidate integration uses `codex/roguelike-integration`.
 - Latest user instruction (5 December 2026) explicitly authorizes **continuing all remaining phases autonomously until finished**. This overrides the older per-phase WAITING_FOR_USER_TEST gates in the planning documents. Review and run appropriate checks each phase, then merge verified work into integration and proceed without waiting for manual acceptance. Manual user tests remain unperformed until actually reported. Complete the final release and publish the finished integration normally, without force pushes.
 - The 6 December 2026 approved endless-progression plan supersedes the former Surge-only pool restriction: see `docs/ENDLESS_PLAN.md` and `docs/GAME_DESIGN.md`. Keep catalogs extensible, chest hoarding allowed, and the same non-compounding half-base duplicate rule.
-- Active branch is `codex/endless-progression`, isolated from main. Preserve teammate `feat/dark-fantasy-audio` (initially `b49e026`); never reset/rebase/force-push teammate branches or silently merge the unfinished audio work. Keep shared Swing file edits localized and document integration seams.
-- The user explicitly authorized merging the reviewed audio commit on `origin/main` (`4eab0cf`) into Endless on 6 December 2026. Preserve skill hotkeys 1–4, run the combined checks and export a new packet. **Do not update or merge into main**: the user will handle main themselves. Keep the original teammate branch intact.
+- Current feature work is on `codex/skill-inventory-ui`, based on published main `2ecd7fb`; the earlier Endless work is already promoted. Preserve teammate `feat/dark-fantasy-audio` (initially `b49e026`); never reset/rebase/force-push teammate branches or silently merge the unfinished audio work. Keep shared Swing file edits localized and document integration seams.
+- The user explicitly authorized merging the reviewed audio commit on `origin/main` (`4eab0cf`) into Endless on 6 December 2026. Preserve skill hotkeys 1–4, run the combined checks and export a new packet. The user subsequently authorized promoting the finished candidate to main; `2ecd7fb` was fast-forwarded and its main CI passed. Keep the original teammate branch intact.
 - Keep the existing team branches; never force push. Unused phase branches may need a fast-forward to the latest accepted integration state before work starts.
 - A branch or plan existing is not proof that its feature is implemented. Distinguish automated verification from manual user acceptance.
 - Preserve prior playtest folders. Each packet includes launchers/runtime, TEST-THIS.txt, RESULT.txt and BUILD-INFO with code commit, JAR hash and actual check results. User should not need Java or Git commands to play.
@@ -28,3 +28,13 @@ See `docs/PHASE_PLAN.md`, `docs/PLAYTEST_GUIDE.md`, `docs/ROGUELIKE_PROPOSAL.md`
 ## Conversation
 
 While the user is answering design questions, preserve partial answers and do not settle unanswered details yourself. If they say they are still typing or ask you to wait, do not jump ahead with a completed analysis or start dependent work.
+
+## Current UI / inventory decisions (6 December 2026)
+
+- Skill keys 1–4 cast on the game screen; in E they assign the selected learned skill. Show actual key + short Ready/Active/CD/No mana/No target state.
+- Separate reserve capacities start Weapon 3 / Armor 3 / Consumable 5. Equipped gear and keys do not use slots. Identical class/artId/rarity/power consumables stack three per slot. No gameplay ceiling on capacity upgrades.
+- Capacity cards are Status rewards in level-up and green Status chests: weapon, armor, consumable, all categories. All-category card is Rare+; per-rarity increments 1/2/3/4 are provisional balance settings.
+- Replace a spare/full stack only after confirmation, or leave the incoming reward. X discard is permanent and requires confirmation; keys and worn gear cannot be discarded.
+- Inventory numbers restart within each category and are presentation only; no digit shortcuts in the Swing inventory. Rarity is a one-pixel outline following each letter of the item name, never a small rectangular label frame.
+- Esc skips the current level-up offer permanently. Esc leaves a chest offer stored on that chest, preserving cards/reveals/selection and paid curse; reopening only inspects, later collection pays one turn. An already-paid opening phase completes once when claiming or leaving. Collected chests are removed and their tile becomes walkable.
+- Preserve older portable packets; run all 16 suites and export a new candidate. Manual user approval/visual balance remains distinct from automated checks.

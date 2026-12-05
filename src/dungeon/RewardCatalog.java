@@ -72,7 +72,11 @@ public final class RewardCatalog {
             BASE_ATK,
             BASE_DEF,
             EXP_BONUS,
-            new SkillSlotRewardDefinition()
+            new SkillSlotRewardDefinition(),
+            new CapacityRewardDefinition(InventoryPolicy.Category.WEAPON),
+            new CapacityRewardDefinition(InventoryPolicy.Category.ARMOR),
+            new CapacityRewardDefinition(InventoryPolicy.Category.CONSUMABLE),
+            new CapacityRewardDefinition(null)
     );
 
     private static final List<RewardDefinition> EQUIPMENT_POOL = buildEquipmentPool();

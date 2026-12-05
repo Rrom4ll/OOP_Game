@@ -1,7 +1,7 @@
 > ส่วนเพิ่ม Endless (6 ธันวาคม 2026): RarityPolicy, LevelRarityPolicy, ConfiguredRarityPolicy; FloorPlan, RunFloorFactory, FloorValidator; SkillLoadout, SkillSlotRewardDefinition, TacticalSkill; WeaponTrait, EnemyArchetype, EnemyCatalog, RoleBehavior; Antidote/Bomb; RoleAsciiArt (Swing only). รายละเอียดความสัมพันธ์ปัจจุบันอยู่ [PROJECT_PLAN](PROJECT_PLAN.md) และกติกาอยู่ [GAME_DESIGN](GAME_DESIGN.md) รายการคลาสฐาน P7 ด้านล่างยังมีอยู่ แต่ข้อความจำนวน pool/จบด่านเดิมไม่ใช่กติกาปัจจุบัน
 # Class, Interface, Enum และ Object ของเกม The Sunken Ward
 
-อัปเดต 5 ธันวาคม 2026 — อ้างอิงโค้ดจริงของรุ่นส่งมอบ **Swing v2 — Floor 1: The Sunken Ward (Phases 0–7)** รวมทั้ง Terminal fallback พร้อมส่วนเพิ่ม Endless และชุดทดสอบ 15 suites
+อัปเดต 5 ธันวาคม 2026 — อ้างอิงโค้ดจริงของรุ่นส่งมอบ **Swing v2 — Floor 1: The Sunken Ward (Phases 0–7)** รวมทั้ง Terminal fallback พร้อมส่วนเพิ่ม Endless และชุดทดสอบ 16 suites
 
 ## 1. แผนภาพ OOP ความสัมพันธ์หลัก (Mermaid)
 
@@ -163,3 +163,17 @@ classDiagram
 | Item / ItemDefinition | artId คงที่ ไม่อิงชื่อ/rarity/iLv |
 | ItemArtCatalog / ItemArtPainter | โหลดภาพ ASCII 16 แบบจาก resources/art/items และวาด portrait จริง |
 | ItemArtSeedSizeVerification | floor corpus 3,000, code round-trip 10,000, unique rendered portraits/held poses และ preview/browse read-only |
+
+### กระเป๋าและปุ่มสกิล — iteration หลัง main 2ecd7fb
+
+| คลาส | หน้าที่ |
+|---|---|
+| InventoryPolicy | จัด category/stack/used slots/fit จาก identity และค่าความแรงของไอเทม |
+| Player | เก็บ capacity เริ่ม 3/3/5 ต่อรอบ เพิ่มได้เรื่อย ๆ และ commit replacement แบบ atomic |
+| InventoryDecision | ถือ source item/stack ระหว่างรอยืนยัน รับใหม่/เปลี่ยน/ทิ้ง โดยยังไม่ลบของ |
+| CapacityRewardDefinition | Status cards เพิ่มความจุอาวุธ เกราะ ของใช้ หรือทุกประเภท |
+| SkillStatusView | คีย์จริงและ Ready/Active/CD/No mana/No target อ่านอย่างเดียวจาก core |
+| InventoryChoiceRenderer | รายการสำรองที่เปลี่ยนได้และยืนยันถาวร; เมาส์/ล้อ/ลูกศร/Enter/Esc |
+| InventoryCapacityVerification / SkillInventoryUiVerification | ชุดตรวจที่ 16 รวมธุรกรรม/เทิร์น/รีเซ็ต/Escหีบและปุ่มจริง พร้อมภาพ UI |
+
+Game เก็บ offer ที่ออกจากหน้าหีบไว้ใน Chest; จบแล้วเอา chest ออกจาก DungeonMap เพื่อคืนช่องเดิน ไม่สร้างสถานะ GameMode ใหม่เพื่อรอเปลี่ยนของ ใช้ InventoryDecision และ OverlayMode.INVENTORY_CHOICE คุมการรับคำสั่งแทน

@@ -415,7 +415,8 @@ public final class ChestVerification {
         tapKey(panel, KeyEvent.VK_2);
         tapKey(panel, KeyEvent.VK_3);
         RewardCard c0 = offer.getRevealedCard(0);
-        assertTrue(c0 instanceof StatusRewardCard, "Status chest reuses Phase 1 StatusRewardCard");
+        assertEquals(dungeon.RewardCategory.STATUS,c0.getCategory(),"Status chest includes stat and capacity rewards");
+        int beforeCapacity=p.getInventoryCapacity(dungeon.InventoryPolicy.Category.WEAPON)+p.getInventoryCapacity(dungeon.InventoryPolicy.Category.ARMOR)+p.getInventoryCapacity(dungeon.InventoryPolicy.Category.CONSUMABLE);
         int beforeMaxHp = p.getMaxHp(), beforeHp = p.getHp(), beforeMaxMana = p.getMaxMana();
         int beforeMana = p.getMana(), beforeAtk = p.getBaseAttack(), beforeDef = p.getBaseDefense();
         int beforeExpBonus = p.getExpBonusPercent();
@@ -428,7 +429,8 @@ public final class ChestVerification {
         assertTrue(
                 p.getMaxHp() != beforeMaxHp || p.getHp() != beforeHp || p.getMaxMana() != beforeMaxMana
                         || p.getMana() != beforeMana || p.getBaseAttack() != beforeAtk
-                        || p.getBaseDefense() != beforeDef || p.getExpBonusPercent() != beforeExpBonus,
+                        || p.getBaseDefense() != beforeDef || p.getExpBonusPercent() != beforeExpBonus
+                        || beforeCapacity!=p.getInventoryCapacity(dungeon.InventoryPolicy.Category.WEAPON)+p.getInventoryCapacity(dungeon.InventoryPolicy.Category.ARMOR)+p.getInventoryCapacity(dungeon.InventoryPolicy.Category.CONSUMABLE),
                 "Status chest applied exact Phase 1 status effect"
         );
     }
@@ -476,7 +478,7 @@ public final class ChestVerification {
         }
 
         // Blocked keys during chest REWARD cannot move or cancel
-        for (int vk : new int[]{KeyEvent.VK_W, KeyEvent.VK_A, KeyEvent.VK_D, KeyEvent.VK_I, KeyEvent.VK_E, KeyEvent.VK_ESCAPE}) {
+        for (int vk : new int[]{KeyEvent.VK_W, KeyEvent.VK_A, KeyEvent.VK_D, KeyEvent.VK_I, KeyEvent.VK_E}) {
             fireKeyPress(p1, vk);
             fireKeyRelease(p1, vk);
             assertEquals(OverlayMode.REWARD, p1.getController().getOverlay(), "Cannot escape chest reward via key " + vk);
@@ -486,15 +488,14 @@ public final class ChestVerification {
         tapKey(p1, KeyEvent.VK_1);
         tapKey(p1, KeyEvent.VK_ENTER);
         int invAfterClaim = g1.getPlayer().getInventory().size();
-        Chest claimedChest = g1.getMap().getChestAt(5, 21);
-        assertEquals(Chest.State.CLAIMED, claimedChest.getState(), "Chest is CLAIMED");
+        assertTrue(g1.getMap().getChestAt(5,21)==null,"Collected chest removed from map");
 
         // Pressing W or OPEN again on claimed chest does NOTHING (cannot re-open or duplicate)
         tapKey(p1, KeyEvent.VK_W);
         assertEquals(GameMode.EXPLORE, g1.getMode(), "Empty chest cannot reopen into REWARD");
         assertEquals(OverlayMode.NONE, p1.getController().getOverlay(), "No overlay on empty chest");
         assertEquals(invAfterClaim, g1.getPlayer().getInventory().size(), "No duplicate item from empty chest");
-        assertEquals(4, g1.getPlayer().getX(), "Player does not walk onto claimed chest tile");
+        assertEquals(5, g1.getPlayer().getX(), "Player walks onto collected chest tile");
         g1.handleCommand("OPEN");
         assertEquals(GameMode.EXPLORE, g1.getMode(), "OPEN command on empty chest stays in EXPLORE");
 

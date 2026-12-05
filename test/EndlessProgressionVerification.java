@@ -197,6 +197,7 @@ public final class EndlessProgressionVerification {
             Player p=game.getPlayer();p.addBaseAttack(1000);p.addBaseDefense(1000);p.increaseMaxHp(10000);p.heal(10000);
             int commands=0;
             while(game.getFloorNumber()<11&&p.isAlive()&&commands++<15000) {
+                if(game.getInventoryDecision()!=null) { game.handleCommand("DECLINE");continue; }
                 if(game.getMode()==GameMode.REWARD) {
                     RewardOffer offer=game.getActiveRewardOffer();
                     for(int i=0;i<offer.getCardCount();i++)game.handleCommand("REVEAL "+(i+1));

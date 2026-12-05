@@ -69,3 +69,13 @@ FloorPlan เป็นเจ้าของน้ำหนัก lock prefix/ค
 - ใช้ช่องว่างนอก silhouette เป็นโปร่งใส ภายในเป็นพื้นมืด; # โลหะ, =/+ ทอง, % ด้ามไม้/หนัง, : น้ำยา, */@ ไฮไลต์ ศิลปะเป็นต้นฉบับใน repo ไม่ต้องดาวน์โหลดภาพ
 - RunFloorFactory เลือก CompactFloorGenerator ที่ F1–2 และ preset ของ ProceduralDungeonGenerator ที่ F3–4/F5–8/F9+; explicit forced preset ยังคงไว้สำหรับ review
 - SeedCode รับผิดชอบแปลง/อ่านรหัส; อย่าใช้ hash ตัดรหัสเพื่อแสดง เพราะจะกลับมาเล่นซ้ำไม่ได้ ใช้ Game.getSeedCode() ใน UI; getSeed() ใช้ภายในและ state dump เท่านั้น
+
+## กระเป๋าและสถานะสกิล
+
+InventoryPolicy เป็นแหล่งเดียวของ category/row/stack/used slots/fits; capacity อยู่ที่ Player ต่อรอบเพิ่มผ่าน CapacityRewardDefinition (Status) ถ้าเพิ่มของใช้ใหม่ให้กำหนด semantic stack identity ใน sameStack และ artId เสมอ ห้ามใช้ชื่อแสดงผลเป็น stack key และห้ามนับอุปกรณ์ที่สวม/กุญแจ
+
+เส้นทางรับไอเทมต้องใช้ canAddItem/addItem ที่คืนผล และตรวจผลก่อนลบ source; หีบใช้ RewardOffer เพื่อรับ/แทนเพียงครั้งเดียว InventoryDecision เก็บ identity ของ source และรอ explicit confirmation ขยายระบบผ่าน class นี้ อย่าลบของก่อนถามหรือเขียนของลง Player ตรงจาก Swing
+
+SkillStatusView อ่านจาก Game.getSkillTargets และสถานะ Player ไม่จำลองเทิร์น ไม่ยิง CAST เพื่อทดสอบว่าใช้ได้หรือไม่ HUD กับหน้า E ใช้ helper เดียวกัน การเพิ่มสกิลที่มี effect active แบบใหม่ต้องอัปเดตการอ่านสถานะนั้นด้วย
+
+หีบที่เปิดแต่ยังไม่รับเก็บ offer ใน Chest; ห้ามสร้างใหม่ใน reopen ดึงชุดเดิมพร้อม reveal/selection ออกมา หีบที่ claimed ลบจาก DungeonMap และ reset สร้างจาก pristine factory เท่านั้น

@@ -166,6 +166,7 @@ public final class GamePanel extends JPanel {
         bindLetterKey(im, am, KeyEvent.VK_Q, "Q");
         bindLetterKey(im, am, KeyEvent.VK_Y, "Y");
         bindLetterKey(im, am, KeyEvent.VK_N, "N");
+        bindLetterKey(im, am, KeyEvent.VK_X, "X");
 
         for (int d = 0; d <= 9; d++) {
             String keyId = Integer.toString(d);
@@ -255,6 +256,8 @@ public final class GamePanel extends JPanel {
                 if (ov == OverlayMode.JOURNAL) {
                     controller.scrollJournal(rot < 0 ? 3 : -3);
                     repaint();
+                } else if(ov==OverlayMode.INVENTORY_CHOICE) {
+                    controller.selectInventoryReplacement(controller.getInventoryChoiceIndex()+(rot>0?1:-1));repaint();
                 } else if (ov == OverlayMode.INVENTORY) {
                     controller.moveInventorySelection(rot > 0 ? 1 : -1);
                     repaint();
@@ -296,8 +299,10 @@ public final class GamePanel extends JPanel {
         }
     }
 
+    private int skillStripHeight() { return controller.getGame().getPlayer().getEquippedSkillIds().isEmpty()?0:38; }
+
     public Rectangle computeSceneViewport(int w, int h) {
-        int sceneH = Math.max(120, h - TOP_BAR_HEIGHT - BOTTOM_HUD_HEIGHT);
+        int sceneH = Math.max(120, h - TOP_BAR_HEIGHT - BOTTOM_HUD_HEIGHT - skillStripHeight());
         return new Rectangle(0, TOP_BAR_HEIGHT, Math.max(200, w), sceneH);
     }
 
@@ -535,8 +540,33 @@ public final class GamePanel extends JPanel {
 
     // ==================== BOTTOM HUD ====================
 
+    private void paintSkillStrip(Graphics2D g,int w,int top) {
+        Player p=controller.getGame().getPlayer();
+        List<String> ids=p.getEquippedSkillIds();
+        if(ids.isEmpty()) return;
+        g.setColor(UiTheme.BG_BAR);g.fillRect(0,top,w,38);
+        int cellWidth=Math.min(248,(w-24-8*(ids.size()-1))/ids.size());
+        int left=(w-(cellWidth+8)*ids.size()+8)/2;
+        for(int i=0;i<ids.size();i++) {
+            dungeon.Skill skill=p.findSkillById(ids.get(i));
+            SkillStatusView.Status status=SkillStatusView.status(controller.getGame(),skill);
+            Color color=SkillStatusView.color(status);
+            Rectangle box=new Rectangle(left+i*(cellWidth+8),top+3,cellWidth,32);
+            UiTheme.drawBox(g,box,UiTheme.BG_PANE,color);
+            g.setColor(UiTheme.TEXT_PRIMARY);g.setFont(UiTheme.FONT_PIXEL_BODY_BOLD);
+            UiTheme.drawText(g,"["+(i+1)+"]",box.x+7,box.y+22);
+            g.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
+            int stateW=UiTheme.textWidth(g.getFontMetrics(),status.text());
+            drawFittedText(g,skill.getName(),box.x+42,box.y+22,box.width-54-stateW);
+            g.setColor(color);UiTheme.drawText(g,status.text(),box.x+box.width-stateW-7,box.y+22);
+            final int slot=i;
+            if(controller.getOverlay()==OverlayMode.NONE && status.usable()) hitRegions.add(new OverlayRenderer.HitRegion(box,()->controller.activateSkillSlot(slot),null));
+        }
+    }
+
     private void paintBottomHud(Graphics2D g2, int w, int h) {
         int y0 = h - BOTTOM_HUD_HEIGHT;
+        paintSkillStrip(g2,w,y0-skillStripHeight());
         g2.setColor(UiTheme.BG_BAR);
         g2.fillRect(0, y0, w, BOTTOM_HUD_HEIGHT);
         g2.setColor(UiTheme.BORDER_STRONG);

@@ -1,3 +1,15 @@
+# รอบสกิล / กระเป๋า / Esc หีบ — 6 ธันวาคม 2026
+
+Feature branch codex/skill-inventory-ui ต่อจาก main 2ecd7fb ระบบใหม่และข้อตกลงดู GAME_DESIGN / ENDLESS_PLAN; ผลสุดท้ายของ commit และ JAR ดู BUILD-INFO ใน packet
+
+เพิ่มชุดตรวจที่ 16 InventoryCapacityVerification พร้อม SkillInventoryUiVerification: ตรวจ 3/3/5, stack 3, atomic replace, discard confirmation, key/equipped exemptions, no-ceiling capacity cards/persistence/reset, Esc reward behavior, curse payment once, consumed chest removal/passable tile และ hotkeys/status ที่ใช้จริง ภาพตรวจ 1024/1440 อยู่ build/skill-inventory-previews
+
+Antigravity Claude CLI ทำงานได้ในรอบนี้และ authored SkillStatusView / InventoryPolicy รวมทั้ง review การกลับมารับหีบ; มี regression ตรวจเสียชีวิตในเทิร์นรับของพร้อมคิวเลเวลค้าง; Codex integrate/review/tests/docs/Git/package ไม่มีการคุมจอ การทดสอบอัตโนมัติและ CI ไม่แทนการยอมรับความสวย/สมดุลจากผู้ใช้
+
+---
+
+## ประวัติก่อน iteration นี้
+
 # ภาพไอเทม / ขนาดแมพ / Seed — 6 ธันวาคม 2026
 
 งานต่อบน codex/endless-progression หลังรวมเสียงของเพื่อนที่ 9349830; main ยังให้ผู้ใช้อัปเดตเอง

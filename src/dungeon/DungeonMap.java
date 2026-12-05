@@ -503,6 +503,8 @@ public class DungeonMap {
         return null;
     }
 
+    void removeClaimedChest(Chest chest) { if(chest!=null && chest.isClaimed()) chests.remove(chest); }
+
     public List<Chest> getChests() {
         return Collections.unmodifiableList(chests);
     }

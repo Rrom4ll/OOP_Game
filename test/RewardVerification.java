@@ -183,7 +183,7 @@ public final class RewardVerification {
     // =========================================================================
 
     private static void verifyCatalogFilteringAndNoInfiniteLoop() {
-        assertEquals(8, RewardCatalog.getStatusDefinitions().size(), "Seven status definitions plus skill slot card");
+        assertEquals(12, RewardCatalog.getStatusDefinitions().size(), "Seven stats, skill slot and four capacity definitions");
         assertEquals(8, RewardCatalog.getDefinitions(RewardCategory.EQUIPMENT).size(),
                 "Equipment reward pool uses ONLY existing Iron Sword and Leather Armor");
         assertEquals(6, RewardCatalog.getDefinitions(RewardCategory.SKILL).size(),
@@ -580,7 +580,7 @@ public final class RewardVerification {
 
         // Gameplay & menu keys frozen while REWARD overlay active (cannot escape/cancel)
         for (int vk : new int[]{KeyEvent.VK_W, KeyEvent.VK_A, KeyEvent.VK_D,
-                KeyEvent.VK_I, KeyEvent.VK_M, KeyEvent.VK_E, KeyEvent.VK_F3, KeyEvent.VK_ESCAPE}) {
+                KeyEvent.VK_I, KeyEvent.VK_M, KeyEvent.VK_E, KeyEvent.VK_F3}) {
             fireKeyPress(panel, vk);
             fireKeyRelease(panel, vk);
             assertEquals(OverlayMode.REWARD, ctrl.getOverlay(), "Key " + vk + " cannot dismiss REWARD overlay");

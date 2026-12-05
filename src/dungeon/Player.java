@@ -68,6 +68,28 @@ public class Player {
     private Weapon equippedWeapon;
     private Armor equippedArmor;
     private final ArrayList<Item> inventory;
+    private final int[] inventoryCapacity = {3, 3, 5};
+    private boolean inventoryLimited = true;
+    public boolean isInventoryLimited() { return inventoryLimited; }
+    /** Only the explicit content-gallery review scenario bypasses storage limits. */
+    void allowInventoryGallery() { inventoryLimited = false; }
+    public int getInventoryCapacity(InventoryPolicy.Category category) {
+        return category == InventoryPolicy.Category.KEY ? Integer.MAX_VALUE : inventoryCapacity[category.ordinal()];
+    }
+    void increaseInventoryCapacity(InventoryPolicy.Category category, int amount) {
+        if(amount<=0 || category==InventoryPolicy.Category.KEY) return;
+        inventoryCapacity[category.ordinal()] = (int)Math.min(Integer.MAX_VALUE,(long)getInventoryCapacity(category)+amount);
+    }
+    public boolean canAddItem(Item item) { return item!=null && !inventory.contains(item) && InventoryPolicy.canAdd(this,item); }
+    boolean replaceItems(List<Item> outgoing,Item incoming) {
+        if(incoming==null || outgoing==null || outgoing.isEmpty()) return false;
+        ArrayList<Item> staged=new ArrayList<>(inventory);
+        for(Item item:outgoing) if(item instanceof KeyItem || item==equippedWeapon || item==equippedArmor
+                || InventoryPolicy.category(item)!=InventoryPolicy.category(incoming) || !staged.remove(item)) return false;
+        staged.add(incoming);
+        if(!InventoryPolicy.fits(this,staged,equippedWeapon,equippedArmor)) return false;
+        inventory.clear();inventory.addAll(staged);return true;
+    }
 
     public Player(int startX, int startY, Direction startDirection) {
         this(startX, startY, startDirection, RewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY, new Random(0L));
@@ -501,22 +523,26 @@ public class Player {
         return Collections.unmodifiableList(inventory);
     }
 
-    public void addItem(Item item) {
-        if (item != null) {
-            inventory.add(item);
-        }
+    public boolean addItem(Item item) {
+        if (!canAddItem(item)) return false;
+        inventory.add(item);
+        return true;
     }
 
     public boolean removeItem(Item item) {
         return inventory.remove(item);
     }
 
-    public void equipWeapon(Weapon weapon) {
+    public boolean equipWeapon(Weapon weapon) {
+        if(!InventoryPolicy.fits(this,inventory,weapon,equippedArmor)) return false;
         this.equippedWeapon = weapon;
+        return true;
     }
 
-    public void equipArmor(Armor armor) {
+    public boolean equipArmor(Armor armor) {
+        if(!InventoryPolicy.fits(this,inventory,equippedWeapon,armor)) return false;
         this.equippedArmor = armor;
+        return true;
     }
 
     public int takeDamage(int rawDamage) {

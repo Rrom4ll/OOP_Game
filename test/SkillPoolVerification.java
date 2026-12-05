@@ -534,7 +534,7 @@ public final class SkillPoolVerification {
             clickCenter(panel, confirm.bounds);
 
             assertEquals(OverlayMode.NONE, ctrl.getOverlay(), type + " chest overlay closes on mouse Confirm");
-            assertEquals(Chest.State.CLAIMED, game.getMap().getChestAt(5, 21).getState(), type + " chest marked CLAIMED");
+            assertTrue(game.getMap().getChestAt(5,21)==null,type+" collected chest removed");
         }
     }
 

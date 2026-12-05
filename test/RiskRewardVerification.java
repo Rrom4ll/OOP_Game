@@ -551,7 +551,7 @@ public final class RiskRewardVerification {
         tapKey(pEq, KeyEvent.VK_1);
         tapKey(pEq, KeyEvent.VK_ENTER);
         assertEquals(GameMode.EXPLORE, gEq.getMode(), "Claiming cursed reward returns to EXPLORE");
-        assertEquals(Chest.State.CLAIMED, gEq.getMap().getChestAt(4, 2).getState(), "Cursed chest marked CLAIMED");
+        assertTrue(gEq.getMap().getChestAt(4,2)==null,"Collected cursed chest removed");
         assertEquals(16, gEq.getPlayer().getHp(), "Claiming never double-charges HP");
 
         // NO DOUBLE CHARGE: pressing W or OPEN or CONFIRM again on claimed cursed chest charges 0 HP & 0 turns!
@@ -560,7 +560,7 @@ public final class RiskRewardVerification {
         gEq.handleCommand("OPEN");
         gEq.handleCommand("CONFIRM");
         assertEquals(16, gEq.getPlayer().getHp(), "Re-interacting claimed cursed chest never double-charges HP");
-        assertEquals(wtAfter, gEq.getWorldTurn(), "Re-interacting claimed cursed chest consumes 0 world turns");
+        assertEquals(wtAfter+1, gEq.getWorldTurn(), "Walking into collected chest tile costs one movement turn");
         assertEquals(GameMode.EXPLORE, gEq.getMode(), "Claimed cursed chest stays in EXPLORE");
 
         // NO DEATH BYPASS: HP == 4 cannot pay -4 HP Blood Seal (would be lethal!)
@@ -768,7 +768,7 @@ public final class RiskRewardVerification {
                 } else if (card instanceof SkillRewardCard) {
                     assertTrue(SkillCatalog.getAll().stream().anyMatch(s -> s.getName().equals(card.getTitle())), "Skill card in catalog");
                 } else {
-                    assertTrue(card instanceof StatusRewardCard, "Only existing 3 categories allowed");
+                    assertTrue(card.getCategory()==dungeon.RewardCategory.STATUS && RewardCatalog.findById(card.getDefinitionId())!=null,"Status card belongs to current catalog");
                 }
                 int ord = card.getRarity().ordinal();
                 totalOrdSum += ord;
@@ -967,8 +967,8 @@ public final class RiskRewardVerification {
         tapKey(panel, KeyEvent.VK_3);
         tapKey(panel, KeyEvent.VK_1);
         tapKey(panel, KeyEvent.VK_ENTER);
-        assertEquals(Chest.State.CLAIMED, g.getMap().getChestAt(4, 2).getState(), "Cursed chest claimed before reset");
-        assertTrue(g.getMap().getChestAt(4, 2).isCursePaid(), "Curse paid before reset");
+        assertTrue(g.getMap().getChestAt(4,2)==null,"Cursed chest removed before reset");
+        assertEquals(16,g.getPlayer().getHp(),"Curse paid once before reset");
 
         // Trigger permadeath (HP -> 0) and restart via R!
         g.getPlayer().takeDamage(999);

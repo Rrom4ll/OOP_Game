@@ -366,6 +366,8 @@ public final class ActionOutcome {
             }
         }
 
+        boolean inventoryTransaction=game.getInventoryDecision()!=null || normalized.equals("TAKE") || normalized.startsWith("DROP ");
+
         // Execute core command EXACTLY ONCE.
         boolean stillRunning = game.handleCommand(rawCommand);
 
@@ -479,7 +481,7 @@ public final class ActionOutcome {
         }
 
         // Inventory slot use
-        if (beforeMode == GameMode.INVENTORY && inventorySlotItem != null) {
+        if (beforeMode == GameMode.INVENTORY && inventorySlotItem != null || inventoryTransaction) {
             int healed = Math.max(0, (afterHp + enemyTurnDamage) - beforeHp);
             boolean consumed = afterInvSize < beforeInvSize;
             boolean weaponChanged = afterWeapon != beforeWeapon;

@@ -55,10 +55,12 @@ public final class ReviewScenarios {
     public static final String MAP_SMALL = "map-small";
     public static final String MAP_MEDIUM = "map-medium";
     public static final String MAP_LARGE = "map-large";
+    public static final String INVENTORY_CAPACITY="inventory-capacity";
     public static final String TACTICAL_LOADOUT = "tactical-loadout";
     private static final SkillRegistry SURGE_REVIEW = new SkillRegistry(List.of(SkillCatalog.SURGE), List.of());
 
     private static final List<ScenarioDescriptor> DESCRIPTORS = List.of(
+            new ScenarioDescriptor(INVENTORY_CAPACITY,"Skill Hotkeys & Full Bags","Four skill keys, full category bags, replacement/discard and capacity-card Status chest.",7202L),
             new ScenarioDescriptor(
                     REWARD_RARITIES_QUEUE,
                     "Card Rarities & Level Queue",
@@ -147,6 +149,8 @@ public final class ReviewScenarios {
         }
         long seed = SeedCode.normalize(seedOverride != null ? seedOverride : desc.getDefaultSeed());
         switch (desc.getId()) {
+            case INVENTORY_CAPACITY:
+                return buildInventoryCapacity(desc,seed);
             case TACTICAL_LOADOUT:
                 return buildTacticalLoadout(desc, seed);
             case REWARD_RARITIES_QUEUE:
@@ -185,6 +189,30 @@ public final class ReviewScenarios {
     // Scenario Builders (authoritative Game/Reward/AI rules, zero invented pool)
     // =========================================================================
 
+    private static Game buildInventoryCapacity(ScenarioDescriptor desc,long seed) {
+        String[] rows={"#############","#...........#","#...........#","#...........#","#...........#","#...........#","#...........#","#...........#","#############"};
+        Item[][] items=new Item[9][13];
+        items[5][6]=EquipmentCatalog.AXE.createItem(RewardRarity.RARE);
+        items[6][7]=new ManaPotion("Mana Potion",'?',12);
+        items[6][5]=EquipmentCatalog.CLOTH.createItem(RewardRarity.EPIC);
+        DungeonMap map=DungeonMap.createScenarioMap(rows,6,6,Direction.NORTH,11,7,items,List.of(),List.of(),
+                List.of(new Chest("full_bag_gear",6,4,ChestType.EQUIPMENT),new Chest("capacity_status",10,5,ChestType.STATUS)));
+        return Game.createPlayableScenario(desc.getId(),desc.getTitle(),seed,null,map,true,6,6,Direction.NORTH,
+                RewardConfig.DEFAULT,RiskRewardConfig.DEFAULT,SkillCatalog.DEFAULT_REGISTRY,EnemyAiConfig.DEFAULT,game->{
+                    Player p=game.getPlayer();p.increaseMaxMana(30);p.restoreMana(30);
+                    Weapon spear=(Weapon)EquipmentCatalog.SPEAR.createItem(RewardRarity.NORMAL);p.addItem(spear);p.equipWeapon(spear);
+                    Armor armor=(Armor)EquipmentCatalog.LEATHER_ARMOR.createItem(RewardRarity.NORMAL);p.addItem(armor);p.equipArmor(armor);
+                    for(ItemDefinition d:List.of(EquipmentCatalog.IRON_SWORD,EquipmentCatalog.DAGGER,EquipmentCatalog.AXE,
+                            EquipmentCatalog.CLOTH,EquipmentCatalog.LEATHER_ARMOR,EquipmentCatalog.PLATE)) p.addItem(d.createItem(RewardRarity.NORMAL));
+                    for(int n=0;n<3;n++) {
+                        p.addItem(new Potion("Healing Potion",'!',10));p.addItem(new ManaPotion("Mana Potion",'?',8));
+                        p.addItem(new ManaPotion("Small Mana Potion",'?',4));p.addItem(new Antidote());p.addItem(new Bomb());
+                    }
+                    for(int n=0;n<3;n++) p.unlockSkillSlot();
+                    for(Skill skill:SkillCatalog.getAll()) p.acquireOrUpgradeSkillFromChest(skill,RewardRarity.NORMAL,skill.getAttackBonus());
+                });
+    }
+
     private static Game buildTacticalLoadout(ScenarioDescriptor desc, long seed) {
         String[] rows = {"#############","#...........#","#...........#","#...........#","#...........#","#...........#","#...........#","#...........#","#############"};
         List<Enemy> enemies = List.of(
@@ -196,6 +224,7 @@ public final class ReviewScenarios {
         return Game.createPlayableScenario(desc.getId(), desc.getTitle(), seed, null, map, true, 6, 6, Direction.NORTH,
                 RewardConfig.DEFAULT, RiskRewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY, EnemyAiConfig.DEFAULT, game -> {
                     Player p = game.getPlayer();
+                    p.allowInventoryGallery();
                     p.increaseMaxHp(20); p.heal(20); p.increaseMaxMana(30); p.restoreMana(30);
                     for (Skill skill : SkillCatalog.getAll()) p.acquireOrUpgradeSkillFromChest(skill, RewardRarity.NORMAL, skill.getAttackBonus());
                     for (int i=0;i<3;i++) new SkillSlotRewardDefinition().createCard(RewardRarity.RARE, RewardConfig.DEFAULT).apply(p);

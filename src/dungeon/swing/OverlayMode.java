@@ -9,6 +9,7 @@ public enum OverlayMode {
     REWARD,
     SKILLS,
     INVENTORY,
+    INVENTORY_CHOICE,
     MAP,
     JOURNAL,
     PAUSE,

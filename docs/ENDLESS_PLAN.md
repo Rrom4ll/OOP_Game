@@ -35,3 +35,9 @@ Use stable domain art IDs and original ASCII resources for all 16 current items;
 Antigravity Claude CLI was attempted for scoped sprite authoring in this phase, but returned no code; its log reports not logged in, followed by print timeout. Codex completed authorized implementation and checks. No GUI control or model substitution. Keep old packets, export a new candidate, leave main to the user.
 
 Follow-up UI feedback: remove equipment comparison/Equip vs box, duplicate category tags and repeated instructions. Equipment cards retain rarity, name, larger art, ATK/DEF and selection; portrait/stat/footer occupy separate regions.
+
+## Skill/inventory iteration after main promotion
+
+Main 2ecd7fb was promoted at the user's explicit request and its CI passed. New work is isolated on codex/skill-inventory-ui. Accepted scope: four visible skill hotkeys with real cast state; display-only category numbering; glyph-shaped rarity outlines; bounded category bags starting 3/3/5 with three-per-slot consumables and free equipped/key storage; unbounded per-run capacity cards in Status; atomic spare/stack replacement and confirmed permanent discard; Esc skips the current level-up offer or stores chest rewards unchanged; consumed chests disappear and stop blocking movement.
+
+Antigravity Claude CLI authored SkillStatusView and InventoryPolicy with scoped prompts. Codex reviewed/integrated the code, owns Game transactions, UI, regressions, docs and release. The 16th suite exercises full bags, functional stack identity, atomic failure, one-turn effects, persistent growth/death reset, card/chest dismissal, curse non-repayment and actual skill inputs/statuses. Existing fixtures are updated for intentional user-visible rule changes, not to weaken production capacity checks. Explicit tactical gallery alone bypasses bag limits to show all content; inventory-capacity is a playable limited-bag review scenario.

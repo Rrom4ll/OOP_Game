@@ -82,14 +82,19 @@ public final class EquipmentRewardCard extends RewardCard {
         }
     }
 
+    public Item createItem() { return itemDefinition.createItem(getRarity(),itemLevel); }
+
+    String receipt(Item created) {
+        return "Received ["+getRarity().getLabel()+"] "+created.getName()+" ("+created.getSummary()+").";
+    }
+
     @Override
     String apply(Player player) {
         if (player == null || !player.isAlive()) {
             return "Cannot claim equipment while defeated.";
         }
-        Item created = itemDefinition.createItem(getRarity(), itemLevel);
-        player.addItem(created);
-        return "Received [" + getRarity().getLabel() + "] " + created.getName()
-                + " (" + created.getSummary() + "). Open Inventory (I) to equip.";
+        Item created=createItem();
+        if(!player.addItem(created)) return "Inventory full.";
+        return receipt(created);
     }
 }

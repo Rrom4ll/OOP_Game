@@ -12,7 +12,7 @@ scripts/build/       Build.ps1 ตัวจริง (root Build.ps1 เป็�
 scripts/launch/      ต้นฉบับ launchers; build คัดลอกไป release แบบ flat
 scripts/test/        ทางเข้า Verify All
 scripts/playtest/    ส่งออก packet ใหม่พร้อม runtime / TEST-THIS / RESULT / BUILD-INFO
- test/               14 verification suites + focused fixtures + win-route
+ test/               16 verification suites + focused fixtures + win-route
  docs/               กติกา/คู่มือปัจจุบัน
  docs/history/       เอกสาร P7 ก่อนเปลี่ยนเป็น endless (ไม่ใช่ spec ปัจจุบัน)
  build/ release/ supervision/   ผลสร้างและ CLI logs, ไม่ commit

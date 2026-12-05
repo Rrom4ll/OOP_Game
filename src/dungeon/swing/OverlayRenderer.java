@@ -20,6 +20,7 @@ import dungeon.SkillProgress;
 import dungeon.Weapon;
 
 import java.awt.Color;
+import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Point;
@@ -81,6 +82,9 @@ public final class OverlayRenderer {
                 break;
             case SKILLS:
                 paintSkills(g2, width, height, controller, hoverPoint, hitRegions);
+                break;
+            case INVENTORY_CHOICE:
+                new InventoryChoiceRenderer().paint(g2,width,height,controller,hoverPoint,hitRegions);
                 break;
             case INVENTORY:
                 paintInventory(g2, width, height, controller, hoverPoint, hitRegions);
@@ -317,7 +321,7 @@ public final class OverlayRenderer {
 
             g2.setFont(UiTheme.FONT_PIXEL_TITLE);
             g2.setColor(accent);
-            drawClippedString(g2, item.getName(), rightPane.x + 16, rightPane.y + 62, rightPane.width - 32);
+            paintItemName(g2,item,new Rectangle(rightPane.x+16,rightPane.y+38,rightPane.width-32,32),UiTheme.FONT_PIXEL_TITLE);
 
             g2.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
             g2.setColor(UiTheme.TEXT_SECONDARY);
@@ -343,15 +347,20 @@ public final class OverlayRenderer {
                 dy+=24;
             }
 
-            String btnLabel = itemActionLabel(item, p, selected + 1);
+            String btnLabel = itemActionLabel(item, p);
             Rectangle actionBtn = new Rectangle(
                     rightPane.x + 16,
                     rightPane.y + rightPane.height - 56,
-                    rightPane.width - 32,
+                    rightPane.width - 136,
                     42
             );
             UiTheme.drawFlatButton(g2, actionBtn, btnLabel, isHovered(actionBtn, hover), false, accent, UiTheme.FONT_PIXEL_MED);
             hits.add(new HitRegion(actionBtn, controller::useSelectedInventoryItem, null));
+            Rectangle discard=new Rectangle(actionBtn.x+actionBtn.width+8,actionBtn.y,96,42);
+            boolean disposable=!(item instanceof KeyItem) && item!=p.getEquippedWeapon() && item!=p.getEquippedArmor();
+            UiTheme.drawFlatButton(g2,discard,"[X] Discard",isHovered(discard,hover),false,
+                    disposable?UiTheme.ACCENT_RED:UiTheme.TEXT_MUTED,UiTheme.FONT_PIXEL_SMALL);
+            if(disposable) hits.add(new HitRegion(discard,controller::discardSelectedInventoryItem,null));
         } else {
             g2.setFont(UiTheme.FONT_PIXEL_BODY);
             g2.setColor(UiTheme.TEXT_MUTED);
@@ -373,7 +382,7 @@ public final class OverlayRenderer {
         }
         g2.setFont(UiTheme.FONT_PIXEL_SMALL);
         g2.setColor(UiTheme.TEXT_MUTED);
-        drawClippedString(g2, "Up/Down Select  |  1-9 Use  |  Enter Use  |  0 / Esc Back",
+        drawClippedString(g2, "Up/Down Select  |  Enter Use  |  Esc Back",
                 card.x + 20, card.y + card.height - 14, card.width - 40);
     }
 
@@ -383,12 +392,14 @@ public final class OverlayRenderer {
         List<Item> items = player.getInventory();
         List<Integer> order = controller.getInventoryDisplayOrder();
         int selected = controller.getSelectedInventoryIndex();
-        String[] categories = {"Weapon", "Armor", "Potion", "Key", "Item"};
+        var rows=dungeon.InventoryPolicy.rows(player);
+        String[] categories = {"Weapon", "Armor", "Consumable", "Key"};
         Color[] accents = {UiTheme.ACCENT_SILVER, UiTheme.ACCENT_CYAN, UiTheme.ACCENT_GREEN,
-                UiTheme.ACCENT_GOLD, UiTheme.TEXT_PRIMARY};
+                UiTheme.ACCENT_GOLD};
         int[] counts = new int[categories.length];
         int[] headerTops = new int[categories.length];
         int[] itemTops = new int[items.size()];
+        int[] displayNumbers = new int[items.size()];
         int rowH = 34;
         int contentHeight = 0;
 
@@ -397,11 +408,12 @@ public final class OverlayRenderer {
                 if (categories[category].equals(itemCategoryLabel(items.get(index)))) counts[category]++;
             }
             // Keep the four standard categories visible even when empty.
-            if (category == 4 && counts[category] == 0) continue;
             headerTops[category] = contentHeight;
             contentHeight += 28;
+            int ordinal=0;
             for (int index : order) {
                 if (categories[category].equals(itemCategoryLabel(items.get(index)))) {
+                    displayNumbers[index]=++ordinal;
                     itemTops[index] = contentHeight;
                     contentHeight += rowH + 4;
                 }
@@ -422,11 +434,14 @@ public final class OverlayRenderer {
         try {
             listG.clip(listArea);
             for (int category = 0; category < categories.length; category++) {
-                if (category == 4 && counts[category] == 0) continue;
-                int headerY = listArea.y + headerTops[category] - scroll;
+                    int headerY = listArea.y + headerTops[category] - scroll;
                 listG.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
                 listG.setColor(accents[category]);
-                UiTheme.drawText(listG, categories[category] + " (" + counts[category] + ")",
+                var storageType=dungeon.InventoryPolicy.Category.values()[category];
+                String count=player.isInventoryLimited() && storageType!=dungeon.InventoryPolicy.Category.KEY
+                        ? dungeon.InventoryPolicy.usedSlots(player,storageType)+"/"+player.getInventoryCapacity(storageType)
+                        : ""+counts[category];
+                UiTheme.drawText(listG, categories[category] + " (" + count + ")",
                         listArea.x + 4, headerY + 18);
                 if (counts[category] == 0) {
                     listG.setFont(UiTheme.FONT_PIXEL_SMALL);
@@ -455,17 +470,18 @@ public final class OverlayRenderer {
                 int baseline = row.y + (row.height - fm.getHeight()) / 2 + fm.getAscent();
                 listG.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
                 listG.setColor(UiTheme.TEXT_SECONDARY);
-                UiTheme.drawText(listG, (index + 1) + ".", row.x + 10, baseline);
+                UiTheme.drawText(listG, displayNumbers[index] + ".", row.x + 10, baseline);
 
                 boolean equipped = player.getEquippedWeapon() == item || player.getEquippedArmor() == item;
+                int stackCount=rows.stream().filter(r->r.inventoryIndex()==index).findFirst().orElseThrow().members().size();
                 listG.setFont(UiTheme.FONT_PIXEL_BODY_BOLD);
                 listG.setColor(itemAccentColor(item));
-                String displayName = (item instanceof Weapon || item instanceof Armor)
-                        && item.getRarity() != RewardRarity.NORMAL
-                        ? item.getName() + " [" + item.getRarity().getLabel() + "]"
-                        : item.getName();
-                drawClippedString(listG, displayName, row.x + 34, baseline,
-                        row.width - 38 - (equipped ? 42 : 10));
+                paintItemName(listG,item,new Rectangle(row.x+32,row.y+4,
+                        Math.max(20,row.width-42-(equipped?42:0)-(stackCount>1?40:0)),26),UiTheme.FONT_PIXEL_BODY_BOLD);
+                if(stackCount>1) {
+                    listG.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);listG.setColor(UiTheme.TEXT_SECONDARY);
+                    UiTheme.drawText(listG,"x"+stackCount,row.x+row.width-36,baseline);
+                }
                 if (equipped) {
                     listG.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
                     listG.setColor(UiTheme.ACCENT_CYAN);
@@ -489,6 +505,20 @@ public final class OverlayRenderer {
             g2.setColor(UiTheme.TEXT_MUTED);
             UiTheme.drawText(g2, "Up/Down / Wheel to scroll", pane.x + 14, pane.y + pane.height - 10);
         }
+    }
+
+    static void paintItemName(Graphics2D g,Item item,Rectangle area,Font font) {
+        g.setFont(UiTheme.pixelFont(font.getSize2D()));
+        FontMetrics fm=g.getFontMetrics();
+        int baseline=area.y+(area.height-fm.getHeight())/2+fm.getAscent();
+        // A one-pixel glyph outline follows each letter, including holes and separated words.
+        // Reserve two pixels for the outline so it never bleeds into the row number or stack count.
+        g.setColor(RewardOverlayRenderer.rarityBorderColor(item.getRarity()));
+        for(int dy=-1;dy<=1;dy++) for(int dx=-1;dx<=1;dx++) {
+            if(dx!=0 || dy!=0) drawClippedString(g,item.getName(),area.x+2+dx,baseline+dy,area.width-4);
+        }
+        g.setColor(item.getRarity()==RewardRarity.NORMAL?new Color(0x26364A):UiTheme.TEXT_PRIMARY);
+        drawClippedString(g,item.getName(),area.x+2,baseline,area.width-4);
     }
 
     private static Color itemAccentColor(Item item) {
@@ -522,39 +552,39 @@ public final class OverlayRenderer {
             return "Armor";
         }
         if (item instanceof Potion || item instanceof ManaPotion) {
-            return "Potion";
+            return "Consumable";
         }
         if (item instanceof KeyItem) {
             return "Key";
         }
-        return "Item";
+        return "Consumable";
     }
 
-    private static String itemActionLabel(Item item, Player p, int slotNum) {
+    private static String itemActionLabel(Item item, Player p) {
         if (item instanceof Weapon) {
             return (p.getEquippedWeapon() == item)
-                    ? "Unequip [" + slotNum + "]"
-                    : "Equip [" + slotNum + "]";
+                    ? "Unequip"
+                    : "Equip";
         }
         if (item instanceof Armor) {
             return (p.getEquippedArmor() == item)
-                    ? "Unequip [" + slotNum + "]"
-                    : "Equip [" + slotNum + "]";
+                    ? "Unequip"
+                    : "Equip";
         }
         if (item instanceof ManaPotion) {
             return (p.getMana() >= p.getMaxMana())
-                    ? "Mana Full [" + slotNum + "]"
-                    : "Drink [" + slotNum + "]";
+                    ? "Mana Full"
+                    : "Drink";
         }
         if (item instanceof Potion) {
             return (p.getHp() >= p.getMaxHp())
-                    ? "HP Full [" + slotNum + "]"
-                    : "Drink [" + slotNum + "]";
+                    ? "HP Full"
+                    : "Drink";
         }
         if (item instanceof KeyItem) {
-            return "Inspect [" + slotNum + "]";
+            return "Inspect";
         }
-        return "Use [" + slotNum + "]";
+        return "Use";
     }
 
     // ==================== SKILLS OVERLAY (E) ====================
@@ -577,7 +607,7 @@ public final class OverlayRenderer {
                 UiTheme.BORDER_STRONG, UiTheme.FONT_PIXEL_SMALL_BOLD);
         hits.add(new HitRegion(back, controller::closeOverlay, null));
 
-        Rectangle stats = new Rectangle(card.x + 28, card.y + 74, card.width - 56, 146);
+        Rectangle stats = new Rectangle(card.x + 28, card.y + 74, card.width - 56, 190);
         UiTheme.drawBox(g2, stats, UiTheme.BG_CARD, UiTheme.BORDER_SUBTLE);
         g2.setFont(UiTheme.FONT_PIXEL_BODY_BOLD);
         g2.setColor(UiTheme.TEXT_PRIMARY);
@@ -586,31 +616,36 @@ public final class OverlayRenderer {
         UiTheme.drawText(g2, "ATK " + attack + "    DEF " + player.getDefense(), stats.x + 20, stats.y + 32);
         g2.setColor(UiTheme.TEXT_SECONDARY);
         UiTheme.drawText(g2, "WP " + animator.getDisplayedWishdomPoints(player), stats.x + 20, stats.y + 62);
-        String slotText = "Slots " + player.getEquippedSkillIds().size() + "/" + player.getSkillCapacity();
-        UiTheme.drawText(g2, slotText, stats.x + stats.width / 2, stats.y + 30);
-        int slotWidth = (stats.width / 2 - 20) / player.getSkillCapacity();
-        for (int i = 0; i < player.getSkillCapacity(); i++) {
-            final int slot = i;
-            String label = "[" + (i + 1) + "] " + (i < player.getEquippedSkillIds().size()
-                    ? player.findSkillById(player.getEquippedSkillIds().get(i)).getName() : "Empty");
-            Rectangle target = new Rectangle(stats.x + stats.width / 2 + i * slotWidth, stats.y + 40, slotWidth - 4, 30);
-            g2.setFont(UiTheme.FONT_PIXEL_SMALL);
-            g2.setColor(UiTheme.ACCENT_CYAN);
-            drawClippedString(g2, label, target.x + 2, target.y + 21, target.width - 4);
-            hits.add(new HitRegion(target, () -> controller.equipSelectedSkill(slot), null));
+        int slots=player.getSkillCapacity();
+        int slotWidth=(stats.width-40-8*(slots-1))/slots;
+        for(int i=0;i<slots;i++) {
+            final int slot=i;
+            Skill skill=i<player.getEquippedSkillIds().size()
+                    ? player.findSkillById(player.getEquippedSkillIds().get(i)):null;
+            Rectangle target=new Rectangle(stats.x+20+i*(slotWidth+8),stats.y+76,slotWidth,48);
+            Color color=skill==null?UiTheme.TEXT_MUTED:SkillStatusView.color(SkillStatusView.status(controller.getGame(),skill));
+            UiTheme.drawBox(g2,target,UiTheme.BG_PANE,color);
+            g2.setFont(UiTheme.FONT_PIXEL_BODY_BOLD);g2.setColor(UiTheme.TEXT_PRIMARY);
+            UiTheme.drawText(g2,"["+(i+1)+"]",target.x+8,target.y+22);
+            g2.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
+            drawClippedString(g2,skill==null?"Empty":skill.getName(),target.x+48,target.y+20,target.width-56);
+            g2.setFont(UiTheme.FONT_PIXEL_SMALL);g2.setColor(color);
+            drawClippedString(g2,skill==null?"":SkillStatusView.status(controller.getGame(),skill).text(),
+                    target.x+48,target.y+40,target.width-56);
+            hits.add(new HitRegion(target,()->controller.equipSelectedSkill(slot),null));
         }
         int barGap = 24;
         int barW = (stats.width - 40 - barGap) / 2;
-        paintSkillResourceBar(g2, stats.x + 20, stats.y + 94, barW, "HP",
+        paintSkillResourceBar(g2, stats.x + 20, stats.y + 148, barW, "HP",
                 animator.getDisplayedHp(player), animator.getDisplayedMaxHp(player),
                 UiTheme.ACCENT_RED, UiTheme.ACCENT_RED_DARK);
-        paintSkillResourceBar(g2, stats.x + 20 + barW + barGap, stats.y + 94, barW, "Mana",
+        paintSkillResourceBar(g2, stats.x + 20 + barW + barGap, stats.y + 148, barW, "Mana",
                 animator.getDisplayedMana(player), animator.getDisplayedMaxMana(player),
                 UiTheme.MANA_WHITE, UiTheme.MANA_TRACK);
 
-        int bodyY = card.y + 246;
+        int bodyY = card.y + 278;
         int paneW = (card.width - 80) / 2;
-        int bodyH = card.height - 294;
+        int bodyH = card.height - 326;
         Rectangle left = new Rectangle(card.x + 28, bodyY, paneW, bodyH);
         Rectangle right = new Rectangle(left.x + left.width + 24, bodyY, paneW, bodyH);
         UiTheme.drawBox(g2, left, UiTheme.BG_CARD, UiTheme.BORDER_SUBTLE);
@@ -619,7 +654,7 @@ public final class OverlayRenderer {
 
         g2.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
         g2.setColor(UiTheme.TEXT_SECONDARY);
-        UiTheme.drawText(g2, "Detail", right.x + 20, right.y + 29);
+
         Skill selected = controller.getSelectedSkill();
         if (selected == null || !player.canSeeSkill(selected)) {
             g2.setFont(UiTheme.FONT_PIXEL_BODY);
@@ -634,39 +669,32 @@ public final class OverlayRenderer {
         } else {
             boolean learned = player.hasLearnedSkill(selected);
             SkillProgress progress = player.getSkillProgress(selected);
-            String title = (learned && progress != null && progress.getRank() > 1)
+            int assignedKey=SkillStatusView.key(player,selected);
+            String title = (assignedKey>0?"["+assignedKey+"] ":"") + ((learned && progress != null && progress.getRank() > 1)
                     ? selected.getName() + " (Rank " + progress.getRank() + ")"
-                    : selected.getName();
+                    : selected.getName());
             g2.setFont(UiTheme.FONT_PIXEL_TITLE);
             g2.setColor(UiTheme.ACCENT_SILVER);
-            drawClippedString(g2, title, right.x + 20, right.y + 68, right.width - 40);
+            drawClippedString(g2, title, right.x + 20, right.y + 54, right.width - 40);
             g2.setColor(UiTheme.BORDER_SUBTLE);
-            g2.drawLine(right.x + 20, right.y + 84, right.x + right.width - 20, right.y + 84);
+            g2.drawLine(right.x + 20, right.y + 66, right.x + right.width - 20, right.y + 66);
             g2.setFont(UiTheme.FONT_PIXEL_BODY);
             g2.setColor(UiTheme.TEXT_PRIMARY);
-            int textY = right.y + 114;
+            int textY = right.y + 94;
             for (String line : UiTheme.wrapText(player.getSkillDescription(selected), g2.getFontMetrics(), right.width - 40)) {
                 if (textY > right.y + right.height - 104) break;
                 UiTheme.drawText(g2, line, right.x + 20, textY);
                 textY += 24;
             }
 
-            boolean equipped = player.isSkillEquipped(selected);
-            boolean inUse = learned && (!(selected instanceof dungeon.TacticalSkill) && player.getPendingAttackBonus() > 0
-                    || selected == dungeon.SkillCatalog.BRACE && player.getBracePower() > 0);
-            boolean threatBlocked = !learned && controller.getGame().isInClosePursuitOrAdjacentThreat();
-            boolean affordable = learned ? player.getMana() >= player.getSkillManaCost(selected)
-                    : player.getWishdomPoints() >= selected.getWpCost();
-            boolean enabled = (!learned || equipped) && !inUse && !threatBlocked && affordable && !animator.isInputLocked();
-            String cost = learned
-                    ? player.getSkillManaCost(selected) + " Mana  |  +" + player.getSkillPowerDisplay(selected) + " " + selected.getPowerLabel()
-                    : selected.getWpCost() + " WP";
-            String action = inUse ? "In Use" : (threatBlocked ? "Threat nearby" : (learned ? "Use" : "Unlock"));
-            if (learned && !equipped) action = "Choose slot above [1-4]";
-            if (learned && player.getSkillCooldown(selected, controller.getGame().getWorldTurn()) > 0) {
-                action = "Cooldown " + player.getSkillCooldown(selected, controller.getGame().getWorldTurn()); enabled = false;
-            }
-            if (!inUse && !threatBlocked && !affordable && (!learned || equipped)) action = learned ? "Not enough Mana" : "Not enough WP";
+            SkillStatusView.Status skillStatus=SkillStatusView.status(controller.getGame(),selected);
+            boolean threatBlocked=!learned && controller.getGame().isInClosePursuitOrAdjacentThreat();
+            boolean enabled=(learned?skillStatus.usable():!threatBlocked && player.getWishdomPoints()>=selected.getWpCost())
+                    && !animator.isInputLocked();
+            String cost=learned?player.getSkillManaCost(selected)+" Mana  |  +"+player.getSkillPowerDisplay(selected)+" "+selected.getPowerLabel():selected.getWpCost()+" WP";
+            String action=learned?(skillStatus.usable()?"Use ["+assignedKey+"]":skillStatus.text())
+                    :threatBlocked?"Threat nearby":player.getWishdomPoints()<selected.getWpCost()?"Not enough WP":"Unlock";
+            if(learned && assignedKey==0) action="Choose slot above";
             g2.setFont(UiTheme.FONT_PIXEL_BODY);
             g2.setColor(UiTheme.TEXT_SECONDARY);
             UiTheme.drawText(g2, cost, right.x + 20, right.y + right.height - 80);
@@ -752,7 +780,13 @@ public final class OverlayRenderer {
                 SkillProgress prog = player.getSkillProgress(skill);
                 String rankTag = (prog != null && prog.getRank() > 1) ? " (R" + prog.getRank() + ")" : "";
                 String label = skill.getName() + rankTag + (!player.hasViewedSkill(skill) ? " [NEW]" : "");
-                drawClippedString(listG, label, row.x + 10, row.y + 23, row.width - 20);
+                int key=SkillStatusView.key(player,skill);
+                drawClippedString(listG,label,row.x+10,row.y+23,row.width-20-(key>0?44:0));
+                if(key>0) {
+                    listG.setFont(UiTheme.FONT_PIXEL_BODY_BOLD);
+                    listG.setColor(UiTheme.ACCENT_CYAN);
+                    UiTheme.drawText(listG,"["+key+"]",row.x+row.width-40,row.y+23);
+                }
                 hits.add(new HitRegion(visible, () -> controller.selectSkill(skill.getId()), null));
             }
         } finally {

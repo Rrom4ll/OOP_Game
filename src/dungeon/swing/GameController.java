@@ -59,6 +59,8 @@ public final class GameController implements GameAnimator.BeatListener {
 
     private OverlayMode overlay = OverlayMode.NONE;
     private int selectedInventoryIndex = 0;
+    private int inventoryChoiceIndex;
+    private dungeon.InventoryDecision shownInventoryDecision;
     private int pauseSelectionIndex = 0;
     private int journalScrollFromBottom = 0;
     private String lastInventoryFeedback = "";
@@ -256,12 +258,16 @@ public final class GameController implements GameAnimator.BeatListener {
             return handleRewardKey(keyId);
         }
 
+        if(overlay==OverlayMode.INVENTORY_CHOICE) return handleInventoryChoiceKey(keyId);
+
         if ("E".equals(keyId) && !isEndMode() && !isMandatoryRewardActive() && !isMandatoryRiskPromptActive()) {
             toggleOverlay(OverlayMode.SKILLS);
             return true;
         }
 
         switch (overlay) {
+            case INVENTORY_CHOICE:
+                return handleInventoryChoiceKey(keyId);
             case RISK_CONFIRM:
                 return handleRiskConfirmKey(keyId);
             case REWARD:
@@ -357,6 +363,7 @@ public final class GameController implements GameAnimator.BeatListener {
     }
 
     private boolean handleRewardKey(String keyId) {
+        if("ESCAPE".equals(keyId)) { executeCoreAction("DISMISS");return true; }
         if ("1".equals(keyId) || "2".equals(keyId) || "3".equals(keyId)) {
             return interactRewardCard(keyId.charAt(0) - '1');
         }
@@ -435,8 +442,19 @@ public final class GameController implements GameAnimator.BeatListener {
         return outcome != null && outcome.claimedRewardCard != null;
     }
 
+    public boolean activateSkillSlot(int slot) {
+        if(overlay!=OverlayMode.NONE || animator.isInputLocked()) return false;
+        var ids=game.getPlayer().getEquippedSkillIds();
+        if(slot<0 || slot>=ids.size()) return false;
+        executeCoreAction("CAST "+ids.get(slot));return true;
+    }
+
     private boolean handleExploreKey(String keyId) {
+        if(keyId.matches("[1-4]")) return activateSkillSlot(Integer.parseInt(keyId)-1);
         switch (keyId) {
+            case "ENTER":
+                executeCoreAction("TAKE");
+                return true;
             case "W":
             case "A":
             case "D":
@@ -460,6 +478,7 @@ public final class GameController implements GameAnimator.BeatListener {
     }
 
     private boolean handleInventoryKey(String keyId) {
+        if("X".equals(keyId)) { discardSelectedInventoryItem();return true; }
         if ("I".equals(keyId)) {
             toggleOverlay(OverlayMode.INVENTORY);
             return true;
@@ -478,11 +497,6 @@ public final class GameController implements GameAnimator.BeatListener {
         }
         if ("ENTER".equals(keyId) || "SPACE".equals(keyId)) {
             useSelectedInventoryItem();
-            return true;
-        }
-        if (keyId.length() == 1 && keyId.charAt(0) >= '1' && keyId.charAt(0) <= '9') {
-            int slot = keyId.charAt(0) - '0';
-            useInventorySlot(slot);
             return true;
         }
         return false;
@@ -609,6 +623,7 @@ public final class GameController implements GameAnimator.BeatListener {
     }
 
     public void openSkills() {
+        if(game.getInventoryDecision()!=null) return;
         if (animator.isInputLocked() || isEndMode() || isMandatoryRewardActive() || isMandatoryRiskPromptActive()) return;
         ensureCoreExploreBeforeSwitching();
         overlay = OverlayMode.SKILLS;
@@ -678,6 +693,7 @@ public final class GameController implements GameAnimator.BeatListener {
     }
 
     public void openInventory() {
+        if(game.getInventoryDecision()!=null) return;
         if (animator.isInputLocked() || isEndMode() || isMandatoryRewardActive() || isMandatoryRiskPromptActive()) {
             return;
         }
@@ -694,6 +710,7 @@ public final class GameController implements GameAnimator.BeatListener {
     }
 
     public void openMap() {
+        if(game.getInventoryDecision()!=null) return;
         if (animator.isInputLocked() || isEndMode() || isMandatoryRewardActive() || isMandatoryRiskPromptActive()) {
             return;
         }
@@ -706,6 +723,7 @@ public final class GameController implements GameAnimator.BeatListener {
     }
 
     public void openJournal() {
+        if(game.getInventoryDecision()!=null) return;
         if (animator.isInputLocked() || isEndMode() || isMandatoryRewardActive() || isMandatoryRiskPromptActive()) {
             return;
         }
@@ -716,6 +734,7 @@ public final class GameController implements GameAnimator.BeatListener {
     }
 
     public void openPause() {
+        if(game.getInventoryDecision()!=null) return;
         if (animator.isInputLocked() || isEndMode() || isMandatoryRewardActive() || isMandatoryRiskPromptActive()) {
             return;
         }
@@ -766,21 +785,9 @@ public final class GameController implements GameAnimator.BeatListener {
 
     /** Original inventory indices in the same category order used by the item list. */
     public List<Integer> getInventoryDisplayOrder() {
-        List<Item> inv = game.getPlayer().getInventory();
-        List<Integer> order = new ArrayList<>();
-        for (int i = 0; i < inv.size(); i++) {
-            order.add(i);
-        }
-        order.sort((a, b) -> Integer.compare(inventoryCategoryOrder(inv.get(a)), inventoryCategoryOrder(inv.get(b))));
+        List<Integer> order=new ArrayList<>();
+        for(dungeon.InventoryPolicy.Row row:dungeon.InventoryPolicy.rows(game.getPlayer())) order.add(row.inventoryIndex());
         return order;
-    }
-
-    private static int inventoryCategoryOrder(Item item) {
-        if (item instanceof Weapon) return 0;
-        if (item instanceof Armor) return 1;
-        if (item instanceof Potion || item instanceof ManaPotion) return 2;
-        if (item instanceof KeyItem) return 3;
-        return 4;
     }
 
     public void moveInventorySelection(int delta) {
@@ -833,6 +840,40 @@ public final class GameController implements GameAnimator.BeatListener {
         } else if (selectedInventoryIndex < 0) {
             selectedInventoryIndex = 0;
         }
+    }
+
+    public void discardSelectedInventoryItem() {
+        if(overlay!=OverlayMode.INVENTORY || animator.isInputLocked() || game.getPlayer().getInventory().isEmpty()) return;
+        executeCoreAction("DROP "+(getSelectedInventoryIndex()+1));
+    }
+    public List<dungeon.InventoryPolicy.Row> getInventoryReplacementRows() {
+        var decision=game.getInventoryDecision();
+        return decision==null?List.of():dungeon.InventoryPolicy.replacementRows(game.getPlayer(),decision.item());
+    }
+    public int getInventoryChoiceIndex() { return inventoryChoiceIndex; }
+    public void selectInventoryReplacement(int index) {
+        inventoryChoiceIndex=Math.max(0,Math.min(Math.max(0,getInventoryReplacementRows().size()-1),index));
+    }
+    public void declineInventoryChoice() {
+        if(!animator.isInputLocked()) executeCoreAction("DECLINE");
+    }
+    public void confirmInventoryChoice() {
+        if(animator.isInputLocked()) return;
+        var decision=game.getInventoryDecision();if(decision==null) return;
+        if(decision.kind()==dungeon.InventoryDecision.Kind.DISCARD) executeCoreAction("CONFIRM");
+        else {
+            var rows=getInventoryReplacementRows();
+            if(!rows.isEmpty()) executeCoreAction("REPLACE "+(rows.get(Math.min(inventoryChoiceIndex,rows.size()-1)).inventoryIndex()+1));
+        }
+        clampInventorySelection();
+    }
+    private boolean handleInventoryChoiceKey(String key) {
+        if("ESCAPE".equals(key) || "N".equals(key)) { declineInventoryChoice();return true; }
+        if("UP".equals(key) || "DOWN".equals(key)) {
+            selectInventoryReplacement(inventoryChoiceIndex+(key.equals("UP")?-1:1));return true;
+        }
+        if("ENTER".equals(key) || "Y".equals(key)) { confirmInventoryChoice();return true; }
+        return false;
     }
 
     public void scrollJournal(int deltaUp) {
@@ -893,6 +934,9 @@ public final class GameController implements GameAnimator.BeatListener {
         }
 
         animator.startOutcome(outcome, game);
+        if(overlay==OverlayMode.INVENTORY_CHOICE && game.getInventoryDecision()==null) {
+            overlay=game.getMode()==GameMode.INVENTORY?OverlayMode.INVENTORY:OverlayMode.NONE;
+        }
         playActionSound(outcome);
         if (overlay == OverlayMode.REWARD && game.getMode() != GameMode.REWARD) {
             overlay = OverlayMode.NONE;
@@ -1216,6 +1260,11 @@ public final class GameController implements GameAnimator.BeatListener {
                 return;
             }
         }
+        if(game.getInventoryDecision()!=null) {
+            if(shownInventoryDecision!=game.getInventoryDecision()) { shownInventoryDecision=game.getInventoryDecision();inventoryChoiceIndex=0; }
+            overlay=OverlayMode.INVENTORY_CHOICE;return;
+        }
+        if(overlay==OverlayMode.INVENTORY_CHOICE) overlay=game.getMode()==GameMode.INVENTORY?OverlayMode.INVENTORY:OverlayMode.NONE;
         if (game.isRiskPromptActive()) {
             overlay = OverlayMode.RISK_CONFIRM;
             rewardUiState.reset();
@@ -1366,8 +1415,8 @@ public final class GameController implements GameAnimator.BeatListener {
                 );
             }
             return new ContextHint(
-                    "Empty Chest",
-                    "Already looted",
+                    "Opened Chest",
+                    "[W] View stored rewards",
                     UiTheme.TEXT_MUTED
             );
         }
@@ -1384,6 +1433,8 @@ public final class GameController implements GameAnimator.BeatListener {
             );
         }
 
+        dungeon.Item ground=map.getFloorItemAt(player.getX(),player.getY());
+        if(ground!=null) return new ContextHint(ground.getName(),"[Enter] Pick up",UiTheme.ACCENT_SILVER);
         return null;
     }
 

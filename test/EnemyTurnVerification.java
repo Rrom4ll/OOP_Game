@@ -841,7 +841,7 @@ public final class EnemyTurnVerification {
         // Prime guard windup via equip turn
         chGame.getPlayer().addItem(new Weapon("Iron Sword", 'W', 5));
         tapKey(chPanel, KeyEvent.VK_I);
-        tapKey(chPanel, KeyEvent.VK_1);
+        tapKey(chPanel, KeyEvent.VK_ENTER);
         tapKey(chPanel, KeyEvent.VK_ESCAPE);
         assertTrue(cg.isWindingUp(), "Guard wound up before Swing chest open");
 

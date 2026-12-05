@@ -140,6 +140,10 @@ public final class RewardOverlayRenderer {
             }
         }
 
+        Rectangle leave=new Rectangle(modal.x+24,modal.y+modal.height-38,160,28);
+        UiTheme.drawFlatButton(g2,leave,"[Esc] Close",isHovered(leave,hover),false,UiTheme.BORDER_SUBTLE,UiTheme.FONT_PIXEL_SMALL);
+        hits.add(new OverlayRenderer.HitRegion(leave,()->controller.dispatchKey("ESCAPE"),null));
+
         // Explicit Confirm button (NEVER enabled until all cards are revealed & one is selected)
         boolean canConfirm = allFacesVisible && selectedIndex >= 0 && offer.getSelectedCard() != null;
         int btnW = Math.min(340, modal.width - 80);

@@ -47,6 +47,8 @@ public class Game {
     private int worldTurn;
     private boolean resolvingWorldTurn;
     private boolean pendingDeferredChestEnemyPhase;
+    private InventoryDecision inventoryDecision;
+    public InventoryDecision getInventoryDecision() { return inventoryDecision; }
     private List<EnemyTurnEvent> lastTurnEvents;
     private final ArrayList<String> messageLog;
     private final ArrayList<String> unlockedDoorOrder;
@@ -292,6 +294,7 @@ public class Game {
         this.worldTurn = 0;
         this.resolvingWorldTurn = false;
         this.pendingDeferredChestEnemyPhase = false;
+        this.inventoryDecision=null;
         this.lastTurnEvents = Collections.emptyList();
         this.messageLog.clear();
         this.unlockedDoorOrder.clear();
@@ -363,6 +366,7 @@ public class Game {
         DungeonMap next = ((RunFloorFactory) mapFactory).createFloor(seed, floorNumber + 1, rewardConfig);
         floorNumber++;
         map = next;
+        inventoryDecision=null;
         heavyTargetId = null;
         player.setFloorNumber(floorNumber);
         player.clearFloorKeys();
@@ -492,6 +496,7 @@ public class Game {
     }
 
     private void clearPendingRewards() {
+        inventoryDecision=null;
         activeRiskPrompt = null;
         activeRewardOffer = null;
         activeRewardChest = null;
@@ -659,6 +664,7 @@ public class Game {
             clearPendingRewards();
             mode = GameMode.GAME_OVER;
         }
+        if(inventoryDecision!=null && mode!=GameMode.GAME_OVER) { handleInventoryDecision(cmd); return running; }
         if (mode != GameMode.GAME_OVER && mode != GameMode.VICTORY && hasPendingRewards()) {
             activateNextRewardOfferIfNeeded();
             if (activeRewardOffer != null) {
@@ -720,6 +726,7 @@ public class Game {
             return;
         }
 
+        if(cmd.equals("DISMISS") || cmd.equals("ESC") || cmd.equals("ESCAPE")) { dismissActiveReward();return; }
         if ("CONFIRM".equals(cmd) || "ENTER".equals(cmd)) {
             confirmActiveReward();
             return;
@@ -825,23 +832,39 @@ public class Game {
             addLog("Select a card (1-" + activeRewardOffer.getCardCount() + ") before confirming.");
             return;
         }
+        if(activeRewardOffer.getSelectedCard() instanceof EquipmentRewardCard gear && !player.canAddItem(gear.createItem())) {
+            inventoryDecision=InventoryDecision.reward(gear.createItem());
+            addLog("Inventory full. Replace a spare or leave the reward for later.");
+            return;
+        }
         RewardCard claimed = activeRewardOffer.claimSelected(player);
         if (claimed == null) {
             addLog("Unable to claim selected reward.");
             return;
         }
-        lastClaimedRewardCard = claimed;
+        finishReward(claimed);
+    }
+
+    private void finishReward(RewardCard claimed) {
+        lastClaimedRewardCard=claimed;
         String summary = activeRewardOffer.getClaimSummary();
         addLog("Claimed [" + claimed.getRarity().getLabel() + "] " + claimed.getTitle() + ": " + summary);
 
         boolean wasChestReward = (activeRewardChest != null);
         if (activeRewardChest != null) {
             activeRewardChest.markClaimed();
+            map.removeClaimedChest(activeRewardChest);
             activeRewardChest = null;
         }
         activeRewardOffer = null;
 
         // Finish the chest-open's already-paid world turn ONCE (never increment worldTurn again).
+        if(wasChestReward && !pendingDeferredChestEnemyPhase) {
+            mode=GameMode.EXPLORE;
+            commitPaidWorldTurn(null);
+            if(!player.isAlive()) { clearPendingRewards();mode=GameMode.GAME_OVER;return; }
+            if(mode==GameMode.GAME_OVER || mode==GameMode.VICTORY) return;
+        }
         if (wasChestReward && pendingDeferredChestEnemyPhase) {
             pendingDeferredChestEnemyPhase = false;
             mode = GameMode.EXPLORE;
@@ -864,9 +887,35 @@ public class Game {
         }
     }
 
+    private void dismissActiveReward() {
+        inventoryDecision=null;
+        if(activeRewardOffer==null) return;
+        boolean chest=activeRewardChest!=null;
+        if(!chest) activeRewardOffer.skip();
+        activeRewardOffer=null;activeRewardChest=null;mode=GameMode.EXPLORE;
+        if(chest && pendingDeferredChestEnemyPhase) {
+            pendingDeferredChestEnemyPhase=false;executeEnemyPhase(null);
+            if(!player.isAlive()) { clearPendingRewards();mode=GameMode.GAME_OVER;return; }
+        }
+        addLog(chest?"Left the chest rewards for later.":"Skipped this level-up reward.");
+        activateNextRewardOfferIfNeeded();
+    }
+
     private void handleInventoryCommand(String cmd) {
         if ("Q".equals(cmd)) {
             running = false;
+            return;
+        }
+        if(cmd.startsWith("DROP ")) {
+            try {
+                int index=Integer.parseInt(cmd.substring(5))-1;
+                Item item=player.getInventory().get(index);
+                if(item instanceof KeyItem || item==player.getEquippedWeapon() || item==player.getEquippedArmor()) {
+                    addLog("Unequip first. Keys cannot be discarded.");return;
+                }
+                InventoryPolicy.Row row=InventoryPolicy.rows(player).stream().filter(r->r.members().contains(item)).findFirst().orElseThrow();
+                inventoryDecision=new InventoryDecision(InventoryDecision.Kind.DISCARD,row.item(),row.members(),-1,-1,false);
+            } catch(IndexOutOfBoundsException | NumberFormatException e) { addLog("No such inventory item."); }
             return;
         }
         if ("0".equals(cmd)) {
@@ -905,6 +954,55 @@ public class Game {
         if (actionSucceeded) {
             commitPaidWorldTurn(null);
         }
+    }
+
+    private void takeCurrentFloorItem() {
+        Item item=map.getFloorItemAt(player.getX(),player.getY());
+        if(item==null) { addLog("No item here.");return; }
+        if(!player.canAddItem(item)) {
+            inventoryDecision=InventoryDecision.floor(item,player.getX(),player.getY(),false);
+            addLog("Inventory full. Replace a spare or leave this item.");return;
+        }
+        player.addItem(item);map.takeFloorItemAt(player.getX(),player.getY());
+        addLog("Picked up "+item.getName()+".");commitPaidWorldTurn(null);
+    }
+
+    private void handleInventoryDecision(String cmd) {
+        InventoryDecision decision=inventoryDecision;
+        if(cmd.equals("Q")) { running=false;return; }
+        if(cmd.equals("BACK") || cmd.equals("CANCEL") || cmd.equals("0")) { inventoryDecision=null;return; }
+        if(cmd.equals("DECLINE")) {
+            inventoryDecision=null;
+            if(decision.kind()==InventoryDecision.Kind.REWARD) dismissActiveReward();
+            return;
+        }
+        if(decision.kind()==InventoryDecision.Kind.DISCARD) {
+            if(!cmd.equals("CONFIRM")) return;
+            if(!player.getInventory().containsAll(decision.members())) { inventoryDecision=null;return; }
+            for(Item item:decision.members()) if(item instanceof KeyItem || item==player.getEquippedWeapon() || item==player.getEquippedArmor()) return;
+            for(Item item:decision.members()) player.removeItem(item);
+            inventoryDecision=null;
+            addLog("Discarded "+decision.item().getName()+" x"+decision.members().size()+" permanently.");
+            commitPaidWorldTurn(null);return;
+        }
+        if(!cmd.startsWith("REPLACE ")) return;
+        try {
+            Item outgoing=player.getInventory().get(Integer.parseInt(cmd.substring(8))-1);
+            InventoryPolicy.Row row=InventoryPolicy.replacementRows(player,decision.item()).stream()
+                    .filter(r->r.members().contains(outgoing)).findFirst().orElse(null);
+            if(row==null) { addLog("Choose a spare from the same category.");return; }
+            if(decision.kind()==InventoryDecision.Kind.REWARD) {
+                RewardCard claimed=activeRewardOffer.replaceSelectedEquipment(player,row.members());
+                if(claimed!=null) { inventoryDecision=null;finishReward(claimed); }
+            } else {
+                if(map.getFloorItemAt(decision.x(),decision.y())!=decision.item()) { inventoryDecision=null;return; }
+                if(player.replaceItems(row.members(),decision.item())) {
+                    map.takeFloorItemAt(decision.x(),decision.y());inventoryDecision=null;
+                    addLog("Replaced "+row.item().getName()+" x"+row.members().size()+" with "+decision.item().getName()+".");
+                    if(!decision.turnPaid()) commitPaidWorldTurn(null);
+                }
+            }
+        } catch(IndexOutOfBoundsException | NumberFormatException e) { addLog("Choose a valid inventory item."); }
     }
 
     private void useBomb(Item bomb) {
@@ -965,6 +1063,9 @@ public class Game {
             }
         }
         switch (cmd) {
+            case "TAKE":
+                takeCurrentFloorItem();
+                break;
             case "W":
                 resolveForward();
                 break;
@@ -1172,8 +1273,12 @@ public class Game {
         map.updateDiscovery(player.getX(), player.getY(), player.getDirection());
 
         // Automatically pick up floor item (never collect twice, never auto-equip).
-        Item picked = map.takeFloorItemAt(nx, ny);
-        if (picked != null) {
+        Item picked=map.getFloorItemAt(nx,ny);
+        if(picked!=null && !player.canAddItem(picked)) {
+            inventoryDecision=InventoryDecision.floor(picked,nx,ny,true);
+            addLog("Inventory full. Replace a spare or leave this item.");
+        } else if (picked != null) {
+            map.takeFloorItemAt(nx,ny);
             player.addItem(picked);
             if (picked instanceof Weapon || picked instanceof Armor) {
                 addLog("Picked up " + picked.getName() + " (" + picked.getSummary() + "). Open Inventory (I) to equip.");
@@ -1329,6 +1434,10 @@ public class Game {
     }
 
     private void openChestIntoReward(Chest chest, CurseSpec paidCurse) {
+        if(chest.isOpening() && chest.getRolledOffer()!=null) {
+            activeRewardChest=chest;activeRewardOffer=chest.getRolledOffer();mode=GameMode.REWARD;
+            pendingDeferredChestEnemyPhase=false;addLog("Returned to the same chest rewards.");return;
+        }
         long chestOfferSeed = seed ^ (((long) chest.getId().hashCode()) * 0x9E3779B97F4A7C15L)
                 ^ (floorNumber * 0x43E79B12A86D5F01L);
         RewardOffer offer = chest.open(player, rewardGenerator, new Random(chestOfferSeed), riskConfig);
@@ -1446,6 +1555,7 @@ public class Game {
         sb.append("{\n");
         sb.append("  \"seed\": ").append(seed).append(",\n");
         sb.append("  \"seedCode\": \"").append(getSeedCode()).append("\",\n");
+        sb.append("  \"bagCapacity\": [").append(player.getInventoryCapacity(InventoryPolicy.Category.WEAPON)).append(",").append(player.getInventoryCapacity(InventoryPolicy.Category.ARMOR)).append(",").append(player.getInventoryCapacity(InventoryPolicy.Category.CONSUMABLE)).append("],\n");
         sb.append("  \"mapWidth\": ").append(map.getWidth()).append(",\n");
         sb.append("  \"mapHeight\": ").append(map.getHeight()).append(",\n");
         sb.append("  \"sizeLabel\": \"").append(escapeJson(map.getSizeLabel())).append("\",\n");

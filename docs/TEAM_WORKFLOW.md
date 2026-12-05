@@ -22,7 +22,7 @@
 
 Root Build.ps1 ยังคงคำสั่งเดิม Implementation อยู่ scripts/build; assets launcher อยู่ scripts/launch; script test อยู่ scripts/test; export อยู่ scripts/playtest
 
-Build ต้องรันครบ 15 suites แบบ fail-fast รวม resource/license/hash/fixtures; ห้าม skip suite เพราะ fail หรือทำ fixture production ให้ย้อนกติกาเก่าเพื่อผ่าน แยก focused regression กับ production tests ชัดเจน ไม่ commit build/, release/, supervision/, runtime, JAR, ZIP หรือ log
+Build ต้องรันครบ 16 suites แบบ fail-fast รวม resource/license/hash/fixtures; ห้าม skip suite เพราะ fail หรือทำ fixture production ให้ย้อนกติกาเก่าเพื่อผ่าน แยก focused regression กับ production tests ชัดเจน ไม่ commit build/, release/, supervision/, runtime, JAR, ZIP หรือ log
 
 ผล automated verification ไม่แทน manual user playtest ส่ง packet พร้อม TEST-THIS.txt, RESULT.txt และ BUILD-INFO.json และคง packets รุ่นก่อนทั้งหมด
 

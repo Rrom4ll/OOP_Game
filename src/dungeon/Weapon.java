@@ -47,7 +47,7 @@ public class Weapon extends Item {
     @Override
     public String useFromInventory(Player player) {
         if (player.getEquippedWeapon() == this) {
-            player.equipWeapon(null);
+            if(!player.equipWeapon(null)) return "No room to unequip. Discard a spare first.";
             return "Unequipped " + getName() + " (total ATK " + player.getAttack() + ").";
         }
         player.equipWeapon(this);

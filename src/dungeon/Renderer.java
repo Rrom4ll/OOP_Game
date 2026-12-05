@@ -18,6 +18,22 @@ public class Renderer {
         }
     }
 
+    private void renderInventoryDecision(Game game,char[][] buf,int width,int height) {
+        InventoryDecision choice=game.getInventoryDecision();
+        writeText(buf,1,2,choice.kind()==InventoryDecision.Kind.DISCARD?"DISCARD PERMANENTLY?":"INVENTORY FULL");
+        writeText(buf,3,2,choice.item().getName()+" | "+choice.item().getSummary());
+        int line=5;
+        if(choice.kind()==InventoryDecision.Kind.DISCARD) {
+            writeText(buf,line,2,"CONFIRM to discard x"+choice.members().size()+"; DECLINE to keep.");
+        } else {
+            for(InventoryPolicy.Row row:InventoryPolicy.replacementRows(game.getPlayer(),choice.item())) {
+                if(line>=height-3)break;
+                writeText(buf,line++,2,"REPLACE "+(row.inventoryIndex()+1)+" | "+row.item().getName()+" x"+row.members().size());
+            }
+            writeText(buf,height-2,2,"DECLINE leaves the reward; replacement discards the selected stack.");
+        }
+    }
+
     public String[] render(Game game, RenderSize size) {
         int sw = size.getViewportWidth();
         int sh = size.getViewportHeight();
@@ -26,7 +42,8 @@ public class Renderer {
             Arrays.fill(viewport[r], ' ');
         }
 
-        switch (game.getMode()) {
+        if(game.getInventoryDecision()!=null) renderInventoryDecision(game,viewport,sw,sh);
+        else switch (game.getMode()) {
             case RISK_CONFIRM:
                 renderRiskConfirmViewport(game, viewport, sw, sh);
                 break;

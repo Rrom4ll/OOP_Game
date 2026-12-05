@@ -208,7 +208,7 @@ public final class SwingVerification {
         // Equip Iron Sword via Inventory key I -> 1 -> 0
         tapKey(panel, KeyEvent.VK_I);
         assertEquals(OverlayMode.INVENTORY, ctrl.getOverlay(), "Inventory opened");
-        tapKey(panel, KeyEvent.VK_1);
+        tapKey(panel, KeyEvent.VK_ENTER);
         assertTrue(player.getEquippedWeapon() != null, "Iron Sword equipped");
         assertEquals(7, player.getAttack(), "ATK increased to 7 with Iron Sword");
         tapKey(panel, KeyEvent.VK_0);
@@ -412,9 +412,9 @@ public final class SwingVerification {
                 "Inventory details describe Iron Sword stats");
 
         // Equip via numbered key 2 (immediate equip without Enter)
-        tapKey(panel, KeyEvent.VK_2);
+        tapKey(panel, KeyEvent.VK_ENTER);
         assertTrue(player.getEquippedWeapon() != null && "Iron Sword".equals(player.getEquippedWeapon().getName()),
-                "Number key 2 equipped Iron Sword");
+                "Enter equipped selected Iron Sword");
 
         // Close Inventory with ESCAPE
         tapKey(panel, KeyEvent.VK_ESCAPE);
@@ -511,17 +511,20 @@ public final class SwingVerification {
         for (int[] xy : coordinates) player.addItem(game.getMap().takeFloorItemAt(xy[0], xy[1]));
         Item sword = player.getInventory().get(4);
         Item armor = player.getInventory().get(2);
-        List<Integer> expectedOrder = List.of(4, 2, 0, 3, 6, 8, 1, 5, 7);
+        List<Integer> expectedOrder = List.of(4, 2, 0, 8, 1, 5, 7);
 
         tapKey(panel, KeyEvent.VK_I);
         assertEquals(expectedOrder, ctrl.getInventoryDisplayOrder(), "Items grouped Weapon, Armor, Potion, Key");
         assertEquals(4, ctrl.getSelectedInventoryIndex(), "First visible item is the sword");
-        tapKey(panel, KeyEvent.VK_5);
-        assertTrue(player.getEquippedWeapon() == sword, "Original numeric slot equips grouped sword");
+        int beforeNumberTurn=game.getWorldTurn();
+        tapKey(panel,KeyEvent.VK_5);
+        assertTrue(player.getEquippedWeapon()==null && game.getWorldTurn()==beforeNumberTurn,"Inventory number is no longer an action");
+        tapKey(panel,KeyEvent.VK_ENTER);
+        assertTrue(player.getEquippedWeapon()==sword,"Enter equips selected grouped sword");
         assertEquals(7, player.getAttack(), "Equipped sword increases ATK");
         assertTrue(!ctrl.getLastOutcome().unequipped, "Equip outcome is not marked unequip");
-        tapKey(panel, KeyEvent.VK_5);
-        assertTrue(player.getEquippedWeapon() == null, "Same numeric key unequips sword");
+        tapKey(panel, KeyEvent.VK_ENTER);
+        assertTrue(player.getEquippedWeapon() == null, "Enter unequips selected sword");
         assertTrue(ctrl.getLastOutcome().unequipped, "Snapshot records unequip");
         assertEquals(2, player.getAttack(), "Unequipped sword restores base ATK");
         assertTrue(ctrl.getLastInventoryFeedback().contains("Unequipped"), "Inventory reports unequip");
@@ -545,7 +548,7 @@ public final class SwingVerification {
         assertTrue(player.getEquippedArmor() == null, "Space unequips armor");
         assertEquals(0, player.getDefense(), "Removing armor restores DEF 0");
         assertTrue(player.getEquippedWeapon() == sword, "Removing armor preserves weapon");
-        tapKey(panel, KeyEvent.VK_3);
+        tapKey(panel, KeyEvent.VK_ENTER);
         clickInventoryActionButton(panel, 1440, 900);
         assertTrue(player.getEquippedArmor() == null, "Mouse also unequips armor");
         assertEquals(9, player.getInventory().size(), "Repeated toggles preserve every item");
@@ -575,14 +578,16 @@ public final class SwingVerification {
         tapKey(panel, KeyEvent.VK_UP);
         assertEquals(5, ctrl.getSelectedInventoryIndex(), "Up reverses grouped order");
 
-        // Grouping must not redirect numeric potion/key actions to a different item.
-        tapKey(panel, KeyEvent.VK_2);
+        // Numeric input does nothing; Enter acts on the explicitly selected item.
+        ctrl.selectInventoryIndex(1);
+        tapKey(panel, KeyEvent.VK_ENTER);
         assertEquals(1, player.countKeys("silver"), "Inspecting grouped key does not consume it");
-        tapKey(panel, KeyEvent.VK_1);
+        ctrl.selectInventoryIndex(0);
+        tapKey(panel, KeyEvent.VK_ENTER);
         assertEquals(9, player.getInventory().size(), "Full-HP potion is still preserved");
         player.takeDamage(6);
-        tapKey(panel, KeyEvent.VK_1);
-        assertEquals(20, player.getHp(), "Numeric potion slot still heals correctly");
+        tapKey(panel, KeyEvent.VK_ENTER);
+        assertEquals(20, player.getHp(), "Selected potion still heals correctly");
         assertEquals(8, player.getInventory().size(), "Potion use consumes exactly one item");
         assertTrue(player.getEquippedWeapon() == sword, "Consuming potion preserves equipped sword");
         assertTrue(ctrl.getSelectedInventoryIndex() < player.getInventory().size(), "Selection remains valid after consumption");
@@ -780,8 +785,8 @@ public final class SwingVerification {
                 assertTrue(offer != null && offer.areAllRevealed(), "Win route revealed all 3 cards before confirm");
                 assertEquals(0, offer.getSelectedIndex(), "Win route selected card 1 before confirm");
                 RewardCard chosen = offer.getRevealedCard(0);
-                assertTrue(chosen instanceof StatusRewardCard, "Level-up card is a StatusRewardCard");
-                StatusRewardCard sc = (StatusRewardCard) chosen;
+                assertEquals(dungeon.RewardCategory.STATUS,chosen.getCategory(),"Level-up status/capacity category");
+                if(chosen instanceof StatusRewardCard sc) {
                 int mag = sc.getMagnitude();
                 switch (sc.getStatType()) {
                     case MAX_HP:
@@ -808,10 +813,12 @@ public final class SwingVerification {
                     default:
                         break;
                 }
+                }
                 sawLevelUpReward = true;
             }
-            ctrl.onKeyPressed(cmd);
-            ctrl.onKeyReleased(cmd);
+            if(ctrl.getOverlay()==OverlayMode.INVENTORY && cmd.matches("[1-9]")) {
+                ctrl.selectInventoryIndex(Integer.parseInt(cmd)-1);ctrl.onKeyPressed("ENTER");ctrl.onKeyReleased("ENTER");
+            } else { ctrl.onKeyPressed(cmd);ctrl.onKeyReleased(cmd); }
             panel.completeAnimations();
         }
 
