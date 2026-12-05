@@ -376,7 +376,7 @@ public final class GameController implements GameAnimator.BeatListener {
         if ("ENTER".equals(keyId) || "SPACE".equals(keyId)) {
             return confirmRewardSelection();
         }
-        // Mandatory reward freezes gameplay and cannot be dismissed or cancelled with ESC/0/R/W/A/D/I/M/E.
+        // While the offer is open, gameplay keys stay blocked; Esc is handled explicitly above.
         return false;
     }
 
