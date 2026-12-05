@@ -18,24 +18,36 @@ public final class RewardGenerator {
     private static final int MAX_DUPLICATE_PAIR_RETRIES = 4;
 
     private final RewardConfig config;
+    private final SkillRegistry skillRegistry;
 
     public RewardGenerator() {
-        this(RewardConfig.DEFAULT);
+        this(RewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY);
     }
 
     public RewardGenerator(RewardConfig config) {
+        this(config, SkillCatalog.DEFAULT_REGISTRY);
+    }
+
+    public RewardGenerator(RewardConfig config, SkillRegistry skillRegistry) {
         this.config = config != null ? config : RewardConfig.DEFAULT;
+        this.skillRegistry = skillRegistry != null ? skillRegistry : SkillCatalog.DEFAULT_REGISTRY;
     }
 
     public RewardConfig getConfig() {
         return config;
     }
 
+    public SkillRegistry getSkillRegistry() {
+        return skillRegistry;
+    }
+
     public RewardOffer generateOffer(RewardSource source, int sourceLevel, Player player, Random rng) {
         if (source == null || player == null || rng == null) {
             return null;
         }
-        List<RewardDefinition> pool = RewardCatalog.getDefinitions(source.getCategory());
+        List<RewardDefinition> pool = source.getCategory() == RewardCategory.SKILL
+                ? RewardCatalog.buildSkillPool(skillRegistry)
+                : RewardCatalog.getDefinitions(source.getCategory());
         return generateFromPool(source, sourceLevel, pool, player, rng);
     }
 

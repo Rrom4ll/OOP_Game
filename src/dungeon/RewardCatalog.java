@@ -75,8 +75,7 @@ public final class RewardCatalog {
 
     private static final List<RewardDefinition> EQUIPMENT_POOL = buildEquipmentPool();
 
-    // Intentionally empty in Phase 2; populated in Phase 3 (Skill pools & Skill chests).
-    private static final List<RewardDefinition> SKILL_POOL = Collections.emptyList();
+    private static final List<RewardDefinition> SKILL_POOL = buildSkillPool(SkillCatalog.DEFAULT_REGISTRY);
 
     private RewardCatalog() {
     }
@@ -90,12 +89,28 @@ public final class RewardCatalog {
         return Collections.unmodifiableList(list);
     }
 
+    public static List<RewardDefinition> buildSkillPool(SkillRegistry registry) {
+        if (registry == null) {
+            return Collections.emptyList();
+        }
+        List<Skill> skills = registry.getAllSkills();
+        List<RewardDefinition> list = new ArrayList<>(skills.size());
+        for (Skill skill : skills) {
+            list.add(new SkillRewardDefinition(skill));
+        }
+        return Collections.unmodifiableList(list);
+    }
+
     public static List<RewardDefinition> getStatusDefinitions() {
         return STATUS_POOL;
     }
 
     public static List<RewardDefinition> getEquipmentDefinitions() {
         return EQUIPMENT_POOL;
+    }
+
+    public static List<RewardDefinition> getSkillDefinitions() {
+        return SKILL_POOL;
     }
 
     public static List<RewardDefinition> getDefinitions(RewardCategory category) {

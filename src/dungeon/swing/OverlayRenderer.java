@@ -13,6 +13,7 @@ import dungeon.Player;
 import dungeon.Potion;
 import dungeon.RewardRarity;
 import dungeon.Skill;
+import dungeon.SkillProgress;
 import dungeon.Weapon;
 
 import java.awt.Color;
@@ -615,7 +616,7 @@ public final class OverlayRenderer {
         g2.setColor(UiTheme.TEXT_SECONDARY);
         UiTheme.drawText(g2, "Detail", right.x + 20, right.y + 29);
         Skill selected = controller.getSelectedSkill();
-        if (selected == null || player.getLevel() < selected.getRequiredLevel()) {
+        if (selected == null || !player.canSeeSkill(selected)) {
             g2.setFont(UiTheme.FONT_PIXEL_BODY);
             g2.setColor(UiTheme.TEXT_MUTED);
             List<String> prompt = UiTheme.wrapText("Select a skill to view its details.",
@@ -626,26 +627,32 @@ public final class OverlayRenderer {
                 textY += 24;
             }
         } else {
+            boolean learned = player.hasLearnedSkill(selected);
+            SkillProgress progress = player.getSkillProgress(selected);
+            String title = (learned && progress != null && progress.getRank() > 1)
+                    ? selected.getName() + " (Rank " + progress.getRank() + ")"
+                    : selected.getName();
             g2.setFont(UiTheme.FONT_PIXEL_TITLE);
             g2.setColor(UiTheme.ACCENT_SILVER);
-            drawClippedString(g2, selected.getName(), right.x + 20, right.y + 68, right.width - 40);
+            drawClippedString(g2, title, right.x + 20, right.y + 68, right.width - 40);
             g2.setColor(UiTheme.BORDER_SUBTLE);
             g2.drawLine(right.x + 20, right.y + 84, right.x + right.width - 20, right.y + 84);
             g2.setFont(UiTheme.FONT_PIXEL_BODY);
             g2.setColor(UiTheme.TEXT_PRIMARY);
             int textY = right.y + 114;
-            for (String line : UiTheme.wrapText(selected.getDescription(), g2.getFontMetrics(), right.width - 40)) {
+            for (String line : UiTheme.wrapText(player.getSkillDescription(selected), g2.getFontMetrics(), right.width - 40)) {
                 if (textY > right.y + right.height - 104) break;
                 UiTheme.drawText(g2, line, right.x + 20, textY);
                 textY += 24;
             }
 
-            boolean learned = player.hasLearnedSkill(selected);
             boolean inUse = learned && player.getPendingAttackBonus() > 0;
             boolean affordable = learned ? player.getMana() >= selected.getManaCost()
                     : player.getWishdomPoints() >= selected.getWpCost();
             boolean enabled = !inUse && affordable && !animator.isInputLocked();
-            String cost = learned ? selected.getManaCost() + " Mana" : selected.getWpCost() + " WP";
+            String cost = learned
+                    ? selected.getManaCost() + " Mana  |  +" + player.getSkillPowerDisplay(selected) + " ATK"
+                    : selected.getWpCost() + " WP";
             String action = inUse ? "In Use" : learned ? "Use" : "Unlock";
             if (!inUse && !affordable) action = learned ? "Not enough Mana" : "Not enough WP";
             g2.setFont(UiTheme.FONT_PIXEL_BODY);
@@ -691,7 +698,7 @@ public final class OverlayRenderer {
             height += 32;
             for (int i = 0; i < skills.size(); i++) {
                 Skill skill = skills.get(i);
-                if (skill.getRequiredLevel() > player.getLevel()
+                if (!player.canSeeSkill(skill)
                         || player.hasLearnedSkill(skill) != (group == 0)) continue;
                 counts[group]++;
                 tops[i] = height;
@@ -720,7 +727,7 @@ public final class OverlayRenderer {
             }
             for (int i = 0; i < skills.size(); i++) {
                 Skill skill = skills.get(i);
-                if (skill.getRequiredLevel() > player.getLevel()) continue;
+                if (!player.canSeeSkill(skill)) continue;
                 Rectangle row = new Rectangle(area.x, area.y + tops[i] - scroll, area.width - 8, 34);
                 Rectangle visible = row.intersection(area);
                 if (visible.isEmpty()) continue;
@@ -730,7 +737,9 @@ public final class OverlayRenderer {
                         isSelected ? UiTheme.ACCENT_SILVER : UiTheme.BORDER_SUBTLE);
                 listG.setFont(UiTheme.FONT_PIXEL_BODY);
                 listG.setColor(UiTheme.ACCENT_SILVER);
-                String label = skill.getName() + (!player.hasViewedSkill(skill) ? " [NEW]" : "");
+                SkillProgress prog = player.getSkillProgress(skill);
+                String rankTag = (prog != null && prog.getRank() > 1) ? " (R" + prog.getRank() + ")" : "";
+                String label = skill.getName() + rankTag + (!player.hasViewedSkill(skill) ? " [NEW]" : "");
                 drawClippedString(listG, label, row.x + 10, row.y + 23, row.width - 20);
                 hits.add(new HitRegion(visible, () -> controller.selectSkill(skill.getId()), null));
             }

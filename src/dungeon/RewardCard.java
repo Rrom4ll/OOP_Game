@@ -58,6 +58,11 @@ public abstract class RewardCard {
     /** Short headline value such as "+8" or "+20%". */
     public abstract String getHeadlineDelta();
 
+    /** Player-aware card body text (defaults to static description). */
+    public String getDescriptionForPlayer(Player player) {
+        return description;
+    }
+
     /** Pure read-only before/after preview; must never mutate Player state. */
     public abstract RewardPreview preview(Player player);
 

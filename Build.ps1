@@ -320,6 +320,14 @@ if (-not $SkipTests -and (Test-Path -LiteralPath $testDir)) {
                 exit $LASTEXITCODE
             }
         }
+        if (Test-Path -LiteralPath (Join-Path $testClassesDir 'SkillPoolVerification.class')) {
+            Write-Host "[TEST] Running SkillPoolVerification (headless)..."
+            & $bundledJava @testJavaArgs SkillPoolVerification (Join-Path $rootDir 'build\skill-previews')
+            if ($LASTEXITCODE -ne 0) {
+                Write-Error "SkillPoolVerification failed with exit code $LASTEXITCODE"
+                exit $LASTEXITCODE
+            }
+        }
     }
 }
 

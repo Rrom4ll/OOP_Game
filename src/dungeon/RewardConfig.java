@@ -30,10 +30,19 @@ public final class RewardConfig {
     public static final int DEFAULT_WEIGHT_EPIC = RewardRarity.EPIC.getDefaultWeight();
     public static final int DEFAULT_WEIGHT_LEGENDARY = RewardRarity.LEGENDARY.getDefaultWeight();
 
-    // Provisional chest type weights for Phase 2 (Equipment 50 / Status 50 / Skill 0 until Phase 3)
-    public static final int DEFAULT_CHEST_WEIGHT_EQUIPMENT = 50;
-    public static final int DEFAULT_CHEST_WEIGHT_STATUS = 50;
-    public static final int DEFAULT_CHEST_WEIGHT_SKILL = 0;
+    // Provisional chest type weights for Phase 3 (all 3 chest categories active: Equipment 34 / Status 33 / Skill 33)
+    public static final int DEFAULT_CHEST_WEIGHT_EQUIPMENT = 34;
+    public static final int DEFAULT_CHEST_WEIGHT_STATUS = 33;
+    public static final int DEFAULT_CHEST_WEIGHT_SKILL = 33;
+
+    // Provisional regular skill offers rolled per level-up
+    public static final int DEFAULT_REGULAR_SKILL_OFFERS_PER_LEVEL = 1;
+
+    // Provisional skill chest rarity base-power modifiers (Normal +0 / Rare +2 / Epic +4 / Legendary +6)
+    public static final int DEFAULT_SKILL_BONUS_NORMAL = 0;
+    public static final int DEFAULT_SKILL_BONUS_RARE = 2;
+    public static final int DEFAULT_SKILL_BONUS_EPIC = 4;
+    public static final int DEFAULT_SKILL_BONUS_LEGENDARY = 6;
 
     public static final RewardConfig DEFAULT = new RewardConfig(
             DEFAULT_AUTO_LEVEL_MAX_HP_BONUS,
@@ -45,7 +54,9 @@ public final class RewardConfig {
             DEFAULT_OFFER_CARD_COUNT,
             DEFAULT_MAX_EXP_BONUS_PERCENT,
             defaultRarityWeights(),
-            defaultChestTypeWeights()
+            defaultChestTypeWeights(),
+            DEFAULT_REGULAR_SKILL_OFFERS_PER_LEVEL,
+            defaultSkillRarityBonuses()
     );
 
     private final int autoLevelMaxHpBonus;
@@ -60,6 +71,8 @@ public final class RewardConfig {
     private final int totalRarityWeight;
     private final Map<ChestType, Integer> chestTypeWeights;
     private final int totalChestTypeWeight;
+    private final int regularSkillOffersPerLevel;
+    private final Map<RewardRarity, Integer> skillRarityBonuses;
 
     public RewardConfig(
             int autoLevelMaxHpBonus,
@@ -96,6 +109,35 @@ public final class RewardConfig {
             int maxExpBonusPercent,
             Map<RewardRarity, Integer> rarityWeights,
             Map<ChestType, Integer> chestTypeWeights) {
+        this(
+                autoLevelMaxHpBonus,
+                autoLevelMaxManaBonus,
+                autoLevelWpBonus,
+                autoLevelAtkBonus,
+                autoLevelHpRefill,
+                autoLevelManaRefill,
+                offerCardCount,
+                maxExpBonusPercent,
+                rarityWeights,
+                chestTypeWeights,
+                DEFAULT_REGULAR_SKILL_OFFERS_PER_LEVEL,
+                defaultSkillRarityBonuses()
+        );
+    }
+
+    public RewardConfig(
+            int autoLevelMaxHpBonus,
+            int autoLevelMaxManaBonus,
+            int autoLevelWpBonus,
+            int autoLevelAtkBonus,
+            int autoLevelHpRefill,
+            int autoLevelManaRefill,
+            int offerCardCount,
+            int maxExpBonusPercent,
+            Map<RewardRarity, Integer> rarityWeights,
+            Map<ChestType, Integer> chestTypeWeights,
+            int regularSkillOffersPerLevel,
+            Map<RewardRarity, Integer> skillRarityBonuses) {
         if (offerCardCount < 1) {
             throw new IllegalArgumentException("offerCardCount must be >= 1");
         }
@@ -141,6 +183,26 @@ public final class RewardConfig {
         }
         this.chestTypeWeights = Collections.unmodifiableMap(cWeights);
         this.totalChestTypeWeight = cTotal;
+        this.regularSkillOffersPerLevel = Math.max(0, regularSkillOffersPerLevel);
+
+        EnumMap<RewardRarity, Integer> sBonuses = new EnumMap<>(RewardRarity.class);
+        Map<RewardRarity, Integer> defaultSkillBonuses = defaultSkillRarityBonuses();
+        for (RewardRarity rarity : RewardRarity.values()) {
+            int bonus = skillRarityBonuses != null && skillRarityBonuses.containsKey(rarity)
+                    ? Math.max(0, skillRarityBonuses.get(rarity))
+                    : defaultSkillBonuses.getOrDefault(rarity, 0);
+            sBonuses.put(rarity, bonus);
+        }
+        this.skillRarityBonuses = Collections.unmodifiableMap(sBonuses);
+    }
+
+    public static Map<RewardRarity, Integer> defaultSkillRarityBonuses() {
+        EnumMap<RewardRarity, Integer> map = new EnumMap<>(RewardRarity.class);
+        map.put(RewardRarity.NORMAL, DEFAULT_SKILL_BONUS_NORMAL);
+        map.put(RewardRarity.RARE, DEFAULT_SKILL_BONUS_RARE);
+        map.put(RewardRarity.EPIC, DEFAULT_SKILL_BONUS_EPIC);
+        map.put(RewardRarity.LEGENDARY, DEFAULT_SKILL_BONUS_LEGENDARY);
+        return Collections.unmodifiableMap(map);
     }
 
     public static Map<ChestType, Integer> defaultChestTypeWeights() {
@@ -240,5 +302,25 @@ public final class RewardConfig {
             }
         }
         return ChestType.STATUS;
+    }
+
+    public int getRegularSkillOffersPerLevel() {
+        return regularSkillOffersPerLevel;
+    }
+
+    public int getSkillRarityBonus(RewardRarity rarity) {
+        RewardRarity r = rarity != null ? rarity : RewardRarity.NORMAL;
+        return skillRarityBonuses.getOrDefault(r, 0);
+    }
+
+    public Map<RewardRarity, Integer> getSkillRarityBonuses() {
+        return skillRarityBonuses;
+    }
+
+    public int getSkillPowerForRarity(Skill skill, RewardRarity rarity) {
+        if (skill == null) {
+            return 0;
+        }
+        return Math.max(1, skill.getAttackBonus() + getSkillRarityBonus(rarity));
     }
 }

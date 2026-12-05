@@ -186,7 +186,9 @@ public final class RewardVerification {
         assertEquals(7, RewardCatalog.getStatusDefinitions().size(), "Exactly 7 status definitions");
         assertEquals(2, RewardCatalog.getDefinitions(RewardCategory.EQUIPMENT).size(),
                 "Equipment reward pool uses ONLY existing Iron Sword and Leather Armor");
-        assertTrue(RewardCatalog.getDefinitions(RewardCategory.SKILL).isEmpty(), "Skill reward pool stays empty until Phase 3");
+        assertEquals(1, RewardCatalog.getDefinitions(RewardCategory.SKILL).size(),
+                "Skill reward pool uses ONLY existing Surge");
+        assertTrue(SkillCatalog.getChestExclusiveSkills().isEmpty(), "Chest-exclusive skill pool stays empty");
         assertEquals(1, SkillCatalog.getAll().size(), "SkillCatalog stays existing Surge only");
         assertEquals("surge", SkillCatalog.getAll().get(0).getId(), "Only Surge in SkillCatalog");
 

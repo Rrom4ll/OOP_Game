@@ -355,7 +355,7 @@ public final class RewardOverlayRenderer {
             // Description text (wrapped cleanly)
             g2.setFont(UiTheme.FONT_PIXEL_SMALL);
             g2.setColor(UiTheme.TEXT_SECONDARY);
-            List<String> lines = UiTheme.wrapText(card.getDescription(), g2.getFontMetrics(), drawRect.width - 30);
+            List<String> lines = UiTheme.wrapText(card.getDescriptionForPlayer(player), g2.getFontMetrics(), drawRect.width - 30);
             int dy = previewBox.y + previewBox.height + 24;
             int maxDescY = drawRect.y + drawRect.height - 54;
             for (String line : lines) {

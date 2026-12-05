@@ -17,7 +17,6 @@ import dungeon.ManaPotion;
 import dungeon.RewardCard;
 import dungeon.RewardOffer;
 import dungeon.Skill;
-import dungeon.SkillCatalog;
 import dungeon.Weapon;
 
 import java.util.List;
@@ -231,7 +230,7 @@ public final class ActionOutcome {
         String[] skillCommand = normalized.split("\\s+", 2);
         Skill requestedSkill = skillCommand.length == 2
                 && ("LEARN".equals(skillCommand[0]) || "CAST".equals(skillCommand[0]) || "VIEW".equals(skillCommand[0]))
-                ? SkillCatalog.findById(skillCommand[1]) : null;
+                ? beforePlayer.findSkillById(skillCommand[1]) : null;
         boolean previouslyLearned = requestedSkill != null && beforePlayer.hasLearnedSkill(requestedSkill);
         DungeonMap beforeMap = game.getMap();
         GameMode beforeMode = game.getMode();

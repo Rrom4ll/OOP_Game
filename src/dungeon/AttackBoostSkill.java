@@ -6,7 +6,12 @@ public final class AttackBoostSkill extends Skill {
 
     public AttackBoostSkill(String id, String name, int requiredLevel, int wpCost, int manaCost,
                             String description, int attackBonus) {
-        super(id, name, requiredLevel, wpCost, manaCost, description);
+        this(id, name, requiredLevel, wpCost, manaCost, description, attackBonus, SkillPoolType.REGULAR);
+    }
+
+    public AttackBoostSkill(String id, String name, int requiredLevel, int wpCost, int manaCost,
+                            String description, int attackBonus, SkillPoolType poolType) {
+        super(id, name, requiredLevel, wpCost, manaCost, description, poolType);
         if (attackBonus <= 0) throw new IllegalArgumentException("Attack bonus must be positive");
         this.attackBonus = attackBonus;
     }
@@ -15,5 +20,13 @@ public final class AttackBoostSkill extends Skill {
     public int getAttackBonus() { return attackBonus; }
 
     @Override
-    public PendingSkillEffect createEffect() { return new PendingSkillEffect(this, attackBonus); }
+    public PendingSkillEffect createEffect() {
+        return createEffect(attackBonus);
+    }
+
+    @Override
+    public PendingSkillEffect createEffect(int resolvedAttackBonus) {
+        int effective = Math.max(1, resolvedAttackBonus);
+        return new PendingSkillEffect(this, effective);
+    }
 }

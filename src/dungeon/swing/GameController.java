@@ -811,7 +811,8 @@ public final class GameController implements GameAnimator.BeatListener {
             case CHEST_OPENED: {
                 MessageFeed.Kind kind = o.openedChestType == ChestType.EQUIPMENT
                         ? MessageFeed.Kind.EQUIP
-                        : (o.openedChestType == ChestType.STATUS ? MessageFeed.Kind.HEAL : MessageFeed.Kind.KEY_GOLD);
+                        : (o.openedChestType == ChestType.STATUS ? MessageFeed.Kind.HEAL
+                        : (o.openedChestType == ChestType.SKILL ? MessageFeed.Kind.EXP : MessageFeed.Kind.KEY_GOLD));
                 feed.post(o.lastCoreMessage, kind, turn);
                 break;
             }

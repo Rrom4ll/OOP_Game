@@ -16,6 +16,7 @@ public class Game {
 
     private final boolean fixedSeed;
     private final RewardConfig rewardConfig;
+    private final SkillRegistry skillRegistry;
     private final RewardGenerator rewardGenerator;
     private long seed;
     private Random gameplayRng;
@@ -34,21 +35,26 @@ public class Game {
     private RewardCard lastClaimedRewardCard;
 
     public Game() {
-        this(nextDefaultSeed(), false, RewardConfig.DEFAULT);
+        this(nextDefaultSeed(), false, RewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY);
     }
 
     public Game(long seed) {
-        this(seed, true, RewardConfig.DEFAULT);
+        this(seed, true, RewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY);
     }
 
     public Game(long seed, RewardConfig rewardConfig) {
-        this(seed, true, rewardConfig);
+        this(seed, true, rewardConfig, SkillCatalog.DEFAULT_REGISTRY);
     }
 
-    private Game(long initialSeed, boolean fixedSeed, RewardConfig rewardConfig) {
+    public Game(long seed, RewardConfig rewardConfig, SkillRegistry skillRegistry) {
+        this(seed, true, rewardConfig, skillRegistry);
+    }
+
+    private Game(long initialSeed, boolean fixedSeed, RewardConfig rewardConfig, SkillRegistry skillRegistry) {
         this.fixedSeed = fixedSeed;
         this.rewardConfig = rewardConfig != null ? rewardConfig : RewardConfig.DEFAULT;
-        this.rewardGenerator = new RewardGenerator(this.rewardConfig);
+        this.skillRegistry = skillRegistry != null ? skillRegistry : SkillCatalog.DEFAULT_REGISTRY;
+        this.rewardGenerator = new RewardGenerator(this.rewardConfig, this.skillRegistry);
         this.seed = initialSeed;
         this.messageLog = new ArrayList<>();
         this.unlockedDoorOrder = new ArrayList<>();
@@ -75,7 +81,8 @@ public class Game {
         this.seed = runSeed;
         this.gameplayRng = new Random(runSeed);
         this.map = new DungeonMap(new Random(runSeed ^ 0x5A17C8E57L), this.rewardConfig);
-        this.player = new Player(DungeonMap.START_X, DungeonMap.START_Y, DungeonMap.START_DIRECTION, this.rewardConfig);
+        this.player = new Player(DungeonMap.START_X, DungeonMap.START_Y, DungeonMap.START_DIRECTION,
+                this.rewardConfig, this.skillRegistry, new Random(runSeed ^ 0x51110FFE2L));
         this.mode = GameMode.EXPLORE;
         this.running = true;
         this.commandCount = 0;
@@ -97,6 +104,10 @@ public class Game {
 
     public RewardConfig getRewardConfig() {
         return rewardConfig;
+    }
+
+    public SkillRegistry getSkillRegistry() {
+        return skillRegistry;
     }
 
     public DungeonMap getMap() {
@@ -541,21 +552,25 @@ public class Game {
     }
 
     private void handleSkillCommand(String operation, String skillId) {
-        Skill skill = SkillCatalog.findById(skillId);
+        Skill skill = player.findSkillById(skillId);
         if (skill == null) {
             addLog("Unknown skill: " + skillId + ".");
             return;
         }
-        if (player.getLevel() < skill.getRequiredLevel()) {
-            addLog(skill.getName() + " requires Level " + skill.getRequiredLevel() + ".");
-            return;
-        }
         if ("VIEW".equals(operation)) {
+            if (!player.canSeeSkill(skill)) {
+                addLog(skill.getName() + " is not available yet.");
+                return;
+            }
             player.markSkillViewed(skill);
-            addLog(skill.getName() + ": " + skill.getDescription());
+            addLog(skill.getName() + ": " + player.getSkillDescription(skill));
         } else if ("LEARN".equals(operation)) {
             if (player.hasLearnedSkill(skill)) {
                 addLog(skill.getName() + " is already unlocked.");
+            } else if (skill.isChestExclusive() || !player.hasOfferedSkill(skill)) {
+                addLog(skill.getName() + " is not available to learn with WP.");
+            } else if (player.getLevel() < skill.getRequiredLevel()) {
+                addLog(skill.getName() + " requires Level " + skill.getRequiredLevel() + ".");
             } else if (player.getWishdomPoints() < skill.getWpCost()) {
                 addLog("Not enough WP. " + skill.getName() + " requires " + skill.getWpCost() + " WP.");
             } else if (player.learnSkill(skill)) {
@@ -570,7 +585,7 @@ public class Game {
             addLog("Not enough Mana. " + skill.getName() + " requires " + skill.getManaCost() + " Mana.");
         } else if (player.activateSkill(skill)) {
             addLog("Used " + skill.getName() + " (-" + skill.getManaCost() + " Mana). ATK +"
-                    + skill.getAttackBonus() + " for the next attack.");
+                    + player.getPendingAttackBonus() + " for the next attack.");
         }
     }
 
@@ -772,6 +787,13 @@ public class Game {
         for (int i = 0; i < learned.size(); i++) {
             if (i > 0) sb.append(", ");
             sb.append('"').append(escapeJson(learned.get(i).getId())).append('"');
+        }
+        sb.append("],\n");
+        sb.append("  \"offeredSkills\": [");
+        List<Skill> offered = player.getOfferedRegularSkills();
+        for (int i = 0; i < offered.size(); i++) {
+            if (i > 0) sb.append(", ");
+            sb.append('"').append(escapeJson(offered.get(i).getId())).append('"');
         }
         sb.append("],\n");
         sb.append("  \"exp\": ").append(player.getExp()).append(",\n");

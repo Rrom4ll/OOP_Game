@@ -3,7 +3,10 @@ package dungeon;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Random;
 import java.util.Set;
 
 public class Player {
@@ -12,6 +15,8 @@ public class Player {
     private static final int BASE_ATTACK_AT_LEVEL_1 = 2;
 
     private final RewardConfig rewardConfig;
+    private final SkillRegistry skillRegistry;
+    private final Random regularSkillOfferRng;
     private int x;
     private int y;
     private Direction direction;
@@ -27,7 +32,8 @@ public class Player {
     private int wishdomPoints;
     private int bonusBaseAttack;
     private int bonusBaseDefense;
-    private final Set<String> learnedSkillIds = new HashSet<>();
+    private final LinkedHashMap<String, SkillProgress> learnedSkills = new LinkedHashMap<>();
+    private final LinkedHashSet<String> offeredRegularSkillIds = new LinkedHashSet<>();
     private final Set<String> viewedSkillIds = new HashSet<>();
     private PendingSkillEffect pendingSkillEffect;
     private Weapon equippedWeapon;
@@ -35,11 +41,18 @@ public class Player {
     private final ArrayList<Item> inventory;
 
     public Player(int startX, int startY, Direction startDirection) {
-        this(startX, startY, startDirection, RewardConfig.DEFAULT);
+        this(startX, startY, startDirection, RewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY, new Random(0L));
     }
 
     public Player(int startX, int startY, Direction startDirection, RewardConfig rewardConfig) {
+        this(startX, startY, startDirection, rewardConfig, SkillCatalog.DEFAULT_REGISTRY, new Random(0L));
+    }
+
+    public Player(int startX, int startY, Direction startDirection, RewardConfig rewardConfig,
+                  SkillRegistry skillRegistry, Random regularSkillOfferRng) {
         this.rewardConfig = rewardConfig != null ? rewardConfig : RewardConfig.DEFAULT;
+        this.skillRegistry = skillRegistry != null ? skillRegistry : SkillCatalog.DEFAULT_REGISTRY;
+        this.regularSkillOfferRng = regularSkillOfferRng != null ? regularSkillOfferRng : new Random(0L);
         this.x = startX;
         this.y = startY;
         this.direction = startDirection;
@@ -241,24 +254,98 @@ public class Player {
         return actual;
     }
 
+    public SkillRegistry getSkillRegistry() {
+        return skillRegistry;
+    }
+
+    public Skill findSkillById(String id) {
+        return skillRegistry.findById(id);
+    }
+
+    /**
+     * Authoritative list of skills visible in the Skill screen:
+     * all learned skills (including chest-acquired skills at any level)
+     * plus all offered-but-unlearned regular level-up skills.
+     */
     public List<Skill> getAvailableSkills() {
         List<Skill> available = new ArrayList<>();
-        for (Skill skill : SkillCatalog.getAll()) {
-            if (level >= skill.getRequiredLevel()) available.add(skill);
+        for (SkillProgress progress : learnedSkills.values()) {
+            available.add(progress.getSkill());
+        }
+        for (String id : offeredRegularSkillIds) {
+            if (!learnedSkills.containsKey(id)) {
+                Skill s = skillRegistry.findById(id);
+                if (s != null) {
+                    available.add(s);
+                }
+            }
         }
         return Collections.unmodifiableList(available);
     }
 
+    /** Regular skills offered during level-ups in this run (persistent until learned; readable after chest learn). */
+    public List<Skill> getOfferedRegularSkills() {
+        List<Skill> offered = new ArrayList<>();
+        for (String id : offeredRegularSkillIds) {
+            Skill s = skillRegistry.findById(id);
+            if (s != null) {
+                offered.add(s);
+            }
+        }
+        return Collections.unmodifiableList(offered);
+    }
+
     public List<Skill> getLearnedSkills() {
         List<Skill> learned = new ArrayList<>();
-        for (Skill skill : SkillCatalog.getAll()) {
-            if (hasLearnedSkill(skill)) learned.add(skill);
+        for (SkillProgress progress : learnedSkills.values()) {
+            learned.add(progress.getSkill());
         }
         return Collections.unmodifiableList(learned);
     }
 
     public boolean hasLearnedSkill(Skill skill) {
-        return skill != null && learnedSkillIds.contains(skill.getId());
+        return skill != null && learnedSkills.containsKey(skill.getId());
+    }
+
+    public boolean hasOfferedSkill(Skill skill) {
+        return skill != null && offeredRegularSkillIds.contains(skill.getId());
+    }
+
+    public boolean canSeeSkill(Skill skill) {
+        return hasLearnedSkill(skill) || hasOfferedSkill(skill);
+    }
+
+    public SkillProgress getSkillProgress(Skill skill) {
+        return skill == null ? null : learnedSkills.get(skill.getId());
+    }
+
+    /** Exact power in half-units for this player (learned upgraded power if learned, otherwise base * 2). */
+    public int getSkillPowerHalves(Skill skill) {
+        if (skill == null) {
+            return 0;
+        }
+        SkillProgress progress = learnedSkills.get(skill.getId());
+        return progress != null ? progress.getCurrentPowerHalves() : skill.getAttackBonus() * 2;
+    }
+
+    /** Effective floored integer combat bonus for this player. */
+    public int getEffectiveSkillCombatPower(Skill skill) {
+        if (skill == null) {
+            return 0;
+        }
+        SkillProgress progress = learnedSkills.get(skill.getId());
+        return progress != null ? progress.getResolvedCombatPower() : skill.getAttackBonus();
+    }
+
+    public String getSkillPowerDisplay(Skill skill) {
+        return SkillProgress.formatHalves(getSkillPowerHalves(skill));
+    }
+
+    public String getSkillDescription(Skill skill) {
+        if (skill == null) {
+            return "";
+        }
+        return skill.formatDescriptionForPowerHalves(getSkillPowerHalves(skill));
     }
 
     public boolean hasViewedSkill(Skill skill) {
@@ -266,26 +353,83 @@ public class Player {
     }
 
     public void markSkillViewed(Skill skill) {
-        if (isAlive() && skill != null && level >= skill.getRequiredLevel()
-                && SkillCatalog.findById(skill.getId()) == skill) viewedSkillIds.add(skill.getId());
+        if (isAlive() && skill != null && skillRegistry.findById(skill.getId()) == skill
+                && canSeeSkill(skill)) {
+            viewedSkillIds.add(skill.getId());
+        }
     }
 
+    /** Regular WP unlock path: requires authoritative level-up offer, min level, unlearned, and WP. */
     public boolean learnSkill(Skill skill) {
-        if (!isAlive() || skill == null || SkillCatalog.findById(skill.getId()) != skill
+        if (!isAlive() || skill == null || skillRegistry.findById(skill.getId()) != skill
+                || skill.isChestExclusive() || !hasOfferedSkill(skill)
                 || level < skill.getRequiredLevel() || hasLearnedSkill(skill)
-                || wishdomPoints < skill.getWpCost()) return false;
+                || wishdomPoints < skill.getWpCost()) {
+            return false;
+        }
         wishdomPoints -= skill.getWpCost();
-        learnedSkillIds.add(skill.getId());
+        learnedSkills.put(skill.getId(),
+                new SkillProgress(skill, skill.getAttackBonus() * 2, RewardRarity.NORMAL, false));
         return true;
     }
 
+    /**
+     * Package-private Skill Chest claim path (0 WP cost, bypasses min-level, supports
+     * non-compounding duplicate +half-base upgrades in exact half-units).
+     * Never mutates an already-prepared PendingSkillEffect snapshot.
+     */
+    String acquireOrUpgradeSkillFromChest(Skill skill, RewardRarity rarity, int cardBasePower) {
+        if (!isAlive() || skill == null || skillRegistry.findById(skill.getId()) != skill || cardBasePower <= 0) {
+            return "Cannot apply skill reward.";
+        }
+        RewardRarity resolvedRarity = rarity != null ? rarity : RewardRarity.NORMAL;
+        SkillProgress existing = learnedSkills.get(skill.getId());
+        if (existing == null) {
+            SkillProgress created = new SkillProgress(skill, cardBasePower * 2, resolvedRarity, true);
+            learnedSkills.put(skill.getId(), created);
+            return "Learned [" + resolvedRarity.getLabel() + "] " + skill.getName()
+                    + " (+" + created.getFormattedPower() + " ATK, 0 WP, " + skill.getManaCost() + " Mana to use).";
+        }
+        int beforeHalves = existing.getCurrentPowerHalves();
+        existing.applyDuplicateHalfBase(cardBasePower, resolvedRarity);
+        return "Upgraded " + skill.getName()
+                + " (+" + SkillProgress.formatHalves(beforeHalves)
+                + " -> +" + existing.getFormattedPower()
+                + " ATK, Rank " + existing.getRank() + ").";
+    }
+
+    /** Casts any learned skill (even if acquired from a chest below its regular min-level). */
     public boolean activateSkill(Skill skill) {
-        if (!isAlive() || skill == null || SkillCatalog.findById(skill.getId()) != skill
-                || !hasLearnedSkill(skill) || pendingSkillEffect != null || mana < skill.getManaCost()) return false;
-        PendingSkillEffect effect = skill.createEffect();
-        if (!spendMana(skill.getManaCost())) return false;
+        if (!isAlive() || skill == null || skillRegistry.findById(skill.getId()) != skill
+                || !hasLearnedSkill(skill) || pendingSkillEffect != null || mana < skill.getManaCost()) {
+            return false;
+        }
+        int combatPower = learnedSkills.get(skill.getId()).getResolvedCombatPower();
+        PendingSkillEffect effect = skill.createEffect(combatPower);
+        if (!spendMana(skill.getManaCost())) {
+            return false;
+        }
         pendingSkillEffect = effect;
         return true;
+    }
+
+    private void rollRegularSkillOffersForCurrentLevel(int count) {
+        if (count <= 0 || !isAlive()) {
+            return;
+        }
+        List<Skill> candidates = new ArrayList<>();
+        for (Skill skill : skillRegistry.getRegularSkills()) {
+            if (!skill.isChestExclusive()
+                    && level >= skill.getRequiredLevel()
+                    && !hasLearnedSkill(skill)
+                    && !offeredRegularSkillIds.contains(skill.getId())) {
+                candidates.add(skill);
+            }
+        }
+        for (int i = 0; i < count && !candidates.isEmpty(); i++) {
+            Skill picked = candidates.remove(regularSkillOfferRng.nextInt(candidates.size()));
+            offeredRegularSkillIds.add(picked.getId());
+        }
     }
 
     /** Only Game.resolveCombat calls this, after checking that a living enemy is attacked. */
@@ -378,6 +522,7 @@ public class Player {
                 restoreMana(rewardConfig.getAutoLevelManaRefill());
             }
             addWishdomPoints(rewardConfig.getAutoLevelWpBonus());
+            rollRegularSkillOffersForCurrentLevel(rewardConfig.getRegularSkillOffersPerLevel());
             levelsGained++;
         }
         return levelsGained;

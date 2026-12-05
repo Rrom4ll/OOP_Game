@@ -98,7 +98,8 @@ public final class ChestVerification {
         assertEquals(EquipmentSlot.WEAPON, EquipmentCatalog.IRON_SWORD.getSlot(), "Iron Sword is WEAPON");
         assertEquals(EquipmentSlot.ARMOR, EquipmentCatalog.LEATHER_ARMOR.getSlot(), "Leather Armor is ARMOR");
         assertEquals(2, RewardCatalog.getEquipmentDefinitions().size(), "RewardCatalog equipment pool mirrors EquipmentCatalog");
-        assertTrue(RewardCatalog.getDefinitions(RewardCategory.SKILL).isEmpty(), "Skill reward pool stays empty until Phase 3");
+        assertEquals(1, RewardCatalog.getDefinitions(RewardCategory.SKILL).size(), "Skill reward pool uses ONLY existing Surge");
+        assertTrue(SkillCatalog.getChestExclusiveSkills().isEmpty(), "Chest-exclusive skill pool stays empty");
         assertEquals(1, SkillCatalog.getAll().size(), "SkillCatalog stays Surge-only");
 
         // Provisional power scaling per rarity
