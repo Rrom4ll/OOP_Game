@@ -5,8 +5,8 @@ import java.util.List;
 
 /**
  * Production skill catalog separating the regular learnable pool from the
- * chest-exclusive pool. Phase 3 intentionally retains Surge as the ONLY
- * production skill; CHEST_EXCLUSIVE stays empty until future content is added.
+ * chest-exclusive pool. Production currently retains Surge as the ONLY
+ * registered skill; CHEST_EXCLUSIVE stays empty until future content is added.
  */
 public final class SkillCatalog {
     public static final Skill SURGE = new AttackBoostSkill(

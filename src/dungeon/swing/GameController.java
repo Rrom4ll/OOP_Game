@@ -1314,7 +1314,7 @@ public final class GameController implements GameAnimator.BeatListener {
                 cmp = "Not equipped (no armor equipped).";
             }
             return rarityNote + "Raises Defense by +" + a.getDefenseBonus() + " (Total DEF: " + projected + "), "
-                    + "reducing surviving enemy counterattacks (minimum 1 damage). " + cmp;
+                    + "reducing enemy attacks (minimum 1 damage). " + cmp;
         }
         if (item instanceof ManaPotion) {
             ManaPotion potion = (ManaPotion) item;

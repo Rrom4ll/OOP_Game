@@ -5,11 +5,14 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Centralized reward definition catalog.
- *
- * Phase 1 defines the seven provisional status reward definitions.
- * Phase 2 populates EQUIPMENT from {@link EquipmentCatalog} (Iron Sword and
- * Leather Armor only — no invented gear). SKILL stays empty until Phase 3.
+ * Centralized reward definition catalog across all three active categories:
+ * <ul>
+ *   <li>{@link RewardCategory#STATUS}: seven provisional run-scoped stat/recovery cards.</li>
+ *   <li>{@link RewardCategory#EQUIPMENT}: built from {@link EquipmentCatalog} (currently
+ *       Iron Sword and Leather Armor only — no invented gear).</li>
+ *   <li>{@link RewardCategory#SKILL}: built from {@link SkillRegistry} (currently Surge in the
+ *       regular pool; the chest-exclusive skill list remains empty and extensible).</li>
+ * </ul>
  */
 public final class RewardCatalog {
     // Provisional configurable status reward values (Normal / Rare / Epic / Legendary)

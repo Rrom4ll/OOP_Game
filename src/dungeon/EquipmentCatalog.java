@@ -5,7 +5,7 @@ import java.util.List;
 /**
  * Central extensible catalog of equipment definitions.
  *
- * Phase 2 intentionally uses ONLY the existing Iron Sword and Leather Armor
+ * Production currently retains ONLY the existing Iron Sword and Leather Armor
  * (no invented weapons or armor). Rarity bonus modifiers are provisional
  * configurable defaults, not final user-locked balance values.
  */

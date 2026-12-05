@@ -438,7 +438,7 @@ public class Renderer {
                 RewardPreview preview = card.preview(player);
                 String selectedTag = (offer.getSelectedIndex() == i) ? " << SELECTED" : "";
                 writeText(buf, row++, col, "  [" + (i + 1) + "] [" + card.getRarity().getLabel().toUpperCase() + "] "
-                        + card.getTitle() + " " + card.getHeadlineDelta()
+                        + card.getTitle() + " " + card.getHeadlineDeltaForPlayer(player)
                         + " (" + preview.statLabel() + ": " + preview.formatTransition() + ")" + selectedTag);
             }
             row++;

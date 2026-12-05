@@ -4,10 +4,10 @@ This is the Java Swing dungeon game. Do not confuse it with the separate OOP223-
 
 ## Required coding workflow
 
-The user explicitly requires **Antigravity CLI for all game code work**. Use `agy.exe`, discoverable through `Get-Command agy.exe`; the current machine has it at `C:\Users\jemss\AppData\Local\agy\bin\agy.exe`.
+Latest user instruction (5 December 2026) authorizes **Codex to write and fix code directly while continuing to use Antigravity CLI for useful coding/review work**. This supersedes the earlier Antigravity-only authoring rule. The user explicitly selected **Claude** for Antigravity. Use `agy.exe`, discoverable through `Get-Command agy.exe`; the current machine has it at `C:\Users\jemss\AppData\Local\agy\bin\agy.exe`.
 
-- Delegate production code, tests and build/launcher code changes to Antigravity through its headless CLI. Use its documented `--help` and `--mode accept-edits`/print mode as appropriate.
-- Codex owns task briefs, documentation, scope control, code review, executing checks, Git operations and packaging. Do not silently write delegated code yourself when Antigravity is unavailable; report the actual problem and pause coding. Useful documentation/read-only checks may continue.
+- Codex may author production code, tests and build/launcher changes directly. Continue assigning scoped useful tasks to Antigravity through its headless CLI, using a discovered Claude model ID and documented `--mode accept-edits`/print mode as appropriate.
+- Codex owns integration, review, checks, documentation, Git and packaging. If Antigravity is unavailable or quota-limited, report the actual problem and continue authorized local work; do not treat its availability as a gate that stops Codex coding.
 - **Do not control the screen, IDE UI, browser or keyboard/mouse to operate Antigravity.** The user explicitly rejected GUI automation. `antigravity-ide chat` that merely opens a GUI is not the required headless workflow.
 - Give Antigravity exact files/scope and the current user decisions. Keep CLI transcripts/task prompts under ignored `supervision/`, never commit credentials or logs. Do not select a different model without user instruction.
 - Have Antigravity author scoped file changes; Codex runs commands and inspects results. Do not let it commit/push or modify other projects.

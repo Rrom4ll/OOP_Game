@@ -337,10 +337,10 @@ public final class RewardOverlayRenderer {
             g2.setColor(UiTheme.TEXT_PRIMARY);
             drawCenteredClipped(g2, card.getTitle(), drawRect.x + 12, drawRect.width - 24, drawRect.y + 98);
 
-            // Prominent Delta Headline (uses UiTheme.drawText for crisp numeric digits)
+            // Prominent Delta Headline (player-aware so duplicate skills show actual +half-base gain)
             g2.setFont(UiTheme.FONT_PIXEL_HERO);
             g2.setColor(rarityColor);
-            drawCenteredClipped(g2, card.getHeadlineDelta(), drawRect.x + 12, drawRect.width - 24, drawRect.y + 138);
+            drawCenteredClipped(g2, card.getHeadlineDeltaForPlayer(player), drawRect.x + 12, drawRect.width - 24, drawRect.y + 138);
 
             // Before -> After Stat Preview box (pure read-only preview)
             RewardPreview preview = card.preview(player);

@@ -1,10 +1,15 @@
 param(
     [string]$JdkHome = '',
     [switch]$RebuildRuntime,
-    [switch]$SkipTests
+    [switch]$SkipTests,
+    [switch]$VerifyAll
 )
 
 $ErrorActionPreference = 'Stop'
+
+if ($VerifyAll -and $SkipTests) {
+    throw "Cannot combine -VerifyAll and -SkipTests."
+}
 
 $rootDir = [System.IO.Path]::GetFullPath($PSScriptRoot).TrimEnd('\', '/')
 
@@ -167,6 +172,11 @@ if (-not (Test-Path -LiteralPath $swingMainClass)) {
     Write-Error "Required main class dungeon.swing.SwingMain was not produced (expected $swingMainClass)."
     exit 1
 }
+$scenarioLauncherClass = Join-Path $classesDir 'dungeon\swing\ReviewScenarioLauncherMain.class'
+if (-not (Test-Path -LiteralPath $scenarioLauncherClass)) {
+    Write-Error "Required scenario launcher class dungeon.swing.ReviewScenarioLauncherMain was not produced (expected $scenarioLauncherClass)."
+    exit 1
+}
 
 if (Test-Path -LiteralPath $resourcesDir) {
     Copy-Item -Path (Join-Path $resourcesDir '*') -Destination $classesDir -Recurse -Force
@@ -236,7 +246,7 @@ if ($RebuildRuntime -or -not $runtimeComplete) {
 }
 
 Write-Host "[5/5] Copying launchers, README, and font license to release..."
-$releaseFiles = @('Play.cmd', 'Play.vbs', 'Launch.ps1', 'README.txt')
+$releaseFiles = @('Play.cmd', 'Play.vbs', 'ReviewScenarios.cmd', 'ReviewScenarios.vbs', 'Launch.ps1', 'README.txt')
 foreach ($fileName in $releaseFiles) {
     $srcFile = Join-Path $launcherDir $fileName
     if (-not (Test-Path -LiteralPath $srcFile)) {
@@ -252,105 +262,69 @@ if (-not (Test-Path -LiteralPath $oflSource)) {
 }
 Copy-Item -LiteralPath $oflSource -Destination (Join-Path $releaseDir 'OFL.txt') -Force
 
-if (-not $SkipTests -and (Test-Path -LiteralPath $testDir)) {
+if (-not $SkipTests) {
+    if (-not (Test-Path -LiteralPath $testDir)) {
+        Write-Error "Required test directory not found: $testDir"
+        exit 1
+    }
+    $winRouteFixture = Join-Path $testDir 'data\win-route.txt'
+    if (-not (Test-Path -LiteralPath $winRouteFixture)) {
+        Write-Error "Required regression fixture missing: $winRouteFixture"
+        exit 1
+    }
     $testFiles = @(Get-ChildItem -LiteralPath $testDir -Filter '*.java' -Recurse | ForEach-Object { $_.FullName })
-    if ($testFiles.Count -gt 0) {
-        Write-Host "[TEST] Compiling verification tests (--release 21)..."
-        Remove-SafeBuildDirectory -TargetPath $testClassesDir -WorkspaceRoot $rootDir
-        New-Item -ItemType Directory -Path $testClassesDir -Force | Out-Null
-        # Compile together to avoid javac ZIP filesystem failures on Windows.
-        # Test execution below still loads the packaged game.jar first.
-        & $javacExe --release 21 -encoding UTF-8 -d $testClassesDir @javaFiles @testFiles
+    if ($testFiles.Count -eq 0) {
+        Write-Error "No verification test source files found in $testDir"
+        exit 1
+    }
+
+    Write-Host "[TEST] Compiling verification tests (--release 21)..."
+    Remove-SafeBuildDirectory -TargetPath $testClassesDir -WorkspaceRoot $rootDir
+    New-Item -ItemType Directory -Path $testClassesDir -Force | Out-Null
+    # Compile together to avoid javac ZIP filesystem failures on Windows.
+    # Test execution below still loads the packaged game.jar first.
+    & $javacExe --release 21 -encoding UTF-8 -d $testClassesDir @javaFiles @testFiles
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error "Test compilation failed with exit code $LASTEXITCODE"
+        exit $LASTEXITCODE
+    }
+
+    $bundledJava = Join-Path $runtimeDir 'bin\java.exe'
+    $testClasspath = "$releaseJarPath;$testClassesDir"
+    $testJavaArgs = @('-Djava.awt.headless=true', ('-Doop.projectRoot=' + $rootDir), '-cp', $testClasspath)
+
+    $requiredSuites = @(
+        @{ Name = 'RuleVerifier'; Label = 'RuleVerifier'; OutDir = $null },
+        @{ Name = 'SwingVerification'; Label = 'SwingVerification (headless)'; OutDir = $null },
+        @{ Name = 'MonsterVisualVerifier'; Label = 'MonsterVisualVerifier (continuous approach)'; OutDir = (Join-Path $rootDir 'build\monster-visual-previews') },
+        @{ Name = 'ManaSkillVerification'; Label = 'ManaSkillVerification (headless)'; OutDir = $null },
+        @{ Name = 'RewardVerification'; Label = 'RewardVerification (headless)'; OutDir = (Join-Path $rootDir 'build\reward-previews') },
+        @{ Name = 'ChestVerification'; Label = 'ChestVerification (headless)'; OutDir = (Join-Path $rootDir 'build\chest-previews') },
+        @{ Name = 'SkillPoolVerification'; Label = 'SkillPoolVerification (headless)'; OutDir = (Join-Path $rootDir 'build\skill-previews') },
+        @{ Name = 'EnemyTurnVerification'; Label = 'EnemyTurnVerification (headless)'; OutDir = (Join-Path $rootDir 'build\enemy-turn-previews') },
+        @{ Name = 'DungeonGenerationVerification'; Label = 'DungeonGenerationVerification (headless)'; OutDir = (Join-Path $rootDir 'build\dungeon-gen-previews') },
+        @{ Name = 'RiskRewardVerification'; Label = 'RiskRewardVerification (headless)'; OutDir = (Join-Path $rootDir 'build\risk-reward-previews') },
+        @{ Name = 'FinalIntegrationVerification'; Label = 'FinalIntegrationVerification (headless)'; OutDir = (Join-Path $rootDir 'build\final-release-previews') }
+    )
+
+    foreach ($suite in $requiredSuites) {
+        $suiteClass = Join-Path $testClassesDir ($suite.Name + '.class')
+        if (-not (Test-Path -LiteralPath $suiteClass)) {
+            Write-Error "Required verification suite missing: $($suite.Name) (expected $suiteClass)"
+            exit 1
+        }
+    }
+
+    foreach ($suite in $requiredSuites) {
+        Write-Host "[TEST] Running $($suite.Label)..."
+        if ($null -ne $suite.OutDir) {
+            & $bundledJava @testJavaArgs $suite.Name $suite.OutDir
+        } else {
+            & $bundledJava @testJavaArgs $suite.Name
+        }
         if ($LASTEXITCODE -ne 0) {
-            Write-Error "Test compilation failed with exit code $LASTEXITCODE"
+            Write-Error "$($suite.Name) failed with exit code $LASTEXITCODE"
             exit $LASTEXITCODE
-        }
-
-        $bundledJava = Join-Path $runtimeDir 'bin\java.exe'
-        $testClasspath = "$releaseJarPath;$testClassesDir"
-        $testJavaArgs = @('-Djava.awt.headless=true', ('-Doop.projectRoot=' + $rootDir), '-cp', $testClasspath)
-
-        if (Test-Path -LiteralPath (Join-Path $testClassesDir 'RuleVerifier.class')) {
-            Write-Host "[TEST] Running RuleVerifier..."
-            & $bundledJava @testJavaArgs RuleVerifier
-            if ($LASTEXITCODE -ne 0) {
-                Write-Error "RuleVerifier failed with exit code $LASTEXITCODE"
-                exit $LASTEXITCODE
-            }
-        }
-
-        if (Test-Path -LiteralPath (Join-Path $testClassesDir 'SwingVerification.class')) {
-            Write-Host "[TEST] Running SwingVerification (headless)..."
-            & $bundledJava @testJavaArgs SwingVerification
-            if ($LASTEXITCODE -ne 0) {
-                Write-Error "SwingVerification failed with exit code $LASTEXITCODE"
-                exit $LASTEXITCODE
-            }
-        }
-
-        if (Test-Path -LiteralPath (Join-Path $testClassesDir 'MonsterVisualVerifier.class')) {
-            Write-Host "[TEST] Checking continuous monster approach rendering..."
-            & $bundledJava @testJavaArgs MonsterVisualVerifier (Join-Path $rootDir 'build\monster-visual-previews')
-            if ($LASTEXITCODE -ne 0) {
-                Write-Error "MonsterVisualVerifier failed with exit code $LASTEXITCODE"
-                exit $LASTEXITCODE
-            }
-        }
-        if (Test-Path -LiteralPath (Join-Path $testClassesDir 'ManaSkillVerification.class')) {
-            Write-Host "[TEST] Running ManaSkillVerification (headless)..."
-            & $bundledJava @testJavaArgs ManaSkillVerification
-            if ($LASTEXITCODE -ne 0) {
-                Write-Error "ManaSkillVerification failed with exit code $LASTEXITCODE"
-                exit $LASTEXITCODE
-            }
-        }
-        if (Test-Path -LiteralPath (Join-Path $testClassesDir 'RewardVerification.class')) {
-            Write-Host "[TEST] Running RewardVerification (headless)..."
-            & $bundledJava @testJavaArgs RewardVerification (Join-Path $rootDir 'build\reward-previews')
-            if ($LASTEXITCODE -ne 0) {
-                Write-Error "RewardVerification failed with exit code $LASTEXITCODE"
-                exit $LASTEXITCODE
-            }
-        }
-        if (Test-Path -LiteralPath (Join-Path $testClassesDir 'ChestVerification.class')) {
-            Write-Host "[TEST] Running ChestVerification (headless)..."
-            & $bundledJava @testJavaArgs ChestVerification (Join-Path $rootDir 'build\chest-previews')
-            if ($LASTEXITCODE -ne 0) {
-                Write-Error "ChestVerification failed with exit code $LASTEXITCODE"
-                exit $LASTEXITCODE
-            }
-        }
-        if (Test-Path -LiteralPath (Join-Path $testClassesDir 'SkillPoolVerification.class')) {
-            Write-Host "[TEST] Running SkillPoolVerification (headless)..."
-            & $bundledJava @testJavaArgs SkillPoolVerification (Join-Path $rootDir 'build\skill-previews')
-            if ($LASTEXITCODE -ne 0) {
-                Write-Error "SkillPoolVerification failed with exit code $LASTEXITCODE"
-                exit $LASTEXITCODE
-            }
-        }
-        if (Test-Path -LiteralPath (Join-Path $testClassesDir 'EnemyTurnVerification.class')) {
-            Write-Host "[TEST] Running EnemyTurnVerification (headless)..."
-            & $bundledJava @testJavaArgs EnemyTurnVerification (Join-Path $rootDir 'build\enemy-turn-previews')
-            if ($LASTEXITCODE -ne 0) {
-                Write-Error "EnemyTurnVerification failed with exit code $LASTEXITCODE"
-                exit $LASTEXITCODE
-            }
-        }
-        if (Test-Path -LiteralPath (Join-Path $testClassesDir 'DungeonGenerationVerification.class')) {
-            Write-Host "[TEST] Running DungeonGenerationVerification (headless)..."
-            & $bundledJava @testJavaArgs DungeonGenerationVerification (Join-Path $rootDir 'build\dungeon-gen-previews')
-            if ($LASTEXITCODE -ne 0) {
-                Write-Error "DungeonGenerationVerification failed with exit code $LASTEXITCODE"
-                exit $LASTEXITCODE
-            }
-        }
-        if (Test-Path -LiteralPath (Join-Path $testClassesDir 'RiskRewardVerification.class')) {
-            Write-Host "[TEST] Running RiskRewardVerification (headless)..."
-            & $bundledJava @testJavaArgs RiskRewardVerification (Join-Path $rootDir 'build\risk-reward-previews')
-            if ($LASTEXITCODE -ne 0) {
-                Write-Error "RiskRewardVerification failed with exit code $LASTEXITCODE"
-                exit $LASTEXITCODE
-            }
         }
     }
 }

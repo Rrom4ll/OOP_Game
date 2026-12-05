@@ -28,9 +28,9 @@ import java.awt.Shape;
 import java.util.List;
 
 /**
- * Retro pixel custom Java2D renderer for modal overlays (Inventory, Minimal Map, Log,
- * Pause, Victory, Game Over), registering clickable hit-regions for consistent
- * mouse and keyboard interaction.
+ * Retro pixel custom Java2D renderer for modal overlays (Inventory, Skills, Minimal Map,
+ * Log, Reward Cards, Risk Confirm, Pause, Victory, Game Over), registering clickable
+ * hit-regions for consistent mouse and keyboard interaction.
  */
 public final class OverlayRenderer {
 
@@ -199,29 +199,6 @@ public final class OverlayRenderer {
                         if (sy < cy + cellSize - 2) {
                             g2.fillRect(cx + 3, sy, cellSize - 6, Math.max(2, cellSize / 10));
                         }
-                    }
-                }
-
-                // World chests on minimal map: strictly neutral icon while unopened (zero category/rarity leak).
-                // Risk-modified chests use a neutral amber-bronze risk trim identical across all 3 categories.
-                Chest chest = map.getChestAt(x, y);
-                if (chest != null) {
-                    int pad = Math.max(2, cellSize / 5);
-                    if (chest.isUnopened()) {
-                        if (chest.getRiskType().isRiskModified()) {
-                            g2.setColor(new Color(118, 76, 38));
-                            g2.fillRect(cx + pad, cy + pad, cellSize - pad * 2, cellSize - pad * 2);
-                            g2.setColor(UiTheme.RISK_CURSE_ACCENT);
-                            g2.drawRect(cx + pad, cy + pad, cellSize - pad * 2 - 1, cellSize - pad * 2 - 1);
-                        } else {
-                            g2.setColor(new Color(148, 108, 66));
-                            g2.fillRect(cx + pad, cy + pad, cellSize - pad * 2, cellSize - pad * 2);
-                            g2.setColor(new Color(216, 178, 96));
-                            g2.drawRect(cx + pad, cy + pad, cellSize - pad * 2 - 1, cellSize - pad * 2 - 1);
-                        }
-                    } else {
-                        g2.setColor(new Color(86, 82, 78));
-                        g2.drawRect(cx + pad, cy + pad, cellSize - pad * 2 - 1, cellSize - pad * 2 - 1);
                     }
                 }
 
@@ -807,6 +784,14 @@ public final class OverlayRenderer {
         g2.setColor(UiTheme.TEXT_PRIMARY);
         UiTheme.drawText(g2, "Log", card.x + 22, card.y + 38);
 
+        Game logGame = controller.getGame();
+        DungeonMap logMap = logGame.getMap();
+        String seedMeta = "Seed: " + logGame.getSeed() + "  |  "
+                + logMap.getWidth() + "x" + logMap.getHeight() + " (" + logMap.getSizeLabel() + ")";
+        g2.setFont(UiTheme.FONT_PIXEL_SMALL);
+        g2.setColor(UiTheme.TEXT_SECONDARY);
+        drawClippedString(g2, seedMeta, card.x + 92, card.y + 36, card.width - 280);
+
         Rectangle closeBtn = new Rectangle(card.x + card.width - 172, card.y + 14, 150, 32);
         UiTheme.drawFlatButton(g2, closeBtn, "[F3 / Esc] Back", isHovered(closeBtn, hover), false, UiTheme.BORDER_STRONG, UiTheme.FONT_PIXEL_SMALL_BOLD);
         hits.add(new HitRegion(closeBtn, controller::closeOverlay, null));
@@ -883,26 +868,19 @@ public final class OverlayRenderer {
         Player player = game.getPlayer();
         RiskPrompt prompt = game.getActiveRiskPrompt();
 
-        int modalW = Math.min(760, Math.max(660, w - 64));
-        int modalH = Math.min(440, Math.max(390, h - TOP_CLEARANCE - 108));
+        int modalW = Math.min(680, Math.max(600, w - 64));
+        int modalH = Math.min(344, Math.max(312, h - TOP_CLEARANCE - 140));
         Rectangle card = modalRect(w, h, modalW, modalH);
         UiTheme.drawRetroFrame(g2, card, UiTheme.BG_CARD, UiTheme.RISK_CURSE_ACCENT);
 
-        // Top warning bar
+        // Top amber accent stripe
         g2.setColor(UiTheme.RISK_CURSE_ACCENT);
         g2.fillRect(card.x + 2, card.y + 2, card.width - 4, 4);
 
+        // Concise title (no duplicate [RISK] + OPTIONAL RISK badge clutter)
         g2.setFont(UiTheme.FONT_PIXEL_TITLE);
         g2.setColor(UiTheme.RISK_CURSE_ACCENT);
-        UiTheme.drawText(g2, prompt != null ? prompt.getTitle() : "CURSED CHEST [RISK]", card.x + 24, card.y + 40);
-
-        String badge = "OPTIONAL RISK";
-        g2.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
-        int badgeW = UiTheme.textWidth(g2.getFontMetrics(), badge) + 20;
-        Rectangle badgeRect = new Rectangle(card.x + card.width - badgeW - 22, card.y + 16, badgeW, 28);
-        UiTheme.drawBox(g2, badgeRect, UiTheme.RISK_CURSE_BG, UiTheme.RISK_CURSE_ACCENT);
-        g2.setColor(UiTheme.RISK_CURSE_ACCENT);
-        drawCenteredString(g2, badge, badgeRect.x, badgeRect.width, badgeRect.y + 20);
+        UiTheme.drawText(g2, "Cursed Chest", card.x + 24, card.y + 40);
 
         if (prompt == null) {
             return;
@@ -910,15 +888,9 @@ public final class OverlayRenderer {
         CurseSpec curse = prompt.getCurse();
         boolean affordable = prompt.canAfford(player);
 
-        // Subtitle warning
-        g2.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
-        g2.setColor(UiTheme.TEXT_SECONDARY);
-        drawClippedString(g2, "Review the exact upfront cost and reward guarantee before opening.",
-                card.x + 24, card.y + 66, card.width - 48);
-
-        // Two side-by-side detail boxes: Left = Upfront Cost, Right = Improved Guarantee
-        int boxY = card.y + 82;
-        int boxH = card.height - 200;
+        // Two clean side-by-side boxes: Left = Cost & exact HP/Mana transition, Right = Improved guarantee
+        int boxY = card.y + 58;
+        int boxH = card.height - 166;
         int gap = 16;
         int colW = (card.width - 48 - gap) / 2;
         Rectangle costBox = new Rectangle(card.x + 24, boxY, colW, boxH);
@@ -928,42 +900,32 @@ public final class OverlayRenderer {
                 affordable ? UiTheme.ACCENT_RED : UiTheme.BORDER_STRONG);
         UiTheme.drawBox(g2, rewardBox, UiTheme.BG_PANE, UiTheme.ACCENT_GOLD);
 
-        // Left box: exact upfront cost
+        // Left box: seal name, exact cost, and exact before -> after resource transition
         g2.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
-        g2.setColor(UiTheme.TEXT_SECONDARY);
-        UiTheme.drawText(g2, "UPFRONT COST (PAID ONCE)", costBox.x + 14, costBox.y + 26);
+        g2.setColor(UiTheme.RISK_CURSE_ACCENT);
+        UiTheme.drawText(g2, curse.getCostType().getSealName(), costBox.x + 14, costBox.y + 26);
 
         g2.setFont(UiTheme.FONT_PIXEL_HERO);
         g2.setColor(curse.getCostType() == CurseCostType.HP ? UiTheme.ACCENT_RED : UiTheme.MANA_WHITE);
-        drawCenteredString(g2, curse.formatCostLabel(), costBox.x + 8, costBox.width - 16, costBox.y + 72);
+        drawCenteredString(g2, curse.formatCostLabel(), costBox.x + 8, costBox.width - 16, costBox.y + 76);
 
         g2.setFont(UiTheme.FONT_PIXEL_BODY_BOLD);
-        g2.setColor(UiTheme.RISK_CURSE_ACCENT);
-        drawCenteredString(g2, curse.getCostType().getSealName(), costBox.x + 8, costBox.width - 16, costBox.y + 102);
-
-        g2.setFont(UiTheme.FONT_PIXEL_BODY);
         g2.setColor(UiTheme.TEXT_PRIMARY);
-        drawCenteredString(g2, prompt.getResourcePreview(player), costBox.x + 8, costBox.width - 16, costBox.y + 136);
+        drawCenteredString(g2, prompt.getResourcePreview(player), costBox.x + 8, costBox.width - 16, costBox.y + 114);
 
-        g2.setFont(UiTheme.FONT_PIXEL_SMALL);
-        if (affordable) {
-            g2.setColor(UiTheme.TEXT_SECONDARY);
-            drawCenteredString(g2, "Non-lethal. Charged once on Confirm.", costBox.x + 8, costBox.width - 16, costBox.y + 168);
-        } else {
+        if (!affordable) {
+            String req = curse.getCostType() == CurseCostType.HP
+                    ? ("Requires > " + curse.getCostAmount() + " HP")
+                    : ("Requires " + curse.getCostAmount() + " Mana");
+            g2.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
             g2.setColor(UiTheme.ACCENT_RED);
-            List<String> errLines = UiTheme.wrapText(prompt.getCannotAffordReason(player), g2.getFontMetrics(), costBox.width - 24);
-            int ey = costBox.y + 166;
-            for (String line : errLines) {
-                if (ey > costBox.y + costBox.height - 10) break;
-                drawCenteredString(g2, line, costBox.x + 12, costBox.width - 24, ey);
-                ey += 20;
-            }
+            drawCenteredString(g2, req, costBox.x + 10, costBox.width - 20, costBox.y + boxH - 18);
         }
 
-        // Right box: improved reward guarantee derived from actual config (ZERO leak of category or card rarity!)
+        // Right box: actual config-driven improved reward guarantee (zero leak of hidden category/rarity)
         g2.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
         g2.setColor(UiTheme.ACCENT_GOLD);
-        UiTheme.drawText(g2, "IMPROVED REWARD", rewardBox.x + 14, rewardBox.y + 26);
+        UiTheme.drawText(g2, "Improved Reward", rewardBox.x + 14, rewardBox.y + 26);
 
         g2.setFont(UiTheme.FONT_PIXEL_LARGE);
         g2.setColor(UiTheme.RARITY_RARE);
@@ -974,34 +936,23 @@ public final class OverlayRenderer {
         List<String> gLines = UiTheme.wrapText(
                 prompt.getGuaranteeBody(),
                 g2.getFontMetrics(), rewardBox.width - 28);
-        int gy = rewardBox.y + 100;
+        int gy = rewardBox.y + 102;
         for (String line : gLines) {
-            if (gy > rewardBox.y + rewardBox.height - 46) break;
+            if (gy > rewardBox.y + rewardBox.height - 12) break;
             UiTheme.drawText(g2, line, rewardBox.x + 14, gy);
             gy += 22;
         }
-        g2.setFont(UiTheme.FONT_PIXEL_SMALL);
-        g2.setColor(UiTheme.TEXT_MUTED);
-        List<String> privLines = UiTheme.wrapText(
-                "Chest category remains hidden until opened (Equipment / Status / Skill).",
-                g2.getFontMetrics(), rewardBox.width - 28);
-        int py = Math.max(gy + 4, rewardBox.y + rewardBox.height - 42);
-        for (String line : privLines) {
-            if (py > rewardBox.y + rewardBox.height - 6) break;
-            UiTheme.drawText(g2, line, rewardBox.x + 14, py);
-            py += 18;
-        }
 
-        // Feedback line if user attempted unaffordable confirm
+        // Optional feedback line if user pressed Enter while unaffordable
         String feedback = controller.getLastRiskFeedback();
         if (feedback != null && !feedback.isEmpty()) {
             g2.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
             g2.setColor(UiTheme.ACCENT_RED);
-            drawClippedString(g2, feedback, card.x + 24, card.y + card.height - 96, card.width - 48);
+            drawClippedString(g2, feedback, card.x + 24, card.y + card.height - 92, card.width - 48);
         }
 
-        // Action buttons: Confirm & Pay vs Decline & Step Back
-        int btnY = card.y + card.height - 84;
+        // Action buttons: Pay & Open vs Leave
+        int btnY = card.y + card.height - 80;
         int btnW = (card.width - 48 - gap) / 2;
         Rectangle confirmBtn = new Rectangle(card.x + 24, btnY, btnW, 44);
         Rectangle declineBtn = new Rectangle(confirmBtn.x + btnW + gap, btnY, btnW, 44);
@@ -1016,20 +967,20 @@ public final class OverlayRenderer {
             UiTheme.drawBox(g2, confirmBtn, UiTheme.BG_PANE, UiTheme.BORDER_SUBTLE);
             g2.setFont(UiTheme.FONT_PIXEL_MED);
             g2.setColor(UiTheme.TEXT_MUTED);
-            drawCenteredString(g2, "Cannot Afford Curse", confirmBtn.x, confirmBtn.width, confirmBtn.y + 29);
+            drawCenteredString(g2, "Cannot Afford", confirmBtn.x, confirmBtn.width, confirmBtn.y + 29);
         }
 
         UiTheme.drawFlatButton(
                 g2, declineBtn,
-                "Decline / Step Back [Esc]",
+                "Leave [Esc]",
                 isHovered(declineBtn, hover), false, UiTheme.ACCENT_CYAN, UiTheme.FONT_PIXEL_MED);
         hits.add(new HitRegion(declineBtn, controller::declineRiskPrompt, null));
 
-        // Footer key legend
+        // Concise key hint footer
         g2.setFont(UiTheme.FONT_PIXEL_SMALL);
         g2.setColor(UiTheme.TEXT_MUTED);
-        drawCenteredString(g2, "Enter / Y Pay & Open (1 turn)  |  Esc / N Walk Away (0 cost, 0 turns)",
-                card.x + 16, card.width - 32, card.y + card.height - 16);
+        drawCenteredString(g2, "Enter / Y Pay & Open  |  Esc / N Leave",
+                card.x + 16, card.width - 32, card.y + card.height - 14);
     }
 
     // ==================== PAUSE OVERLAY (3 OPTIONS: RESUME / RESTART / QUIT) ====================

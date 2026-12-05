@@ -1,82 +1,220 @@
-# โครงสร้างและแผนพัฒนาปัจจุบัน
+# โครงสร้างระบบ, API และแผนภาพ Mermaid
 
-อัปเดต 5 ธันวาคม 2026 — Swing v2 ด่านแรก พร้อม Mana, Wishdom Point และ Surge
+อัปเดต 5 ธันวาคม 2026 — อ้างอิงโค้ดจริงของ **Swing v2 — Floor 1: The Sunken Ward** (ครบ Phases 0–7)
 
-## โครงสร้างที่ใช้จริง
+## 1. โครงสร้างโฟลเดอร์จริง
 
 ```text
-src/Main.java                       ทางเข้าสำหรับ IDE → SwingMain
-src/dungeon/                        กติกาเกม + Terminal frontend เดิม
-src/dungeon/swing/                  Swing frontend และแอนิเมชัน
-resources/fonts/                    ฟอนต์ Pixelify Sans + OFL
-test/                               ชุดตรวจ + data/win-route.txt
-launcher/                           ต้นฉบับตัวเปิด Windows
-Build.ps1                           compile/test/สร้าง portable release
-build/ และ release/                 ไฟล์สร้างใหม่ ไม่อยู่ใน Git
+src/Main.java                       ทางเข้าสำหรับ IDE -> dungeon.swing.SwingMain
+src/dungeon/                        Core กติกา, Reward/Chest/Skill/AI/Generator, ReviewScenarios, Terminal fallback
+src/dungeon/swing/                  Swing UI, SceneRenderer, OverlayRenderer, RewardOverlayRenderer, ReviewScenarioLauncherMain
+resources/fonts/                    PixelifySans.ttf + OFL-PixelifySans.txt
+test/                               11 verification suites + data/win-route.txt
+launcher/                           Play.vbs, Play.cmd, ReviewScenarios.vbs, ReviewScenarios.cmd, Launch.ps1, README.txt
+Build.ps1                           Compile (--release 21), JAR, jlink runtime, copy launchers, fail-fast 11-suite verify
+build/ และ release/                 ไฟล์สร้างใหม่จากการ build (ไม่อยู่ใน Git)
 ```
 
-| ส่วน | คลาสและหน้าที่ |
+## 2. แผนภาพคลาสหลัก (Mermaid Class Diagram)
+
+แสดงความสัมพันธ์ OOP หลักของระบบปัจจุบัน: inheritance (`Item`, `Skill`), strategy/polymorphism (`EnemyBehavior`, `RewardDefinition`, `RewardCard`, `DungeonMapFactory`), และ shared reward/turn core (`Game`, `Player`, `DungeonMap`, `Chest`, `RewardOffer`)
+
+```mermaid
+classDiagram
+    class Game {
+        -DungeonMap map
+        -Player player
+        -int worldTurn
+        -RewardGenerator rewardGenerator
+        -EnemyTurnScheduler enemyScheduler
+        -RiskPrompt activeRiskPrompt
+        -RewardOffer activeRewardOffer
+        +handleCommand(String) boolean
+        +grantExp(int) int
+        +reset() void
+    }
+
+    class DungeonMapFactory {
+        <<interface>>
+        +createMap(long, RewardConfig) DungeonMap
+    }
+    class ProceduralDungeonGenerator
+    class FixedFloor1MapFactory
+    DungeonMapFactory <|.. ProceduralDungeonGenerator
+    DungeonMapFactory <|.. FixedFloor1MapFactory
+
+    class EnemyBehavior {
+        <<interface>>
+        +takeTurn(Enemy, EnemyTurnContext) EnemyTurnEvent
+    }
+    class PursuerBehavior
+    class GuardBehavior
+    EnemyBehavior <|.. PursuerBehavior
+    EnemyBehavior <|.. GuardBehavior
+
+    class Item {
+        <<abstract>>
+        +getSummary() String
+        +useFromInventory(Player) String
+    }
+    Item <|-- Weapon
+    Item <|-- Armor
+    Item <|-- Potion
+    Item <|-- ManaPotion
+    Item <|-- KeyItem
+
+    class Skill {
+        <<abstract>>
+        +createEffect(int) PendingSkillEffect
+        +formatDescriptionForPowerHalves(int) String
+    }
+    Skill <|-- AttackBoostSkill
+
+    class RewardDefinition {
+        <<interface>>
+        +isEligible(Player, RewardConfig) boolean
+        +createCard(RewardRarity, RewardConfig) RewardCard
+    }
+    RewardDefinition <|.. StatusRewardDefinition
+    RewardDefinition <|.. EquipmentRewardDefinition
+    RewardDefinition <|.. SkillRewardDefinition
+
+    class RewardCard {
+        <<abstract>>
+        +preview(Player) RewardPreview
+        +apply(Player) String
+    }
+    RewardCard <|-- StatusRewardCard
+    RewardCard <|-- EquipmentRewardCard
+    RewardCard <|-- SkillRewardCard
+
+    Game *-- Player
+    Game *-- DungeonMap
+    Game *-- RewardGenerator
+    Game *-- EnemyTurnScheduler
+    Game --> DungeonMapFactory
+    Game o-- RewardOffer
+    Game o-- RiskPrompt
+    DungeonMap *-- Enemy
+    DungeonMap *-- Chest
+    DungeonMap *-- Door
+    Enemy --> EnemyBehavior
+    Player o-- Item
+    Player *-- SkillProgress
+    SkillProgress --> Skill
+    RewardGenerator --> RewardDefinition
+    RewardOffer *-- RewardCard
+    Chest o-- CurseSpec
+    Chest o-- RewardOffer
+```
+
+## 3. แผนภาพลำดับการทำงาน (Mermaid Sequence Diagrams)
+
+### 3.1 ลำดับ 1 เทิร์นโลก, การต่อสู้, AI ศัตรู และเลเวลอัป
+
+```mermaid
+sequenceDiagram
+    participant UI as GamePanel / GameController
+    participant Out as ActionOutcome
+    participant G as Game (Core)
+    participant E as Enemy / EnemyTurnScheduler
+    participant P as Player
+    participant Anim as GameAnimator
+
+    UI->>Out: execute(game, "W")
+    Out->>G: handleCommand("W")
+    G->>E: enemy.engage() / takeDamage(playerAtk)
+    alt Enemy defeated
+        G->>E: claimReward() (once-only EXP + WP)
+        G->>P: addWishdomPoints + gainExp (enqueue RewardRequest)
+    end
+    G->>G: worldTurn++
+    G->>E: runEnemyPhase(map, player, worldTurn)
+    Note over E: PursuerBehavior (1 step/2 turns, windup>=1, leash 6)<br/>GuardBehavior (stationary, windup>=1)<br/>Dormant Elite stays IDLE until struck
+    alt Player dies in enemy phase
+        G->>G: clearPendingRewards() -> GAME_OVER
+    else Survived & rewards queued
+        G->>G: activateNextRewardOfferIfNeeded() -> REWARD
+    end
+    Out-->>UI: ActionOutcome snapshot (before/after + enemyEvents)
+    UI->>Anim: startOutcome(outcome, game)
+    Note over Anim: Plays sword swing -> impact -> enemy steps/strikes -> death<br/>Then opens REWARD or GAME_OVER (never re-applies damage)
+```
+
+### 3.2 ลำดับหีบต้องสาป (`RISK_CONFIRM`) และการรับรางวัลร่วม (`RewardOffer`)
+
+```mermaid
+sequenceDiagram
+    participant UI as GameController / OverlayRenderer
+    participant G as Game
+    participant C as Chest
+    participant Gen as RewardGenerator
+    participant O as RewardOffer
+    participant P as Player
+
+    UI->>G: handleCommand("W") facing Cursed Chest
+    G->>G: activeRiskPrompt = new RiskPrompt(...) -> RISK_CONFIRM
+    Note over UI: Simplified modal shows exact HP/Mana transition & config guarantee<br/>Category & card rarities remain hidden
+    alt Player clicks Leave / Esc / N
+        UI->>G: handleCommand("DECLINE")
+        G->>G: mode = EXPLORE (0 cost, 0 turns, no reroll)
+    else Player clicks Pay & Open / Enter / Y
+        UI->>G: handleCommand("CONFIRM")
+        G->>C: hasEligibleOffer(player, rewardGenerator)
+        alt Pool empty
+            G->>G: mode = EXPLORE (0 cost, 0 turns, chest stays UNOPENED)
+        else Pool eligible
+            G->>C: markCursePaid() (atomic once) + deduct HP/Mana
+            G->>C: open(player, Gen, seededRng, riskConfig)
+            C->>Gen: generateOffer(..., IMPROVED, riskConfig)
+            G->>G: worldTurn++ (enemy phase deferred until claim) -> REWARD
+            loop Card 1..3 (one at a time)
+                UI->>G: REVEAL n -> O.revealCard(n-1)
+            end
+            UI->>G: SELECT k -> CONFIRM
+            G->>O: claimSelected(player) -> RewardCard.apply(P)
+            G->>C: markClaimed()
+            G->>G: executeEnemyPhase(null) once (no extra worldTurn++)
+        end
+    end
+```
+
+## 4. จุดเชื่อม API หลัก
+
+| ระบบ | คลาสและเมธอดหลัก |
 |---|---|
-| ประสานกติกา | `Game`: แปลคำสั่ง ตรวจเดิน ตี ประตู เก็บของ ชนะ/แพ้/reset |
-| โลก | `DungeonMap`, `Direction`, `Door`: map คงที่ discovery สิ่งขวางและทิศ |
-| ตัวละคร/ของ | `Player`, `Enemy`, abstract `Item`, `Weapon`, `Armor`, `Potion`, `ManaPotion`, `KeyItem` |
-| Skill | abstract `Skill`, `AttackBoostSkill`, `SkillCatalog`, `PendingSkillEffect`; catalog มี Surge Level 2 / 3 WP / 5 Mana / ATK +5 ครั้งถัดไป |
-| ตัวควบคุม GUI | `GameController`: ปุ่มและ overlay; `ActionOutcome`: snapshot ก่อน/หลัง action เดียว |
-| ภาพเคลื่อนไหว | `GameAnimator`, `Presentation`: กล้องและจังหวะภาพ ไม่ใช่สูตรต่อสู้อีกชุด |
-| หน้าจอ | `SwingMain`, `GameWindow`, `GamePanel`, `OverlayRenderer`, `UiTheme`, `MessageFeed` |
-| ฉาก ASCII | `SceneRenderer`, `AsciiArt`, `ScenePalette`: ฉาก/มอน/ดาบและการบังกัน; WallTorch รุ่นแก้อยู่ใน branch เฟส 0 รอทดสอบ |
-| Terminal เดิม | `dungeon.Main`, `Renderer`, `TerminalDisplay`, `RenderSize`, `SpriteLibrary` |
+| Core Entry | `Game()`, `Game(long seed)`, `createRandomRun(...)`, `createSeededRun(...)`, `createFixedMapFixture(...)`, `createTestScenario(...)`, `handleCommand(String)`, `reset()`, `getWorldTurn()`, `getSeed()`, `toStateJson()` |
+| Player & Skills | `Player`: `getAttack()`, `getBaseAttack()`, `getDefense()`, `getBaseDefense()`, `gainExp(int)`, `learnSkill(Skill)`, `activateSkill(Skill)`, `getSkillProgress(Skill)`, `getSkillPowerHalves(Skill)`, `getSkillDescription(Skill)`; `SkillRegistry`, `SkillCatalog`, `SkillProgress` |
+| Rewards & Chests | `RewardConfig`, `RewardCatalog`, `EquipmentCatalog`, `ItemDefinition`, `RewardGenerator`, `RewardOffer` (`getRevealedCard(i)` คืน `null` ขณะซ่อน), `Chest` (`createCursed`, `createEliteGuarded`, `getRevealedType()` คืน `null` ขณะปิด) |
+| Risk & Balance | `RiskRewardConfig`, `CurseSpec`, `RiskPrompt`, `RewardQualityTier`, `ChestRiskType`, `CurseCostType` |
+| AI & Turns | `EnemyAiConfig`, `EnemyBehavior` (`PursuerBehavior`, `GuardBehavior`), `EnemyTurnScheduler`, `EnemyTurnContext`, `EnemyPathfinder`, `EnemyTurnEvent`, `EnemyIntent` |
+| Procedural Maps | `DungeonSizePreset`, `DungeonGenerationConfig`, `DungeonMapFactory` (`ProceduralDungeonGenerator`, `FixedFloor1MapFactory`), `DungeonValidator`, `DungeonValidationResult`, `DungeonMap.copyFresh()` |
+| Review Scenarios | `ReviewScenarios` (`createScenario(id, seedOverride)`, `getAll()`, `formatScenarioList()`), `ReviewScenarioLauncherMain` |
+| Swing UI | `SwingMain` (`createGameFromArgs`), `GameWindow`, `GamePanel`, `GameController`, `ActionOutcome`, `GameAnimator`, `Presentation`, `SceneRenderer`, `OverlayRenderer`, `RewardOverlayRenderer`, `RewardUiState`, `WallTorch`, `UiTheme`, `MessageFeed` |
 
-## API ที่ทีมต้องยึดตาม
+## 5. คำสั่งทดสอบและ Seed / Scenario สำหรับทำซ้ำ
 
-ใช้ package `dungeon` และ `dungeon.swing` ทิศใช้ enum ไม่ใช่ int; `Enemy`/`Door` เก็บพิกัดของตนเอง
+```powershell
+# Build และตรวจอัตโนมัติครบทั้ง 11 suites แบบ fail-fast (โหลด game.jar ก่อน)
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Build.ps1 -VerifyAll
 
-| จุดเชื่อม | API จริง |
-|---|---|
-| Game | `Game()`, `boolean handleCommand(String)`, `reset()`, `getPlayer()`, `getMap()`, `getMode()` |
-| สร้างผู้เล่น | `Player(int startX, int startY, Direction startDirection)` |
-| พิกัด/ทิศ | `setPosition(int,int)`, `turnLeft()`, `turnRight()`, `Direction getDirection()` |
-| กระเป๋า | `List<Item> getInventory()` อ่านอย่างเดียว; `void addItem(Item)`, `boolean removeItem(Item)` |
-| อุปกรณ์ | `void equipWeapon(Weapon)`, `void equipArmor(Armor)`, getters ของของที่สวม |
-| เลือด/EXP | `int takeDamage(int)`, `int heal(int)`, `int gainExp(int)`, `getExpThreshold()` |
-| Mana/WP | `getMana()`, `getMaxMana()`, `restoreMana(int)`, `spendMana(int)`, `getWishdomPoints()`, `addWishdomPoints(int)` |
-| Skill ผู้เล่น | `getAvailableSkills()`, `getLearnedSkills()`, `learnSkill(Skill)`, `activateSkill(Skill)`, `hasViewedSkill(Skill)`, `markSkillViewed(Skill)` |
-| บัฟโจมตี | `getPendingAttackBonus()`, `getAttackDisplay()`, `consumePendingAttackBonus()`; consume เฉพาะหลัง core ยืนยันว่าตีศัตรูมีชีวิต |
-| มอน | `Enemy(int x,int y,String name,int maxHp,int attack,int expReward[,int wpReward])`, `takeDamage(int)`, `claimReward()` คืน `Enemy.Reward` ครั้งเดียว; `claimExpReward()` ยังรองรับผู้เรียกเดิม |
-| ฐานไอเทม | `Item(String name,char symbol,String kind)`; `getSummary()` และ `useFromInventory(Player)` เป็น abstract |
-| ไอเทม | `Weapon/Armor/Potion(String name,char symbol,int bonusOrHeal)` |
-| กุญแจ | `KeyItem(String name,char symbol,String keyType,String doorName)` |
-| ประตู | `Door(int x,int y,String name,char symbol,String requiredKeyType)`, `matchesKey(KeyItem)`, `unlock()`, `isOpen()` |
-| อ่านโลก | `getLivingEnemyAt(x,y)`, `getFloorItemAt(x,y)`, `takeFloorItemAt(x,y)`, `getDoorAt(x,y)`, `isSolidForRay(x,y)` |
-| วาด GUI | `SceneRenderer.paint(Graphics2D, Rectangle, Game, Presentation)` |
+# เปิดเกมรอบสุ่มปกติ (ไม่มี debug HUD)
+.\release\Play.vbs
 
-ไม่มี `Player.attack()`, `Enemy.attack()`, `getItems()`, `getDescription()` หรือ `Dungeon.goDown()` ตามแผนเก่า การประสานการต่อสู้อยู่ใน `Game.resolveCombat()` ส่วน Item แต่ละชนิดทำ Equip/Use ผ่าน polymorphism
+# เปิดหน้าเลือกฉากทดสอบแยกต่างหาก
+.\release\ReviewScenarios.vbs
 
-Guard เช่นเลือกของจาก inventory ตรวจช่องเดิน และตรวจประตู อยู่ใน Game/Item/UI ตามหน้าที่ อย่าอ้างว่า public setter ทุกตัวตรวจพิกัดหรือเช็ก ownership ให้แล้ว; หากจะเปิด API ให้โมดูลอื่นใช้ ต้องเพิ่มเงื่อนไขและ tests ก่อน
+# รันฉากทดสอบหรือ seed เฉพาะทาง CLI
+.\release\ReviewScenarios.cmd --list-scenarios
+.\release\ReviewScenarios.cmd --scenario reward-rarities-queue
+.\release\ReviewScenarios.cmd --scenario chests-three-types
+.\release\ReviewScenarios.cmd --scenario duplicate-surge
+.\release\ReviewScenarios.cmd --scenario pursuit-and-guard
+.\release\ReviewScenarios.cmd --scenario optional-risk-rooms
+.\release\Play.cmd --seed 1001 --map-size small
+.\release\Play.cmd --seed 2002 --map-size medium
+.\release\Play.cmd --seed 3003 --map-size large
+.\release\Play.cmd --fixed-map
+```
 
-## ลำดับหนึ่ง action
-
-1. ปุ่ม → GameController → ActionOutcome เรียก Game.handleCommand หนึ่งครั้ง
-2. Game แก้ข้อมูลจริงตามกติกา แล้วได้ผลก่อน/หลัง action
-3. GameAnimator ใช้ผลนั้นแสดงง้าง/โดน/สวน/ตาย กล้องและตัวเลขเปลี่ยนตามจังหวะ
-4. Renderer อ่านโลกและ Presentation ไม่หักเลือดหรือแจก EXP
-5. จบแอนิเมชันจึงรับ gameplay action ถัดไป; Game Over/VICTORY รอจังหวะภาพก่อน
-
-คำสั่ง core `VIEW <skillId>`, `LEARN <skillId>`, `CAST <skillId>` ใช้จากโหมด EXPLORE ส่วนหน้า Skill เป็น `OverlayMode.SKILLS` จึงไม่เพิ่ม `GameMode` ใหม่ `ActionOutcome` เก็บ Mana/Max Mana/WP/โบนัสที่รอใช้ก่อนและหลัง รวมถึงผลเรียน/เปิดใช้สกิล แล้ว animator จัดค่าบน HUD ตามจังหวะภาพโดยไม่แจก Mana หรือ WP ซ้ำ
-
-ข้อมูล Swing ถูกอัปเดตบน Event Dispatch Thread ผ่าน key bindings และ Swing Timer เป้าหมายประมาณ 30 FPS ไม่มี sleep รอแอนิเมชันบน UI thread
-
-## แผนต่อจากฐานนี้
-
-ลำดับพัฒนาใหม่อยู่ที่ [PHASE_PLAN](PHASE_PLAN.md) และจุดตรวจของผู้เล่นอยู่ที่ [PLAYTEST_GUIDE](PLAYTEST_GUIDE.md) ทุกงานโค้ดใช้ Antigravity ผ่าน agy.exe CLI ส่วน Codex คุมงาน ตรวจ และแพ็กชุดเล่น ไม่ใช้การคุมจอ
-
-0. เฟส 0: ผู้ใช้ตรวจคบเพลิงจากชุด P0-Torch-531977c; ยังไม่ผ่านการยอมรับและยังไม่รวมเข้า main
-1. การ์ดสถานะเลเวลอัปและเอฟเฟกต์เปิดทีละใบ
-2. หีบอุปกรณ์/สถานะและรายการอุปกรณ์
-3. สกิลสุ่มสองสาย หีบสกิล และสกิลซ้ำเพิ่มครึ่ง Base
-4. มอนตามเทิร์น จำกัดพื้นที่ ยาม และจังหวะต่อสู้
-5. แมพสุ่มทั้งผังและขนาด พร้อมการวางของ/มอน/หีบและการรับประกันทางจบ
-6. ห้องเสี่ยงแลกรางวัลและสมดุล
-7. ทดสอบรวม ปรับเอกสาร/diagram และแพ็กส่งหลังผู้ใช้ยอมรับ
-
-Mana/Skill อยู่ในรุ่นที่เล่นได้แล้ว การ์ด หีบ สกิลสุ่ม มอนเดินไล่ และแมพสุ่มเป็นขอบเขตที่รับไว้สำหรับเฟสถัดไป ยังไม่ใช่ฟีเจอร์ที่ทำเสร็จ Relic defer ส่วนร้านค้า เงิน save/load multiplayer และชั้นใหม่ยังไม่เพิ่มในรอบนี้
+วิธีเพิ่ม Item / Skill / Config โดยไม่แก้ UI/Controller ดู [ADDING_CONTENT.md](ADDING_CONTENT.md) · รายชื่อคลาสครบทุกไฟล์ดู [CLASS_REFERENCE.md](CLASS_REFERENCE.md)

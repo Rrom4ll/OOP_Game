@@ -1,44 +1,34 @@
 # ขอบเขตวิชาและตัวอย่าง OOP จากโค้ดจริง
 
-โปรเจกต์หลักใช้ Java ปกติสำหรับกติกา และ Java Swing/Java2D สำหรับหน้าต่าง ปุ่ม ภาพ และ animation ไม่มี game engine หรือ dependency เกมภายนอก Build target Java 21
+โปรเจกต์ใช้ Java มาตรฐานสำหรับ Core กติกา (`package dungeon`) และ Java Swing / Java2D สำหรับหน้าต่าง, ปุ่ม, ภาพ First-Person ASCII และแอนิเมชัน (`package dungeon.swing`) ไม่มี game engine หรือ dependency ภายนอก Build target **Java 21**
 
-เอกสารนี้ชี้หลักฐานใน source ไม่ใช่การรับรองว่าตรง rubric อาจารย์ทุกข้อ ทีมยังต้องเทียบโจทย์จริง เรื่อง GUI จำนวนชั้น และรูปแบบการส่งงานอยู่ใน [CHECKLIST](CHECKLIST.md)
+เอกสารนี้ชี้หลักฐานในโค้ดจริงสำหรับอธิบายแนวคิด OOP ไม่ใช่การรับรอง rubric ของรายวิชา ทีมยังต้องตรวจเทียบโจทย์อาจารย์เองตาม [CHECKLIST](CHECKLIST.md)
 
-## หลัก OOP ที่มีในระบบ
+## 1. หลัก OOP ที่มีหลักฐานในโค้ดจริง
 
-| หลักการ | ตัวอย่างที่อธิบายจาก source ได้ |
+| หลักการ OOP | ตัวอย่างจริงใน Source Code |
 |---|---|
-| Class/Object | Game สร้าง Player, DungeonMap, Enemy, Door และ Item instances |
-| Encapsulation | Player/Enemy เก็บ HP และสถานะใน private fields เปิดการเปลี่ยนผ่านเมธอด; getInventory คืนมุมมองอ่านอย่างเดียว |
-| Inheritance | Weapon, Armor, Potion, KeyItem extends abstract Item |
-| Abstraction | Item กำหนด getSummary() และ useFromInventory(Player) โดยไม่รู้รายละเอียดของชนิดย่อย |
-| Polymorphism | Game ใช้ Item จาก inventory แล้วเรียก useFromInventory(); subclass ตัดสินใจ Equip/Heal/แจ้งเงื่อนไขตามชนิด |
-| Composition | Player มี inventory และอุปกรณ์; Game มี Player กับ DungeonMap; Controller มี Game และ Animator |
-| แยกหน้าที่ | core คำนวณกติกา; controller แปล input; presentation/renderer แสดงผล |
+| Class & Object | `Game` สร้าง `Player`, `DungeonMap`, `Enemy`, `Door`, `Chest`, `RewardOffer` และออบเจ็กต์ไอเทมแยกแต่ละชิ้นในรอบ |
+| Encapsulation | ฟิลด์สถานะ (`hp`, `mana`, `worldTurn`, `secretType`, `cards`, `revealed[]`) เป็น `private`; `Chest.getRevealedType()` และ `RewardOffer.getRevealedCard(i)` ซ่อนข้อมูลจนกว่าจะเปิดจริง; `getInventory()` คืน list อ่านอย่างเดียว |
+| Inheritance | `Weapon`, `Armor`, `Potion`, `ManaPotion`, `KeyItem` extends abstract `Item`; `AttackBoostSkill` extends abstract `Skill`; `GameWindow extends JFrame`; `GamePanel extends JPanel` |
+| Abstraction & Interface | `Item` กำหนด abstract `getSummary()` / `useFromInventory(Player)`; `Skill` กำหนด `createEffect(int)` / `formatDescriptionForPowerHalves(int)`; abstract class `RewardCard` กำหนด preview/apply ของการ์ด; interfaces `EnemyBehavior`, `RewardDefinition`, `DungeonMapFactory`, `GameAnimator.BeatListener` |
+| Polymorphism & Strategy Pattern | `Enemy` มอบหมายการตัดสินใจในเทิร์นให้ `EnemyBehavior` (`PursuerBehavior` vs `GuardBehavior`); `RewardOffer` เรียก `RewardCard.preview(Player)` / `apply(Player)` โดยไม่แยก if-else ตามชนิด (`StatusRewardCard`, `EquipmentRewardCard`, `SkillRewardCard`); `Game` สร้างโลกผ่าน `DungeonMapFactory` (`ProceduralDungeonGenerator` vs `FixedFloor1MapFactory`) |
+| Composition | `Game` ประกอบด้วย `Player`, `DungeonMap`, `RewardGenerator`, `EnemyTurnScheduler`; `Player` มี `inventory` และ `Map<String, SkillProgress>`; `GameController` ประกอบด้วย `Game`, `GameAnimator`, `Presentation`, `MessageFeed` |
+| Factory vs Mutable State | `ItemDefinition.createItem(RewardRarity)` สร้างอินสแตนซ์ `Weapon`/`Armor` ใหม่ทุกครั้ง; `Skill` เป็นนิยามไม่เปลี่ยนค่า แยกจาก `SkillProgress` ต่อผู้เล่น; `DungeonMap.copyFresh()` สร้างสำเนาโลกใหม่ที่สะอาดทุกครั้งเมื่อ Restart |
+| Separation of Concerns | `dungeon` คำนวณกติกา/สุ่ม/AI แบบไร้ Swing dependency (ทดสอบ headless และรัน Terminal fallback ได้); `dungeon.swing` จัดการอินพุต, แอนิเมชัน และการวาดโดยไม่แก้สูตร HP/EXP/รางวัล |
 
-อย่าอ้างว่ามีการตรวจทุกเงื่อนไขใน setter: การเลือกของ/ตรวจทางเดินอยู่ใน Game/Item/UI ตามหน้าที่ หากใช้ Player API ตรงจากระบบใหม่ต้องทบทวน validation เพิ่ม
+## 2. ลำดับการทำงานที่ใช้อธิบายหน้าห้องได้ตรงโค้ด
 
-## ลำดับที่ควรอธิบายหน้าห้อง
+1. **การใช้ไอเทมจากกระเป๋า (`Polymorphism`):** ผู้เล่นเลือกช่อง → `Game.handleInventoryCommand` → `Item.useFromInventory(player)` → subclass ทำงานตามชนิด (Equip/Unequip, ฟื้น HP/Mana, แสดงคำแนะนำกุญแจ) → หากมีผลจริง จึง `commitPaidWorldTurn`
+2. **การต่อสู้และเทิร์นโลก (`Strategy + Single Turn`):** `W` หน้าศัตรู → `Game.resolveCombat` → (ถ้าเป็น Elite สงบอยู่ จะ `engage()`) → `Enemy.takeDamage` → หากตาย `claimReward()` ครั้งเดียวและ `grantExp()` → `worldTurn++` → `EnemyTurnScheduler.runEnemyPhase` เรียก `EnemyBehavior.takeTurn` ของศัตรูแต่ละตัว (เดินช้าสุด 1 ช่อง/2 เทิร์น หรือ ง้าง `WINDUP` หรือ โจมตี 1 ครั้ง) → จบ enemy phase จึงเปิด `REWARD` หรือ `GAME_OVER`
+3. **หีบและรางวัล (`Shared Reward Core`):** เปิดหีบ (หรือยืนยันหีบต้องสาปใน `RISK_CONFIRM` หลัง preflight ผ่าน) → `Chest.open` เรียก `RewardGenerator.generateOffer` → `RewardOffer` เก็บการ์ดที่สุ่มครั้งเดียว → เปิดทีละใบ → เลือก 1 → ยืนยัน `RewardCard.apply(player)` → ปิดหีบเป็น `CLAIMED` → รัน enemy phase ของเทิร์นเปิดหีบครั้งเดียว
+4. **การสุ่มแผนที่และการตรวจสอบ (`Factory + Validator`):** `ProceduralDungeonGenerator` ใช้สาย RNG แยก (`topology`, `placement`, `chest-type`, `risk`) สร้างแผนที่ขนาด `25×19` / `35×25` / `45×31` แล้วตรวจผ่าน `DungeonValidator` (เส้นทาง 4 ขั้น, ไม่มี bypass, จุดเกิดปลอดภัย, ยามอยู่หน้าประตูจริง, ห้องเสี่ยงข้ามได้) พร้อม retry จำกัดและ fallback
 
-**ใช้ของ:** ผู้เล่นเลือกช่อง → Game.handleCommand → Item.useFromInventory(Player) → Weapon/Armor สวมอุปกรณ์ หรือ Potion ฟื้น HP และถูกนำออกเมื่อใช้สำเร็จ → UI อ่านสถานะใหม่
+## 3. เทคโนโลยีและขอบเขตที่ส่งมอบ
 
-**โจมตี:** W เมื่อมี Enemy อยู่ช่องหน้า → Game.resolveCombat → Enemy.takeDamage(Player.getAttack) → ถ้าตาย claimExpReward ครั้งเดียวและ Player.gainExp; ถ้ายังมีชีวิต Player.takeDamage จาก ATK ศัตรูหัก DEF → GUI นำผลก่อน/หลังไปแสดงเป็นจังหวะ ไม่คำนวณ damage ใหม่
+- Java 21 มาตรฐาน (`java.base`, `java.desktop`), Swing `JFrame`/`JPanel`, key bindings, `javax.swing.Timer`, Java2D `Graphics2D`/`BufferedImage`, records, enums และ Collections
+- PowerShell (`Build.ps1`, `launcher/`) ใช้สำหรับ build, `jlink` runtime, รันชุดตรวจ 11 suites และเปิดเกมเท่านั้น ไม่ใช่กติกาเกม
+- ฟอนต์ `Pixelify Sans` เป็น asset ภายใต้ SIL OFL พร้อมไฟล์ใบอนุญาต `OFL.txt`
+- **ขอบเขตปัจจุบัน:** Floor 1 แบบสุ่มผัง/ขนาดเล่นจบได้ครบพร้อมระบบการ์ด หีบ สกิล AI และห้องเสี่ยง; Relic, ชั้นสอง, save/load, ร้านค้า และ multiplayer ยังไม่ได้ทำ
 
-**ประตู:** ตรวจชนิด KeyItem → เปิด Door และใช้กุญแจ → ผู้เล่นยังอยู่ช่องเดิม → W ถัดไปจึงเดินผ่าน
-
-## ภาษาและ API ที่ใช้
-
-- constructor, private fields, inheritance, abstract/override, enum Direction/GameMode/OverlayMode
-- arrays สำหรับ map, ArrayList/List สำหรับ inventory/log, เงื่อนไข/loop และ Math สำหรับระยะ/สูตร
-- Swing JFrame/JPanel, key bindings, javax.swing.Timer และ Graphics2D ใน JDK
-- BufferedImage/Font สำหรับ glyph texture และฟอนต์ resource; มี record ภายใน SceneRenderer เป็น key ของ cache ที่จำกัดขนาด
-- PowerShell ใช้ build/package/test เท่านั้น ไม่ใช่กติกาเกม
-- Pixelify Sans เป็น font asset ภายใต้ SIL OFL ไม่ใช่ game framework ต้องเก็บ license ไว้กับการแจก
-
-ส่วนภาพ/Timer/projection/cache มากกว่าตัวอย่าง Java ขั้นต้น สมาชิกควรอ่านและอธิบายส่วนที่นำเสนอได้ หากขอบเขตวิชาต้องการลดรายละเอียด ให้ลดฝั่ง presentation โดยรักษา core ที่ทดสอบแล้ว และบันทึกการตัดสินใจ
-
-## ผลส่งมอบปัจจุบัน
-
-ด่านแรก 35×25 เล่นจบได้พร้อม inventory/combat/EXP/ประตู/แพ้ชนะและเริ่มใหม่ บันไดเป็นจุดชนะของต้นแบบ ยังไม่มีชั้นสองที่เล่นได้ การทดสอบอัตโนมัติและเส้นทางชนะอยู่ใน test/ รายละเอียดการตรวจอยู่ใน [CHECKLIST](CHECKLIST.md)
-
-แผน/API: [PROJECT_PLAN](PROJECT_PLAN.md) · กติกา: [GAME_DESIGN](GAME_DESIGN.md) · การเปลี่ยนขอบเขต: [PLAN_CHANGES](PLAN_CHANGES.md)
+แผน/Mermaid: [PROJECT_PLAN](PROJECT_PLAN.md) · กติกา: [GAME_DESIGN](GAME_DESIGN.md) · คู่มือขยายเนื้อหา: [ADDING_CONTENT](ADDING_CONTENT.md)

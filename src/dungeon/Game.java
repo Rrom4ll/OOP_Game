@@ -7,12 +7,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Random;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
 
 public class Game {
     private static final int MAX_LOG_ENTRIES = 8;
     private static final AtomicLong SEED_SEQUENCE = new AtomicLong(1L);
 
-    private record PendingRewardRequest(RewardSource source, int sourceLevel) {}
+    private record PendingRewardRequest(RewardSource source, int sourceLevel, RewardOffer prebuiltOffer) {}
 
     private final boolean replaySeedOnReset;
     private final RewardConfig rewardConfig;
@@ -28,6 +29,9 @@ public class Game {
     private final int overrideStartX;
     private final int overrideStartY;
     private final Direction overrideStartDirection;
+    private final String scenarioId;
+    private final String scenarioTitle;
+    private final Consumer<Game> scenarioResetPreparer;
     private boolean consumedInitialScenarioMap;
     private long seed;
     private Random gameplayRng;
@@ -158,7 +162,32 @@ public class Game {
         }
         return new Game(seed, true, rewardConfig, riskConfig, skillRegistry, aiConfig,
                 null, scenarioMap, true,
-                startX, startY, startDirection != null ? startDirection : Direction.NORTH);
+                startX, startY, startDirection != null ? startDirection : Direction.NORTH,
+                null, null, null);
+    }
+
+    static Game createPlayableScenario(
+            String scenarioId,
+            String scenarioTitle,
+            long seed,
+            DungeonMapFactory mapFactory,
+            DungeonMap scenarioMap,
+            boolean overrideStartCoords,
+            int startX,
+            int startY,
+            Direction startDirection,
+            RewardConfig rewardConfig,
+            RiskRewardConfig riskConfig,
+            SkillRegistry skillRegistry,
+            EnemyAiConfig aiConfig,
+            Consumer<Game> scenarioResetPreparer) {
+        if (mapFactory == null && scenarioMap == null) {
+            throw new IllegalArgumentException("Playable scenario requires either mapFactory or scenarioMap");
+        }
+        return new Game(seed, true, rewardConfig, riskConfig, skillRegistry, aiConfig,
+                mapFactory, scenarioMap, overrideStartCoords, startX, startY,
+                startDirection != null ? startDirection : Direction.NORTH,
+                scenarioId, scenarioTitle, scenarioResetPreparer);
     }
 
     private Game(long initialSeed, boolean replaySeedOnReset, RewardConfig rewardConfig,
@@ -167,14 +196,16 @@ public class Game {
                  boolean overrideStartCoords, int startX, int startY, Direction startDirection) {
         this(initialSeed, replaySeedOnReset, rewardConfig, RiskRewardConfig.DEFAULT,
                 skillRegistry, aiConfig, mapFactory, scenarioMap,
-                overrideStartCoords, startX, startY, startDirection);
+                overrideStartCoords, startX, startY, startDirection,
+                null, null, null);
     }
 
     private Game(long initialSeed, boolean replaySeedOnReset, RewardConfig rewardConfig,
                  RiskRewardConfig riskConfig,
                  SkillRegistry skillRegistry, EnemyAiConfig aiConfig,
                  DungeonMapFactory mapFactory, DungeonMap scenarioMap,
-                 boolean overrideStartCoords, int startX, int startY, Direction startDirection) {
+                 boolean overrideStartCoords, int startX, int startY, Direction startDirection,
+                 String scenarioId, String scenarioTitle, Consumer<Game> scenarioResetPreparer) {
         this.replaySeedOnReset = replaySeedOnReset;
         this.rewardConfig = rewardConfig != null ? rewardConfig : RewardConfig.DEFAULT;
         this.riskConfig = riskConfig != null ? riskConfig : RiskRewardConfig.DEFAULT;
@@ -191,6 +222,9 @@ public class Game {
         this.overrideStartX = startX;
         this.overrideStartY = startY;
         this.overrideStartDirection = startDirection != null ? startDirection : Direction.NORTH;
+        this.scenarioId = scenarioId;
+        this.scenarioTitle = scenarioTitle;
+        this.scenarioResetPreparer = scenarioResetPreparer;
         this.seed = initialSeed;
         this.lastTurnEvents = Collections.emptyList();
         this.messageLog = new ArrayList<>();
@@ -263,6 +297,21 @@ public class Game {
         addLog("Entered Floor 1: The Sunken Ward (Seed: " + seed + ", " + map.getWidth() + "x" + map.getHeight()
                 + "). Reach the stairs down at (" + map.getStairsX() + ", " + map.getStairsY() + ").");
         addLog("Use W (Forward/Attack/Open), A/D (Turn), I (Inventory), M (Map), Q (Quit) + Enter.");
+        if (this.scenarioResetPreparer != null) {
+            this.scenarioResetPreparer.accept(this);
+        }
+    }
+
+    public String getScenarioId() {
+        return scenarioId;
+    }
+
+    public String getScenarioTitle() {
+        return scenarioTitle;
+    }
+
+    public boolean isReviewScenario() {
+        return scenarioId != null && !scenarioId.isEmpty();
     }
 
     public long getSeed() {
@@ -451,7 +500,23 @@ public class Game {
         if (source == null || !player.isAlive() || mode == GameMode.GAME_OVER) {
             return;
         }
-        pendingRewardQueue.addLast(new PendingRewardRequest(source, sourceLevel));
+        pendingRewardQueue.addLast(new PendingRewardRequest(source, sourceLevel, null));
+        if (!resolvingWorldTurn) {
+            activateNextRewardOfferIfNeeded();
+        }
+    }
+
+    /**
+     * Package-private helper for deterministic review scenario setup only.
+     * Enqueues a real {@link RewardOffer} built from production {@link RewardCatalog}
+     * definitions so card reveal secrecy, selection, confirmation, and queue order
+     * execute through the authoritative {@link Game} engine.
+     */
+    void enqueueScenarioRewardOffer(RewardOffer offer) {
+        if (offer == null || !player.isAlive() || mode == GameMode.GAME_OVER) {
+            return;
+        }
+        pendingRewardQueue.addLast(new PendingRewardRequest(offer.getSource(), offer.getSourceLevel(), offer));
         if (!resolvingWorldTurn) {
             activateNextRewardOfferIfNeeded();
         }
@@ -465,7 +530,9 @@ public class Game {
         }
         while (activeRewardOffer == null && !pendingRewardQueue.isEmpty()) {
             PendingRewardRequest next = pendingRewardQueue.pollFirst();
-            RewardOffer generated = rewardGenerator.generateOffer(next.source(), next.sourceLevel(), player, gameplayRng);
+            RewardOffer generated = next.prebuiltOffer() != null
+                    ? next.prebuiltOffer()
+                    : rewardGenerator.generateOffer(next.source(), next.sourceLevel(), player, gameplayRng);
             if (generated != null) {
                 activeRewardOffer = generated;
                 mode = GameMode.REWARD;
@@ -682,7 +749,7 @@ public class Game {
             RewardCard card = activeRewardOffer.getRevealedCard(index);
             RewardPreview preview = card.preview(player);
             addLog("Revealed Card " + (index + 1) + ": [" + card.getRarity().getLabel() + "] "
-                    + card.getTitle() + " " + card.getHeadlineDelta()
+                    + card.getTitle() + " " + card.getHeadlineDeltaForPlayer(player)
                     + " (" + preview.statLabel() + ": " + preview.formatTransition() + ").");
         }
     }
@@ -698,7 +765,7 @@ public class Game {
         if (activeRewardOffer.selectCard(index)) {
             RewardCard card = activeRewardOffer.getSelectedCard();
             addLog("Selected Card " + (index + 1) + ": [" + card.getRarity().getLabel() + "] "
-                    + card.getTitle() + " " + card.getHeadlineDelta() + ". Confirm to claim.");
+                    + card.getTitle() + " " + card.getHeadlineDeltaForPlayer(player) + ". Confirm to claim.");
         }
     }
 

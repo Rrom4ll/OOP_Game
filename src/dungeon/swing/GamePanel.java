@@ -39,7 +39,7 @@ import java.util.List;
  * - Large first-person ASCII scene viewport delegated to {@link SceneRenderer#paint}
  * - Lower-center contextual target hint and lower-left 4-second toast stack
  * - Flat square bottom HP/EXP HUD and compact equipment summary
- * - Modal overlays (Inventory, Minimal Map, Log, Pause, Victory, Game Over)
+ * - Modal overlays (Inventory, Skills, Minimal Map, Log, Reward Cards, Risk Confirm, Pause, Victory, Game Over)
  */
 public final class GamePanel extends JPanel {
 

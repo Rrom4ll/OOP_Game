@@ -5,7 +5,7 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Authoritative state of a single rolled reward offer (e.g. one level-up or future chest).
+ * Authoritative state of a single rolled reward offer (level-up or world chest).
  *
  * Cards are rolled ONCE at offer creation and never re-rolled. Reveal state is
  * tracked separately per card; cards are exposed publicly via {@link #getRevealedCard(int)}

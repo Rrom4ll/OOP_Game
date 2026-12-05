@@ -43,6 +43,14 @@ public final class SkillRewardCard extends RewardCard {
     }
 
     @Override
+    public String getHeadlineDeltaForPlayer(Player player) {
+        if (player != null && player.hasLearnedSkill(skill)) {
+            return "ATK " + preview(player).deltaText();
+        }
+        return getHeadlineDelta();
+    }
+
+    @Override
     public String getDescriptionForPlayer(Player player) {
         if (player != null && player.hasLearnedSkill(skill)) {
             String halfText = SkillProgress.formatHalves(getDuplicateBonusHalves());

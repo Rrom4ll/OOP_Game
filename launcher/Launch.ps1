@@ -62,6 +62,8 @@ function Show-LaunchError {
 
 $rawArgs = @($args)
 $useCliMode = $false
+$useReviewLauncher = $false
+$useConsoleOutput = $false
 $cliArgs = New-Object System.Collections.ArrayList
 
 foreach ($a in $rawArgs) {
@@ -70,21 +72,36 @@ foreach ($a in $rawArgs) {
         $useCliMode = $true
         continue
     }
+    if ($argStr -eq '--review-launcher') {
+        $useReviewLauncher = $true
+        continue
+    }
     if ($argStr -eq '--plain' -or $argStr -eq '--script' -or $argStr -eq '--state' -or $argStr -eq '--dump-frame' -or $argStr -eq '--size' -or $argStr -like '--size=*') {
         $useCliMode = $true
+    }
+    if ($argStr -eq '--list-scenarios' -or $argStr -eq '--help' -or $argStr -eq '-h') {
+        $useConsoleOutput = $true
     }
     [void]$cliArgs.Add($argStr)
 }
 
 if (-not (Test-Path -LiteralPath $jarPath)) {
-    Show-LaunchError -Message "Game archive not found at: $jarPath" -AllowDialog:(-not $useCliMode)
+    Show-LaunchError -Message "Game archive not found at: $jarPath" -AllowDialog:(-not $useCliMode -and -not $useConsoleOutput)
     exit 1
 }
 
-if ($useCliMode) {
+if ($useCliMode -or $useConsoleOutput) {
     if (-not (Test-Path -LiteralPath $javaExe)) {
         Show-LaunchError -Message "Bundled Java runtime not found at: $javaExe"
         exit 1
+    }
+
+    $entryClass = if ($useCliMode) {
+        'dungeon.Main'
+    } elseif ($useReviewLauncher) {
+        'dungeon.swing.ReviewScenarioLauncherMain'
+    } else {
+        'dungeon.swing.SwingMain'
     }
 
     $javaCliArgs = New-Object System.Collections.ArrayList
@@ -92,7 +109,7 @@ if ($useCliMode) {
     [void]$javaCliArgs.Add('-Djava.awt.headless=true')
     [void]$javaCliArgs.Add('-cp')
     [void]$javaCliArgs.Add($jarPath)
-    [void]$javaCliArgs.Add('dungeon.Main')
+    [void]$javaCliArgs.Add($entryClass)
     foreach ($item in $cliArgs) {
         [void]$javaCliArgs.Add($item)
     }
@@ -108,8 +125,14 @@ if (-not (Test-Path -LiteralPath $javawExe)) {
 
 $argParts = New-Object System.Collections.ArrayList
 [void]$argParts.Add((Format-Win32Arg '-Dfile.encoding=UTF-8'))
-[void]$argParts.Add((Format-Win32Arg '-jar'))
-[void]$argParts.Add((Format-Win32Arg $jarPath))
+if ($useReviewLauncher) {
+    [void]$argParts.Add((Format-Win32Arg '-cp'))
+    [void]$argParts.Add((Format-Win32Arg $jarPath))
+    [void]$argParts.Add((Format-Win32Arg 'dungeon.swing.ReviewScenarioLauncherMain'))
+} else {
+    [void]$argParts.Add((Format-Win32Arg '-jar'))
+    [void]$argParts.Add((Format-Win32Arg $jarPath))
+}
 foreach ($item in $cliArgs) {
     [void]$argParts.Add((Format-Win32Arg $item))
 }

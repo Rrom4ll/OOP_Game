@@ -58,6 +58,15 @@ public abstract class RewardCard {
     /** Short headline value such as "+8" or "+20%". */
     public abstract String getHeadlineDelta();
 
+    /**
+     * Player-aware short headline value for revealed card UI and reveal/select logs.
+     * Defaults to {@link #getHeadlineDelta()}; skill cards override this so duplicate
+     * upgrades prominently display the actual half-base gain instead of raw incoming base.
+     */
+    public String getHeadlineDeltaForPlayer(Player player) {
+        return getHeadlineDelta();
+    }
+
     /** Player-aware card body text (defaults to static description). */
     public String getDescriptionForPlayer(Player player) {
         return description;

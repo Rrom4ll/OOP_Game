@@ -33,7 +33,7 @@ public final class GameWindow extends JFrame {
     }
 
     public GameWindow(GamePanel gamePanel) {
-        super("Floor 1: The Sunken Ward — Dungeon Crawler");
+        super(buildWindowTitle(gamePanel));
         this.gamePanel = gamePanel;
 
         setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
@@ -81,6 +81,13 @@ public final class GameWindow extends JFrame {
                 gamePanel.getController().clearHeldKeys();
             }
         });
+    }
+
+    private static String buildWindowTitle(GamePanel panel) {
+        if (panel != null && panel.getGame() != null && panel.getGame().isReviewScenario()) {
+            return "Floor 1: The Sunken Ward — Review Scenario: " + panel.getGame().getScenarioTitle();
+        }
+        return "Floor 1: The Sunken Ward — Dungeon Crawler";
     }
 
     public GamePanel getGamePanel() {

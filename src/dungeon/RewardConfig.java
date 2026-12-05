@@ -6,10 +6,10 @@ import java.util.Map;
 import java.util.Random;
 
 /**
- * Centralized reward and level-growth configuration.
+ * Centralized reward, chest-weight, skill-bonus, and level-growth configuration.
  *
  * NOTE: All numeric defaults in {@link #DEFAULT} are provisional configurable
- * Phase 1 defaults, NOT final user-locked balance numbers.
+ * defaults, NOT final user-locked balance numbers.
  */
 public final class RewardConfig {
     // Provisional automatic per-level growth defaults

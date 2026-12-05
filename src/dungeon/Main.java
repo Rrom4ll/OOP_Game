@@ -18,6 +18,7 @@ public class Main {
         boolean fixedMap = false;
         Long explicitSeed = null;
         DungeonSizePreset forcedMapSize = null;
+        String scenarioId = null;
         Path scriptPath = null;
 
         try {
@@ -37,6 +38,16 @@ public class Main {
                     explicitSeed = parseSeed(args[++i]);
                 } else if (arg.startsWith("--seed=")) {
                     explicitSeed = parseSeed(arg.substring("--seed=".length()));
+                } else if ("--scenario".equals(arg)) {
+                    if (i + 1 >= args.length) {
+                        throw new IllegalArgumentException("Missing value for --scenario");
+                    }
+                    scenarioId = args[++i];
+                } else if (arg.startsWith("--scenario=")) {
+                    scenarioId = arg.substring("--scenario=".length());
+                } else if ("--list-scenarios".equals(arg)) {
+                    System.out.print(ReviewScenarios.formatScenarioList());
+                    return;
                 } else if ("--fixed-map".equals(arg)) {
                     fixedMap = true;
                 } else if ("--map-size".equals(arg)) {
@@ -76,7 +87,7 @@ public class Main {
         boolean suppressLiveFrames = (outputState || dumpFinalFrame) && !showFrames;
         boolean useAnsi = !plain && scriptPath == null && !suppressLiveFrames;
 
-        Game game = createGame(explicitSeed, fixedMap, forcedMapSize);
+        Game game = createGame(explicitSeed, fixedMap, forcedMapSize, scenarioId);
         Renderer renderer = new Renderer();
         TerminalDisplay display = new TerminalDisplay(System.out, useAnsi);
 
@@ -137,6 +148,13 @@ public class Main {
     }
 
     public static Game createGame(Long explicitSeed, boolean fixedMap, DungeonSizePreset forcedMapSize) {
+        return createGame(explicitSeed, fixedMap, forcedMapSize, null);
+    }
+
+    public static Game createGame(Long explicitSeed, boolean fixedMap, DungeonSizePreset forcedMapSize, String scenarioId) {
+        if (scenarioId != null) {
+            return ReviewScenarios.createScenario(scenarioId, explicitSeed);
+        }
         if (fixedMap) {
             return explicitSeed != null
                     ? Game.createFixedMapFixture(explicitSeed)
@@ -170,10 +188,12 @@ public class Main {
         System.out.println("Floor 1 - The Sunken Ward (Java Terminal Dungeon Crawler)");
         System.out.println("Default launch starts a fresh random Floor 1 layout and map size (25x19 / 35x25 / 45x31).");
         System.out.println("Usage:");
-        System.out.println("  java -cp game.jar dungeon.Main [--seed <long>] [--fixed-map] [--map-size small|medium|large]");
+        System.out.println("  java -cp game.jar dungeon.Main [--seed <long>] [--scenario <id>] [--fixed-map] [--map-size small|medium|large]");
         System.out.println("                                 [--size 240x70|160x50|120x40] [--plain] [--script <file>] [--state]");
         System.out.println("Options:");
         System.out.println("  --seed <long>        Run with an explicit deterministic seed (replayed on Restart)");
+        System.out.println("  --scenario <id>      Run a deterministic review scenario (authoritative rules)");
+        System.out.println("  --list-scenarios     List available deterministic review scenarios and exit");
         System.out.println("  --fixed-map          Use the deterministic 35x25 Floor 1 geometry fixture (current gameplay rules)");
         System.out.println("  --map-size <preset>  Force procedural size preset: small (25x19), medium (35x25), or large (45x31)");
         System.out.println("  --size <mode>        Display size: 240x70 (default), 160x50, or 120x40");

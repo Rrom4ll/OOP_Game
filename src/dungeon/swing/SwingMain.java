@@ -3,6 +3,7 @@ package dungeon.swing;
 import dungeon.DungeonGenerationConfig;
 import dungeon.DungeonSizePreset;
 import dungeon.Game;
+import dungeon.ReviewScenarios;
 
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
@@ -10,8 +11,9 @@ import javax.swing.UIManager;
 /**
  * Entry point for the Swing edition of Floor 1: The Sunken Ward.
  * Default launch starts a fresh random Floor 1 dungeon (varying layout and map size).
- * Supports optional {@code --seed <long>}, {@code --fixed-map}, and {@code --map-size <preset>}
- * flags for reproducible runs and scenario inspection.
+ * Supports optional {@code --seed <long>}, {@code --scenario <id>}, {@code --fixed-map},
+ * {@code --map-size <preset>}, and {@code --list-scenarios} flags for reproducible runs
+ * and deterministic scenario inspection.
  */
 public final class SwingMain {
 
@@ -55,6 +57,7 @@ public final class SwingMain {
         boolean fixedMap = false;
         Long explicitSeed = null;
         DungeonSizePreset forcedMapSize = null;
+        String scenarioId = null;
 
         if (args != null) {
             for (int i = 0; i < args.length; i++) {
@@ -66,6 +69,16 @@ public final class SwingMain {
                     explicitSeed = parseSeed(args[++i]);
                 } else if (arg.startsWith("--seed=")) {
                     explicitSeed = parseSeed(arg.substring("--seed=".length()));
+                } else if ("--scenario".equals(arg)) {
+                    if (i + 1 >= args.length) {
+                        throw new IllegalArgumentException("Missing value for --scenario");
+                    }
+                    scenarioId = args[++i];
+                } else if (arg.startsWith("--scenario=")) {
+                    scenarioId = arg.substring("--scenario=".length());
+                } else if ("--list-scenarios".equals(arg)) {
+                    System.out.print(ReviewScenarios.formatScenarioList());
+                    return null;
                 } else if ("--fixed-map".equals(arg)) {
                     fixedMap = true;
                 } else if ("--map-size".equals(arg)) {
@@ -84,6 +97,9 @@ public final class SwingMain {
             }
         }
 
+        if (scenarioId != null) {
+            return ReviewScenarios.createScenario(scenarioId, explicitSeed);
+        }
         if (fixedMap) {
             return explicitSeed != null
                     ? Game.createFixedMapFixture(explicitSeed)
@@ -110,9 +126,11 @@ public final class SwingMain {
         System.out.println("Floor 1 - The Sunken Ward (Swing Edition)");
         System.out.println("Default launch starts a fresh random Floor 1 layout and map size (25x19 / 35x25 / 45x31).");
         System.out.println("Usage:");
-        System.out.println("  java -jar game.jar [--seed <long>] [--fixed-map] [--map-size small|medium|large]");
+        System.out.println("  java -jar game.jar [--seed <long>] [--scenario <id>] [--fixed-map] [--map-size small|medium|large]");
         System.out.println("Options:");
         System.out.println("  --seed <long>        Start with an explicit deterministic seed (replayed on Restart)");
+        System.out.println("  --scenario <id>      Start a deterministic playable review scenario (authoritative rules)");
+        System.out.println("  --list-scenarios     List available deterministic review scenarios and exit");
         System.out.println("  --fixed-map          Use the deterministic 35x25 Floor 1 geometry fixture (current gameplay rules)");
         System.out.println("  --map-size <preset>  Force procedural size preset: small (25x19), medium (35x25), or large (45x31)");
         System.out.println("  --help, -h           Show this help message and exit");
