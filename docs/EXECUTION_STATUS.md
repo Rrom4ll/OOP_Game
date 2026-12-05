@@ -1,3 +1,11 @@
+# ปรับความอ่านง่ายของชื่อ — 6 ธันวาคม 2026
+
+ต่อจาก P11 บน codex/skill-inventory-ui: เนื้อชื่อไอเทมสว่างทึบทุก rarity ขอบ Normal มืดและขอบแรร์ลดความเด่น ใช้ glyph outline บางสี่ด้านโดยไม่วาดสี่เหลี่ยมหรือทำตัวอักษรกลวง พร้อม clip และคืน Graphics state หลังวาด
+
+Antigravity Claude CLI authored painter method; Codex reviewed/fixed regular-font sizing and inspected actual 1024/1440 previews. ใช้ชุดตรวจเดิมทั้ง 16 ไม่มี test ใหม่ที่จำลองวิธีวาด ผล commit/JAR และเสียงอยู่ BUILD-INFO / AUDIO-SMOKE ใน packet ใหม่; ความอ่านง่ายบนจอผู้ใช้ยังรอผลทดสอบ
+
+---
+
 # รอบสกิล / กระเป๋า / Esc หีบ — 6 ธันวาคม 2026
 
 Feature branch codex/skill-inventory-ui ต่อจาก main 2ecd7fb ระบบใหม่และข้อตกลงดู GAME_DESIGN / ENDLESS_PLAN; ผลสุดท้ายของ commit และ JAR ดู BUILD-INFO ใน packet

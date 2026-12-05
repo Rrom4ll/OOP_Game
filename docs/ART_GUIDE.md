@@ -1,3 +1,4 @@
+> ปรับความอ่านง่ายล่าสุด: ชื่อทุก rarity ใช้เนื้ออักษรสีสว่างทึบ Normal ใช้ keyline มืด ส่วน Rare/Epic/Legendary ใช้ขอบสีลดความสว่าง ไม่ใช้ข้อความกลวงหรือ glow ซ้อนหลายชั้น ขอบหนึ่งพิกเซลตามตัวอักษรและ clip ภายในพื้นที่ชื่อ
 > รอบใหม่: ItemArtCatalog/ItemArtPainter ใช้ภาพไอเทม 16 แบบ รหัสปุ่ม/สถานะอ่าน SkillStatusView; สี rarity เป็นเส้นขอบหนึ่งพิกเซลตามรูปตัวอักษร ไม่วาดสี่เหลี่ยมเล็กคลุมชื่อ คง Layout B และกรอบเลือกแถวตามเดิม
 > ส่วนเพิ่ม 6 ธันวาคม 2026: RoleAsciiArt เพิ่ม silhouette Archer/Brute/Venom Crawler/Mage พร้อม recoil/lunge pipeline เดิมและ mask ทึบบังผนัง มุมมอง/ขนาดมอนยังต่อเนื่อง; Skills มีช่อง 1–4 และ HUD แสดง POISON/BRACE เฉพาะขณะมีสถานะ ดูกติกาที่ [GAME_DESIGN](GAME_DESIGN.md)
 # แนวทางภาพและ UI — Swing v2 (Release)

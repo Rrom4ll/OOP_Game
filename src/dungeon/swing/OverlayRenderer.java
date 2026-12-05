@@ -507,19 +507,45 @@ public final class OverlayRenderer {
         }
     }
 
-    static void paintItemName(Graphics2D g,Item item,Rectangle area,Font font) {
-        g.setFont(UiTheme.pixelFont(font.getSize2D()));
-        FontMetrics fm=g.getFontMetrics();
-        int baseline=area.y+(area.height-fm.getHeight())/2+fm.getAscent();
-        // A one-pixel glyph outline follows each letter, including holes and separated words.
-        // Reserve two pixels for the outline so it never bleeds into the row number or stack count.
-        g.setColor(RewardOverlayRenderer.rarityBorderColor(item.getRarity()));
-        for(int dy=-1;dy<=1;dy++) for(int dx=-1;dx<=1;dx++) {
-            if(dx!=0 || dy!=0) drawClippedString(g,item.getName(),area.x+2+dx,baseline+dy,area.width-4);
+    static void paintItemName(Graphics2D g, Item item, Rectangle area, Font font) {
+        if (area.width <= 4 || area.height <= 2) {
+            return;
         }
-        g.setColor(item.getRarity()==RewardRarity.NORMAL?new Color(0x26364A):UiTheme.TEXT_PRIMARY);
-        drawClippedString(g,item.getName(),area.x+2,baseline,area.width-4);
+        Graphics2D g2 = (Graphics2D) g.create();
+        try {
+            g2.clip(area);
+            Font textFont = UiTheme.pixelFont(font.getSize2D());
+            g2.setFont(textFont);
+            FontMetrics fm = g2.getFontMetrics();
+            int x = area.x + 2;
+            int width = area.width - 4;
+            int baseline = area.y + (area.height - fm.getHeight()) / 2 + fm.getAscent();
+            String name = item.getName();
+
+            Color outline;
+            if (item.getRarity() == RewardRarity.NORMAL) {
+                outline = new Color(0x080B12);
+            } else {
+                Color c = RewardOverlayRenderer.rarityBorderColor(item.getRarity());
+                outline = new Color(
+                        Math.round(c.getRed() * 0.55f),
+                        Math.round(c.getGreen() * 0.55f),
+                        Math.round(c.getBlue() * 0.55f));
+            }
+
+            g2.setColor(outline);
+            drawClippedString(g2, name, x - 1, baseline, width);
+            drawClippedString(g2, name, x + 1, baseline, width);
+            drawClippedString(g2, name, x, baseline - 1, width);
+            drawClippedString(g2, name, x, baseline + 1, width);
+
+            g2.setColor(UiTheme.TEXT_PRIMARY);
+            drawClippedString(g2, name, x, baseline, width);
+        } finally {
+            g2.dispose();
+        }
     }
+
 
     private static Color itemAccentColor(Item item) {
         if (item instanceof KeyItem) {
