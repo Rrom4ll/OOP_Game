@@ -30,6 +30,7 @@ public class Game {
     private final ArrayList<String> defeatedEnemyCoords;
     private final ArrayDeque<PendingRewardRequest> pendingRewardQueue;
     private RewardOffer activeRewardOffer;
+    private Chest activeRewardChest;
     private RewardCard lastClaimedRewardCard;
 
     public Game() {
@@ -73,7 +74,7 @@ public class Game {
     private void resetInternal(long runSeed) {
         this.seed = runSeed;
         this.gameplayRng = new Random(runSeed);
-        this.map = new DungeonMap();
+        this.map = new DungeonMap(new Random(runSeed ^ 0x5A17C8E57L), this.rewardConfig);
         this.player = new Player(DungeonMap.START_X, DungeonMap.START_Y, DungeonMap.START_DIRECTION, this.rewardConfig);
         this.mode = GameMode.EXPLORE;
         this.running = true;
@@ -83,10 +84,11 @@ public class Game {
         this.defeatedEnemyCoords.clear();
         this.pendingRewardQueue.clear();
         this.activeRewardOffer = null;
+        this.activeRewardChest = null;
         this.lastClaimedRewardCard = null;
         this.map.updateDiscovery(player.getX(), player.getY(), player.getDirection());
         addLog("Entered Floor 1: The Sunken Ward. Reach the stairs down at (28, 3).");
-        addLog("Use W (Forward/Attack), A/D (Turn), I (Inventory), M (Map), Q (Quit) + Enter.");
+        addLog("Use W (Forward/Attack/Open), A/D (Turn), I (Inventory), M (Map), Q (Quit) + Enter.");
     }
 
     public long getSeed() {
@@ -137,6 +139,10 @@ public class Game {
         return activeRewardOffer;
     }
 
+    public Chest getActiveRewardChest() {
+        return activeRewardChest;
+    }
+
     public RewardCard getLastClaimedRewardCard() {
         return lastClaimedRewardCard;
     }
@@ -172,6 +178,7 @@ public class Game {
 
     private void clearPendingRewards() {
         activeRewardOffer = null;
+        activeRewardChest = null;
         pendingRewardQueue.clear();
     }
 
@@ -420,6 +427,10 @@ public class Game {
         String summary = activeRewardOffer.getClaimSummary();
         addLog("Claimed [" + claimed.getRarity().getLabel() + "] " + claimed.getTitle() + ": " + summary);
 
+        if (activeRewardChest != null) {
+            activeRewardChest.markClaimed();
+            activeRewardChest = null;
+        }
         activeRewardOffer = null;
         activateNextRewardOfferIfNeeded();
         if (activeRewardOffer == null) {
@@ -486,6 +497,9 @@ public class Game {
         switch (cmd) {
             case "W":
                 resolveForward();
+                break;
+            case "OPEN":
+                resolveOpenChestAhead();
                 break;
             case "A":
                 player.turnLeft();
@@ -593,7 +607,14 @@ public class Game {
             return;
         }
 
-        // 4. Move once into (nx, ny).
+        // 4. World chest: open if unopened (revealing type & rolling 3-card offer once), never walk onto chest tile.
+        Chest chest = map.getChestAt(nx, ny);
+        if (chest != null) {
+            interactChest(chest);
+            return;
+        }
+
+        // 5. Move once into (nx, ny).
         player.setPosition(nx, ny);
         map.updateDiscovery(player.getX(), player.getY(), player.getDirection());
 
@@ -619,6 +640,42 @@ public class Game {
             addLog("Moved to (" + nx + ", " + ny + ") facing " + player.getDirection().getLabel() + ".");
         }
         checkFacingStairsHint();
+    }
+
+    private void resolveOpenChestAhead() {
+        int nx = player.getX() + player.getDirection().getDx();
+        int ny = player.getY() + player.getDirection().getDy();
+        Chest chest = map.getChestAt(nx, ny);
+        if (chest == null) {
+            addLog("There is no chest directly ahead.");
+            return;
+        }
+        interactChest(chest);
+    }
+
+    private void interactChest(Chest chest) {
+        if (chest == null || !player.isAlive() || mode == GameMode.GAME_OVER) {
+            return;
+        }
+        if (chest.isClaimed()) {
+            addLog("This chest is already empty.");
+            return;
+        }
+        if (chest.isOpening() && activeRewardChest == chest && activeRewardOffer != null) {
+            mode = GameMode.REWARD;
+            return;
+        }
+        long chestOfferSeed = seed ^ (((long) chest.getId().hashCode()) * 0x9E3779B97F4A7C15L);
+        RewardOffer offer = chest.open(player, rewardGenerator, new Random(chestOfferSeed));
+        if (offer == null) {
+            addLog("The chest holds no usable rewards right now.");
+            return;
+        }
+        activeRewardChest = chest;
+        activeRewardOffer = offer;
+        mode = GameMode.REWARD;
+        ChestType revealed = chest.getRevealedType();
+        addLog("Opened " + revealed.getLabel() + "! Reveal all " + offer.getCardCount() + " cards and choose 1.");
     }
 
     private void resolveCombat(Enemy enemy) {
@@ -784,6 +841,20 @@ public class Game {
         sb.append("],\n");
 
         sb.append("  \"floorItemsRemaining\": ").append(map.countRemainingFloorItems()).append(",\n");
+        sb.append("  \"chests\": [");
+        List<Chest> chests = map.getChests();
+        for (int i = 0; i < chests.size(); i++) {
+            Chest c = chests.get(i);
+            if (i > 0) sb.append(", ");
+            sb.append("{\"id\": \"").append(escapeJson(c.getId()))
+                    .append("\", \"x\": ").append(c.getX())
+                    .append(", \"y\": ").append(c.getY())
+                    .append(", \"state\": \"").append(c.getState().name())
+                    .append("\", \"revealedType\": ");
+            if (c.getRevealedType() == null) sb.append("null}");
+            else sb.append("\"").append(c.getRevealedType().name()).append("\"}");
+        }
+        sb.append("],\n");
         sb.append("  \"discoveredCount\": ").append(map.getDiscoveredCount()).append(",\n");
         sb.append("  \"traversableCells\": ").append(map.getTraversableCellCount()).append(",\n");
         sb.append("  \"lastMessage\": \"").append(escapeJson(getLastMessage())).append("\"\n");

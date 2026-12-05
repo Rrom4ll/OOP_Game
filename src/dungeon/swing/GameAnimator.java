@@ -1,5 +1,6 @@
 package dungeon.swing;
 
+import dungeon.ChestType;
 import dungeon.Direction;
 import dungeon.Game;
 import dungeon.GameMode;
@@ -20,6 +21,7 @@ public final class GameAnimator {
     public static final double TURN_DURATION = 0.18;
     public static final double BUMP_DURATION = 0.13;
     public static final double UNLOCK_DURATION = 0.18;
+    public static final double CHEST_OPEN_DURATION = 0.48;
     public static final double VICTORY_HOLD_DURATION = 0.24;
 
     // Combat phase durations (seconds)
@@ -44,6 +46,7 @@ public final class GameAnimator {
         TURN,
         BUMP,
         DOOR_UNLOCK,
+        CHEST_OPEN,
         VICTORY_HOLD,
         COMBAT_WINDUP,
         COMBAT_IMPACT,
@@ -193,6 +196,7 @@ public final class GameAnimator {
         presentation.swordSwing = -1.0;
         presentation.playerHurt = 0.0;
         presentation.combatEnemy = null;
+        presentation.chestBurst = null;
         presentation.floatingText = null;
         presentation.floatingAge = 0.0;
         presentation.floatingWorldX = -1;
@@ -254,6 +258,10 @@ public final class GameAnimator {
 
             case DOOR_UNLOCKED:
                 startDoorUnlock(outcome);
+                break;
+
+            case CHEST_OPENED:
+                startChestOpen(outcome);
                 break;
 
             case COMBAT:
@@ -325,6 +333,33 @@ public final class GameAnimator {
         presentation.cameraAngle = angleFor(outcome.beforeDirection);
         setFloatingText("UNLOCKED", COLOR_GOLD, outcome.doorX, outcome.doorY);
         enterPhase(Phase.DOOR_UNLOCK, UNLOCK_DURATION);
+    }
+
+    private void startChestOpen(ActionOutcome outcome) {
+        activeOutcome = outcome;
+        presentation.cameraX = outcome.beforeX + 0.5;
+        presentation.cameraY = outcome.beforeY + 0.5;
+        presentation.cameraAngle = angleFor(outcome.beforeDirection);
+        presentation.walkBob = 0.0;
+
+        ChestType type = outcome.openedChestType != null ? outcome.openedChestType : ChestType.STATUS;
+        presentation.chestBurst = new Presentation.ChestBurstVisual(outcome.openedChestX, outcome.openedChestY, type);
+        Color burstColor;
+        switch (type) {
+            case EQUIPMENT:
+                burstColor = UiTheme.CHEST_EQUIPMENT_RED;
+                break;
+            case SKILL:
+                burstColor = UiTheme.CHEST_SKILL_BLUE;
+                break;
+            case STATUS:
+            default:
+                burstColor = UiTheme.CHEST_STATUS_GREEN;
+                break;
+        }
+        String label = type.getLabel().toUpperCase();
+        setFloatingText(label, burstColor, outcome.openedChestX, outcome.openedChestY);
+        enterPhase(Phase.CHEST_OPEN, CHEST_OPEN_DURATION);
     }
 
     private void startCombat(ActionOutcome outcome) {
@@ -444,6 +479,9 @@ public final class GameAnimator {
             case DOOR_UNLOCK:
                 updateDoorUnlock(t, game);
                 break;
+            case CHEST_OPEN:
+                updateChestOpen(t, game);
+                break;
             case VICTORY_HOLD:
                 updateVictoryHold(t, game);
                 break;
@@ -514,6 +552,16 @@ public final class GameAnimator {
         if (t >= 1.0) {
             presentation.cameraX = startCamX;
             presentation.cameraY = startCamY;
+            finishSequence(game);
+        }
+    }
+
+    private void updateChestOpen(double t, Game game) {
+        if (presentation.chestBurst != null) {
+            presentation.chestBurst.progress = t;
+        }
+        if (t >= 1.0) {
+            presentation.chestBurst = null;
             finishSequence(game);
         }
     }

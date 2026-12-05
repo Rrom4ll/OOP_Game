@@ -4,7 +4,11 @@ public class Armor extends Item {
     private final int defenseBonus;
 
     public Armor(String name, char symbol, int defenseBonus) {
-        super(name, symbol, "armor");
+        this(name, symbol, defenseBonus, RewardRarity.NORMAL);
+    }
+
+    public Armor(String name, char symbol, int defenseBonus, RewardRarity rarity) {
+        super(name, symbol, "armor", rarity);
         this.defenseBonus = defenseBonus;
     }
 
@@ -14,7 +18,9 @@ public class Armor extends Item {
 
     @Override
     public String getSummary() {
-        return "DEF +" + defenseBonus;
+        return getRarity() == RewardRarity.NORMAL
+                ? "DEF +" + defenseBonus
+                : getRarity().getLabel() + " | DEF +" + defenseBonus;
     }
 
     @Override

@@ -184,8 +184,9 @@ public final class RewardVerification {
 
     private static void verifyCatalogFilteringAndNoInfiniteLoop() {
         assertEquals(7, RewardCatalog.getStatusDefinitions().size(), "Exactly 7 status definitions");
-        assertTrue(RewardCatalog.getDefinitions(RewardCategory.EQUIPMENT).isEmpty(), "Equipment reward pool stays empty in Phase 1");
-        assertTrue(RewardCatalog.getDefinitions(RewardCategory.SKILL).isEmpty(), "Skill reward pool stays empty in Phase 1");
+        assertEquals(2, RewardCatalog.getDefinitions(RewardCategory.EQUIPMENT).size(),
+                "Equipment reward pool uses ONLY existing Iron Sword and Leather Armor");
+        assertTrue(RewardCatalog.getDefinitions(RewardCategory.SKILL).isEmpty(), "Skill reward pool stays empty until Phase 3");
         assertEquals(1, SkillCatalog.getAll().size(), "SkillCatalog stays existing Surge only");
         assertEquals("surge", SkillCatalog.getAll().get(0).getId(), "Only Surge in SkillCatalog");
 
@@ -246,6 +247,21 @@ public final class RewardVerification {
         RewardOffer smallPoolOffer = generator.generateFromPool(
                 RewardSource.LEVEL_UP, 2, singlePool, fullPlayer, new Random(99L));
         assertEquals(3, smallPoolOffer.getCardCount(), "Single-definition pool safely produces 3 cards without looping");
+
+        // Regression: full-resource all-heal custom pool must return null (NEVER fall back to unusable pure heals!)
+        List<RewardDefinition> allHealPool = List.of(RewardCatalog.HEAL_HP, RewardCatalog.RESTORE_MANA);
+        RewardOffer exhaustedOffer = generator.generateFromPool(
+                RewardSource.LEVEL_UP, 2, allHealPool, fullPlayer, new Random(7L));
+        assertTrue(exhaustedOffer == null,
+                "Exhausted all-heal pool at full HP/Mana must return null instead of offering unusable pure heals");
+
+        // Partial resource deficit on all-heal pool offers ONLY the eligible heal type
+        Player damagedOnly = new Player(3, 21, Direction.NORTH);
+        damagedOnly.takeDamage(5); // HP 15/20, Mana 10/10 (full)
+        RewardOffer hpOnlyOffer = generator.generateFromPool(
+                RewardSource.LEVEL_UP, 2, allHealPool, damagedOnly, new Random(7L));
+        assertTrue(hpOnlyOffer != null && hpOnlyOffer.getCardCount() == 3,
+                "All-heal pool with missing HP produces valid offer");
     }
 
     // =========================================================================

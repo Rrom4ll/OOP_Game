@@ -232,6 +232,14 @@ public class Renderer {
             }
         }
 
+        for (Chest chest : map.getChests()) {
+            if (chest.getX() == x && chest.getY() == y) {
+                continue;
+            }
+            addBillboardIfInFront(visible, chest.isUnopened() ? "chest_closed" : "chest_open",
+                    chest.getX(), chest.getY(), px, py, camDx, camDy, sw, projScale);
+        }
+
         if (!(DungeonMap.STAIRS_X == x && DungeonMap.STAIRS_Y == y)) {
             addBillboardIfInFront(visible, "stairs", DungeonMap.STAIRS_X, DungeonMap.STAIRS_Y,
                     px, py, camDx, camDy, sw, projScale);
@@ -253,6 +261,7 @@ public class Renderer {
             int sourceH = sprite.length;
             double fraction = "enemy".equals(b.kind) ? 0.78
                     : "stairs".equals(b.kind) ? 0.90
+                    : ("chest_closed".equals(b.kind) || "chest_open".equals(b.kind)) ? 0.44
                     : "key".equals(b.kind) ? 0.34
                     : "potion".equals(b.kind) ? 0.35
                     : 0.53;
@@ -483,11 +492,14 @@ public class Renderer {
                 } else {
                     Enemy enemy = map.getLivingEnemyAt(x, y);
                     Door door = map.getDoorAt(x, y);
+                    Chest chest = map.getChestAt(x, y);
                     Item item = map.getFloorItemAt(x, y);
                     if (enemy != null) {
                         line.append(" g");
                     } else if (door != null) {
                         line.append(door.isOpen() ? " /" : (" " + door.getSymbol()));
+                    } else if (chest != null) {
+                        line.append(chest.isUnopened() ? " C" : " c");
                     } else if (map.isStairs(x, y)) {
                         line.append(" >");
                     } else if (item != null) {
@@ -686,12 +698,17 @@ public class Renderer {
         } else {
             Enemy enemy = map.getLivingEnemyAt(fx, fy);
             Door door = map.getDoorAt(fx, fy);
+            Chest chest = map.getChestAt(fx, fy);
             if (enemy != null) {
                 contextHint = enemy.getName() + " blocks the tile ahead (HP " + enemy.getHp() + "/" + enemy.getMaxHp()
                         + "). W attacks once; you stay in place.";
             } else if (door != null && !door.isOpen()) {
                 contextHint = door.getName() + " is locked (needs " + door.getRequiredKeyType()
                         + " key). Unlocking consumes the key and keeps you in place.";
+            } else if (chest != null) {
+                contextHint = chest.isUnopened()
+                        ? "Treasure Chest ahead. Press W (or OPEN) to open it."
+                        : "Empty Chest ahead.";
             } else if (map.isStairs(fx, fy)) {
                 contextHint = "Stairs down. You cannot return.";
             } else {

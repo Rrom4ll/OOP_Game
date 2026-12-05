@@ -1,5 +1,7 @@
 package dungeon.swing;
 
+import dungeon.ChestType;
+
 import java.awt.Color;
 
 /**
@@ -14,6 +16,7 @@ public final class Presentation {
     public double swordSwing = -1; // -1 idle, 0..1 swing/strike progress (also for unarmed)
     public double playerHurt = 0; // 0..1 intensity
     public EnemyVisual combatEnemy = null;
+    public ChestBurstVisual chestBurst = null;
     public String floatingText = null;
     public Color floatingColor = Color.RED;
     public double floatingAge = 0; // seconds since impact
@@ -30,6 +33,19 @@ public final class Presentation {
             this.name = name;
             this.hp = hp;
             this.maxHp = maxHp;
+        }
+    }
+
+    public static final class ChestBurstVisual {
+        public final int x;
+        public final int y;
+        public final ChestType chestType;
+        public double progress = 0.0; // 0..1 opening burst progress
+
+        public ChestBurstVisual(int x, int y, ChestType chestType) {
+            this.x = x;
+            this.y = y;
+            this.chestType = chestType;
         }
     }
 }

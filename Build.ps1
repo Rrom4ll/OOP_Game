@@ -312,6 +312,14 @@ if (-not $SkipTests -and (Test-Path -LiteralPath $testDir)) {
                 exit $LASTEXITCODE
             }
         }
+        if (Test-Path -LiteralPath (Join-Path $testClassesDir 'ChestVerification.class')) {
+            Write-Host "[TEST] Running ChestVerification (headless)..."
+            & $bundledJava @testJavaArgs ChestVerification (Join-Path $rootDir 'build\chest-previews')
+            if ($LASTEXITCODE -ne 0) {
+                Write-Error "ChestVerification failed with exit code $LASTEXITCODE"
+                exit $LASTEXITCODE
+            }
+        }
     }
 }
 

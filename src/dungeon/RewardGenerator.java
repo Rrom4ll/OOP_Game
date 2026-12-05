@@ -6,11 +6,17 @@ import java.util.Random;
 
 /**
  * Generates stable reward offers from a seeded gameplay RNG and catalog pool.
- * Filters ineligible definitions (such as pure healing when already full),
- * prefers distinct definitions within an offer, and safely avoids infinite
- * loops if a pool has fewer eligible definitions than the offer size.
+ *
+ * Strictly filters ineligible definitions (never falls back to re-adding
+ * unusable pure heals when resources are full; returns {@code null} if no
+ * eligible definition exists). Prefers distinct definitions within an offer
+ * and safely reuses eligible definitions with bounded rarity variation when a
+ * small pool (such as Phase 2's 2-item equipment pool) has fewer definitions
+ * than the offer size.
  */
 public final class RewardGenerator {
+    private static final int MAX_DUPLICATE_PAIR_RETRIES = 4;
+
     private final RewardConfig config;
 
     public RewardGenerator() {
@@ -49,14 +55,7 @@ public final class RewardGenerator {
             }
         }
         if (eligible.isEmpty()) {
-            // Defensive fallback so generation can never loop or fail on an exhausted filter.
-            for (RewardDefinition def : pool) {
-                if (def != null) {
-                    eligible.add(def);
-                }
-            }
-        }
-        if (eligible.isEmpty()) {
+            // Never offer unusable ineligible cards (e.g. pure heals at full HP/Mana).
             return null;
         }
 
@@ -66,20 +65,40 @@ public final class RewardGenerator {
 
         for (int i = 0; i < count; i++) {
             RewardDefinition picked;
+            boolean reusedDefinition = false;
             if (!remainingDistinct.isEmpty()) {
                 int idx = rng.nextInt(remainingDistinct.size());
                 picked = remainingDistinct.remove(idx);
             } else {
-                // Fewer distinct eligible definitions than offer size: allow repeat without looping.
+                // Honest small pool (fewer eligible definitions than offer size): reuse safely without looping.
                 picked = eligible.get(rng.nextInt(eligible.size()));
+                reusedDefinition = true;
             }
             RewardRarity rarity = config.rollRarity(rng);
+            if (reusedDefinition) {
+                for (int attempt = 0; attempt < MAX_DUPLICATE_PAIR_RETRIES
+                        && containsPair(rolledCards, picked.getId(), rarity); attempt++) {
+                    rarity = config.rollRarity(rng);
+                }
+            }
             rolledCards.add(picked.createCard(rarity, config));
         }
 
-        String title = source == RewardSource.LEVEL_UP && sourceLevel > 0
-                ? "LEVEL " + sourceLevel + " REWARD"
-                : source.getLabel().toUpperCase() + " REWARD";
+        String title;
+        if (source == RewardSource.LEVEL_UP && sourceLevel > 0) {
+            title = "LEVEL " + sourceLevel + " REWARD";
+        } else {
+            title = source.getLabel().toUpperCase();
+        }
         return new RewardOffer(source, sourceLevel, title, rolledCards);
+    }
+
+    private static boolean containsPair(List<RewardCard> cards, String defId, RewardRarity rarity) {
+        for (RewardCard existing : cards) {
+            if (existing.getDefinitionId().equals(defId) && existing.getRarity() == rarity) {
+                return true;
+            }
+        }
+        return false;
     }
 }

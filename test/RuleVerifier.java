@@ -43,6 +43,7 @@ public class RuleVerifier {
         assertEquals(11, m.countRemainingFloorItems(), "11 floor items (sword, armor, 4 HP potions, 2 Mana potions, 3 keys)");
         assertEquals(3, m.getDoors().size(), "3 locked doors");
         assertEquals(6, m.getEnemies().size(), "6 goblins");
+        assertEquals(4, m.getChests().size(), "4 world chests");
     }
 
     private static void verifyInvalidInputAndRotation() {

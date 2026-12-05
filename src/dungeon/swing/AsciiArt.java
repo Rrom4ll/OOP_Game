@@ -779,6 +779,84 @@ final class AsciiArt {
     );
 
     // -------------------------------------------------------------------------
+    // WORLD CHESTS (Neutral identical closed chest; clearly empty open chest)
+    // -------------------------------------------------------------------------
+
+    static final Sprite CHEST_CLOSED = new Sprite(
+        new String[] {
+            "     .------------------.   ",
+            "   .'==|==============|=='. ",
+            "  /::::|::::::::::::::|::::\\",
+            " |=====|==============|=====|",
+            " |:::::|::::.[==].::::|:::::|",
+            " |=====|====| () |====|=====|",
+            " |:::::|::::|____|::::|:::::|",
+            " |:::::|::::::::::::::|:::::|",
+            " |=====|==============|=====|",
+            " |:::::|::::::::::::::|:::::|",
+            " |:::::|::::::::::::::|:::::|",
+            " |_____|______________|_____|",
+            "  \\========================/",
+            "   '----------------------' "
+        },
+        new String[] {
+            "     OOOOOOOOOOOOOOOOOOOO   ",
+            "   OOMMOMMMMMMMMMMMMMMOMMOO ",
+            "  OWWWWMSSSSSSSSSSSSSSMWWWWO",
+            " OMMMMMOMMMMMMMMMMMMMMOMMMMMO",
+            " OWWWWWMSSSSOGGGGOSSSSMWWWWWO",
+            " OMMMMMOMMMOGKHHKGOMMMOMMMMMO",
+            " OWWWWWMSSSSOGGGGOSSSSMWWWWWO",
+            " OWWWWWMSSSSSSSSSSSSSSMWWWWWO",
+            " OMMMMMOMMMMMMMMMMMMMMOMMMMMO",
+            " OSSSSSMSSSSSSSSSSSSSSMSSSSO",
+            " OSSSSSMSSSSSSSSSSSSSSMSSSSO",
+            " OOOOOOMOOOOOOOOOOOOOOMOOOOO",
+            "  OMMMMMMMMMMMMMMMMMMMMMMMO ",
+            "   OOOOOOOOOOOOOOOOOOOOOOOO "
+        }
+    );
+
+    static final Sprite CHEST_OPEN = new Sprite(
+        new String[] {
+            "   .----------------------. ",
+            "  /  ____________________  \\",
+            " |  |::::::::::::::::::::|  |",
+            " |  |____________________|  |",
+            " |==========================|",
+            " |  \\____________________/  |",
+            " |   |                  |   |",
+            " |===|==================|===|",
+            " |:::|::::::.____.::::::|:::|",
+            " |:::|::::::|    |::::::|:::|",
+            " |===|==================|===|",
+            " |:::|::::::::::::::::::|:::|",
+            " |:::|::::::::::::::::::|:::|",
+            " |___|__________________|___|",
+            "  \\========================/",
+            "   '----------------------' "
+        },
+        new String[] {
+            "   OOOOOOOOOOOOOOOOOOOOOOOO ",
+            "  OWWOOOOOOOOOOOOOOOOOOOOWWO",
+            " OWWOKKKKKKKKKKKKKKKKKKKKOWWO",
+            " OWWOKKKKKKKKKKKKKKKKKKKKOWWO",
+            " OMMMMMMMMMMMMMMMMMMMMMMMMMMO",
+            " OWWOKKKKKKKKKKKKKKKKKKKKOWWO",
+            " OWWOKKKKKKKKKKKKKKKKKKKKOWWO",
+            " OMMMOMMMMMMMMMMMMMMMMMMOMMMO",
+            " OWWWMSSSSSSOOOOOOSSSSSSMWWWO",
+            " OWWWMSSSSSSOKKKKOSSSSSSMWWWO",
+            " OMMMOMMMMMMMMMMMMMMMMMMOMMMO",
+            " OSSSSMSSSSSSSSSSSSSSSSSMSSSO",
+            " OSSSSMSSSSSSSSSSSSSSSSSMSSSO",
+            " OOOOOMOOOOOOOOOOOOOOOOOMOOOO",
+            "  OMMMMMMMMMMMMMMMMMMMMMMMO ",
+            "   OOOOOOOOOOOOOOOOOOOOOOOO "
+        }
+    );
+
+    // -------------------------------------------------------------------------
     // FOREGROUND EQUIPPED SWORD (Native-scale crisp ASCII, 24-28 rows tall)
     // Rendered 1:1 on normal/large viewports so crossguard & edges never double!
     // -------------------------------------------------------------------------

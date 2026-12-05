@@ -1,6 +1,7 @@
 package dungeon.swing;
 
 import dungeon.Armor;
+import dungeon.Chest;
 import dungeon.Direction;
 import dungeon.Door;
 import dungeon.DungeonMap;
@@ -10,6 +11,7 @@ import dungeon.KeyItem;
 import dungeon.ManaPotion;
 import dungeon.Player;
 import dungeon.Potion;
+import dungeon.RewardRarity;
 import dungeon.Skill;
 import dungeon.Weapon;
 
@@ -188,6 +190,21 @@ public final class OverlayRenderer {
                         if (sy < cy + cellSize - 2) {
                             g2.fillRect(cx + 3, sy, cellSize - 6, Math.max(2, cellSize / 10));
                         }
+                    }
+                }
+
+                // World chests on minimal map: strictly neutral icon while unopened (zero type leak).
+                Chest chest = map.getChestAt(x, y);
+                if (chest != null) {
+                    int pad = Math.max(2, cellSize / 5);
+                    if (chest.isUnopened()) {
+                        g2.setColor(new Color(148, 108, 66));
+                        g2.fillRect(cx + pad, cy + pad, cellSize - pad * 2, cellSize - pad * 2);
+                        g2.setColor(new Color(216, 178, 96));
+                        g2.drawRect(cx + pad, cy + pad, cellSize - pad * 2 - 1, cellSize - pad * 2 - 1);
+                    } else {
+                        g2.setColor(new Color(86, 82, 78));
+                        g2.drawRect(cx + pad, cy + pad, cellSize - pad * 2 - 1, cellSize - pad * 2 - 1);
                     }
                 }
 
@@ -450,7 +467,11 @@ public final class OverlayRenderer {
                 boolean equipped = player.getEquippedWeapon() == item || player.getEquippedArmor() == item;
                 listG.setFont(UiTheme.FONT_PIXEL_BODY_BOLD);
                 listG.setColor(itemAccentColor(item));
-                drawClippedString(listG, item.getName(), row.x + 34, baseline,
+                String displayName = (item instanceof Weapon || item instanceof Armor)
+                        && item.getRarity() != RewardRarity.NORMAL
+                        ? item.getName() + " [" + item.getRarity().getLabel() + "]"
+                        : item.getName();
+                drawClippedString(listG, displayName, row.x + 34, baseline,
                         row.width - 38 - (equipped ? 42 : 10));
                 if (equipped) {
                     listG.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
@@ -488,10 +509,14 @@ public final class OverlayRenderer {
             return UiTheme.ACCENT_GREEN;
         }
         if (item instanceof Weapon) {
-            return UiTheme.ACCENT_SILVER;
+            return item.getRarity() != RewardRarity.NORMAL
+                    ? RewardOverlayRenderer.rarityBorderColor(item.getRarity())
+                    : UiTheme.ACCENT_SILVER;
         }
         if (item instanceof Armor) {
-            return UiTheme.ACCENT_CYAN;
+            return item.getRarity() != RewardRarity.NORMAL
+                    ? RewardOverlayRenderer.rarityBorderColor(item.getRarity())
+                    : UiTheme.ACCENT_CYAN;
         }
         return UiTheme.TEXT_PRIMARY;
     }

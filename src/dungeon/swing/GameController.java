@@ -1,6 +1,8 @@
 package dungeon.swing;
 
 import dungeon.Armor;
+import dungeon.Chest;
+import dungeon.ChestType;
 import dungeon.Direction;
 import dungeon.Door;
 import dungeon.DungeonMap;
@@ -806,6 +808,14 @@ public final class GameController implements GameAnimator.BeatListener {
                 );
                 break;
 
+            case CHEST_OPENED: {
+                MessageFeed.Kind kind = o.openedChestType == ChestType.EQUIPMENT
+                        ? MessageFeed.Kind.EQUIP
+                        : (o.openedChestType == ChestType.STATUS ? MessageFeed.Kind.HEAL : MessageFeed.Kind.KEY_GOLD);
+                feed.post(o.lastCoreMessage, kind, turn);
+                break;
+            }
+
             case BUMPED_WALL:
                 feed.addToastOnly("A stone wall blocks your path.", MessageFeed.Kind.INFO, turn);
                 break;
@@ -1042,6 +1052,23 @@ public final class GameController implements GameAnimator.BeatListener {
             );
         }
 
+        // World chest ahead: strictly neutral label/color while unopened (zero type leak).
+        Chest chest = map.getChestAt(fx, fy);
+        if (chest != null) {
+            if (chest.isUnopened()) {
+                return new ContextHint(
+                        "Treasure Chest",
+                        "[W] Open chest",
+                        UiTheme.ACCENT_GOLD
+                );
+            }
+            return new ContextHint(
+                    "Empty Chest",
+                    "Already looted",
+                    UiTheme.TEXT_MUTED
+            );
+        }
+
         Item floorItem = map.getFloorItemAt(fx, fy);
         if (floorItem != null) {
             Color accent = (floorItem instanceof KeyItem) ? UiTheme.ACCENT_GOLD
@@ -1064,19 +1091,41 @@ public final class GameController implements GameAnimator.BeatListener {
         Player p = game.getPlayer();
         if (item instanceof Weapon) {
             Weapon w = (Weapon) item;
-            boolean eq = p.getEquippedWeapon() == w;
+            Weapon cur = p.getEquippedWeapon();
+            boolean eq = cur == w;
             int projected = p.getBaseAttack() + w.getAttackBonus();
-            return "Raises Attack by +" + w.getAttackBonus() + " (Total ATK: " + projected + "). "
-                    + "Drawn in your right hand only while equipped."
-                    + (eq ? " Currently equipped. Use the same button to unequip." : " Not equipped.");
+            String rarityNote = "Rarity: " + w.getRarity().getLabel() + ". ";
+            String cmp;
+            if (eq) {
+                cmp = "Currently equipped. Use the same button to unequip.";
+            } else if (cur != null) {
+                int diff = w.getAttackBonus() - cur.getAttackBonus();
+                String diffStr = (diff >= 0 ? "+" : "") + diff + " ATK";
+                cmp = "Not equipped (" + diffStr + " vs equipped " + cur.getName() + " +" + cur.getAttackBonus() + ").";
+            } else {
+                cmp = "Not equipped (no weapon equipped).";
+            }
+            return rarityNote + "Raises Attack by +" + w.getAttackBonus() + " (Total ATK: " + projected + "). "
+                    + "Drawn in your right hand only while equipped. " + cmp;
         }
         if (item instanceof Armor) {
             Armor a = (Armor) item;
-            boolean eq = p.getEquippedArmor() == a;
+            Armor cur = p.getEquippedArmor();
+            boolean eq = cur == a;
             int projected = p.getBaseDefense() + a.getDefenseBonus();
-            return "Raises Defense by +" + a.getDefenseBonus() + " (Total DEF: " + projected + "), "
-                    + "reducing surviving enemy counterattacks (minimum 1 damage)."
-                    + (eq ? " Currently equipped. Use the same button to unequip." : " Not equipped.");
+            String rarityNote = "Rarity: " + a.getRarity().getLabel() + ". ";
+            String cmp;
+            if (eq) {
+                cmp = "Currently equipped. Use the same button to unequip.";
+            } else if (cur != null) {
+                int diff = a.getDefenseBonus() - cur.getDefenseBonus();
+                String diffStr = (diff >= 0 ? "+" : "") + diff + " DEF";
+                cmp = "Not equipped (" + diffStr + " vs equipped " + cur.getName() + " +" + cur.getDefenseBonus() + ").";
+            } else {
+                cmp = "Not equipped (no armor equipped).";
+            }
+            return rarityNote + "Raises Defense by +" + a.getDefenseBonus() + " (Total DEF: " + projected + "), "
+                    + "reducing surviving enemy counterattacks (minimum 1 damage). " + cmp;
         }
         if (item instanceof ManaPotion) {
             ManaPotion potion = (ManaPotion) item;

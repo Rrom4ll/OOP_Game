@@ -1,5 +1,6 @@
 package dungeon;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -7,15 +8,15 @@ import java.util.List;
  * Centralized reward definition catalog.
  *
  * Phase 1 defines the seven provisional status reward definitions.
- * Equipment and skill reward pools are intentionally empty in Phase 1 so later
- * chest phases can populate them without inventing placeholder content now.
+ * Phase 2 populates EQUIPMENT from {@link EquipmentCatalog} (Iron Sword and
+ * Leather Armor only — no invented gear). SKILL stays empty until Phase 3.
  */
 public final class RewardCatalog {
     // Provisional configurable status reward values (Normal / Rare / Epic / Legendary)
     public static final StatusRewardDefinition MAX_HP = new StatusRewardDefinition(
             "status_max_hp",
             "Max HP",
-            "Increases Max HP for this run. Current HP is unchanged.",
+            "Raises Max HP for this run. Does not heal.",
             StatusStatType.MAX_HP,
             4, 6, 8, 12
     );
@@ -29,7 +30,7 @@ public final class RewardCatalog {
     public static final StatusRewardDefinition MAX_MANA = new StatusRewardDefinition(
             "status_max_mana",
             "Max Mana",
-            "Increases Max Mana for this run. Current Mana is unchanged.",
+            "Raises Max Mana for this run. Does not refill.",
             StatusStatType.MAX_MANA,
             2, 3, 4, 6
     );
@@ -43,21 +44,21 @@ public final class RewardCatalog {
     public static final StatusRewardDefinition BASE_ATK = new StatusRewardDefinition(
             "status_base_atk",
             "Base ATK",
-            "Permanent run ATK bonus separate from equipped weapon.",
+            "Permanent ATK boost for this run.",
             StatusStatType.BASE_ATK,
             1, 2, 3, 5
     );
     public static final StatusRewardDefinition BASE_DEF = new StatusRewardDefinition(
             "status_base_def",
             "Base DEF",
-            "Permanent run DEF bonus separate from equipped armor.",
+            "Permanent DEF boost for this run.",
             StatusStatType.BASE_DEF,
             1, 2, 3, 4
     );
     public static final StatusRewardDefinition EXP_BONUS = new StatusRewardDefinition(
             "status_exp_bonus",
             "EXP Bonus",
-            "Adds percentage points to future EXP gains (fractional carry).",
+            "Increases future EXP earned for this run.",
             StatusStatType.EXP_BONUS,
             10, 15, 20, 30
     );
@@ -72,15 +73,29 @@ public final class RewardCatalog {
             EXP_BONUS
     );
 
-    // Intentionally empty in Phase 1; populated in Phase 2 (Equipment) and Phase 3 (Skill).
-    private static final List<RewardDefinition> EQUIPMENT_POOL = Collections.emptyList();
+    private static final List<RewardDefinition> EQUIPMENT_POOL = buildEquipmentPool();
+
+    // Intentionally empty in Phase 2; populated in Phase 3 (Skill pools & Skill chests).
     private static final List<RewardDefinition> SKILL_POOL = Collections.emptyList();
 
     private RewardCatalog() {
     }
 
+    private static List<RewardDefinition> buildEquipmentPool() {
+        List<ItemDefinition> defs = EquipmentCatalog.getAll();
+        List<RewardDefinition> list = new ArrayList<>(defs.size());
+        for (ItemDefinition def : defs) {
+            list.add(new EquipmentRewardDefinition(def));
+        }
+        return Collections.unmodifiableList(list);
+    }
+
     public static List<RewardDefinition> getStatusDefinitions() {
         return STATUS_POOL;
+    }
+
+    public static List<RewardDefinition> getEquipmentDefinitions() {
+        return EQUIPMENT_POOL;
     }
 
     public static List<RewardDefinition> getDefinitions(RewardCategory category) {

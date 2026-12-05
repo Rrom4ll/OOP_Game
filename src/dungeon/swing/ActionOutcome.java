@@ -1,6 +1,8 @@
 package dungeon.swing;
 
 import dungeon.Armor;
+import dungeon.Chest;
+import dungeon.ChestType;
 import dungeon.Direction;
 import dungeon.Door;
 import dungeon.DungeonMap;
@@ -35,6 +37,7 @@ public final class ActionOutcome {
         COMBAT,
         DOOR_UNLOCKED,
         DOOR_LOCKED,
+        CHEST_OPENED,
         BUMPED_WALL,
         INVENTORY_ACTION,
         SKILL_ACTION,
@@ -69,10 +72,14 @@ public final class ActionOutcome {
     public final boolean manaPotionSkippedFullMana, skillLearned, skillActivated;
     public final Skill usedSkill;
     public final RewardCard claimedRewardCard;
+    public final ChestType openedChestType;
+    public final int openedChestX, openedChestY;
+    public final String openedChestName;
 
     private record ResourceChange(int beforeMana, int afterMana, int beforeMaxMana, int afterMaxMana,
             int beforeWp, int afterWp, int beforeBonus, int afterBonus,
-            Skill skill, boolean learned, boolean activated, RewardCard claimedReward) {}
+            Skill skill, boolean learned, boolean activated, RewardCard claimedReward,
+            ChestType openedChestType, int openedChestX, int openedChestY, String openedChestName) {}
 
     // Movement / Pickup / Victory
     public final Item pickedItem;
@@ -204,6 +211,10 @@ public final class ActionOutcome {
         this.skillLearned = resources.learned();
         this.skillActivated = resources.activated();
         this.claimedRewardCard = resources.claimedReward();
+        this.openedChestType = resources.openedChestType();
+        this.openedChestX = resources.openedChestX();
+        this.openedChestY = resources.openedChestY();
+        this.openedChestName = resources.openedChestName();
     }
 
     /**
@@ -257,6 +268,11 @@ public final class ActionOutcome {
                 : null;
         boolean doorWasOpen = aheadDoor != null && aheadDoor.isOpen();
 
+        Chest aheadChest = (beforeMode == GameMode.EXPLORE && beforeAlive)
+                ? beforeMap.getChestAt(aheadX, aheadY)
+                : null;
+        boolean chestWasUnopened = aheadChest != null && aheadChest.isUnopened();
+
         boolean aheadWall = !beforeMap.inBounds(aheadX, aheadY) || beforeMap.isWall(aheadX, aheadY);
         Item aheadFloorItem = (beforeMode == GameMode.EXPLORE && !aheadWall)
                 ? beforeMap.getFloorItemAt(aheadX, aheadY)
@@ -300,12 +316,19 @@ public final class ActionOutcome {
                 && beforeOffer.isClaimed() && beforeOffer.getClaimedIndex() >= 0)
                 ? beforeOffer.getRevealedCard(beforeOffer.getClaimedIndex())
                 : null;
+        boolean chestJustOpened = beforeMode == GameMode.EXPLORE
+                && ("W".equals(normalized) || "OPEN".equals(normalized))
+                && aheadChest != null && chestWasUnopened && !aheadChest.isUnopened();
         ResourceChange resources = new ResourceChange(beforeMana, afterPlayer.getMana(),
                 beforeMaxMana, afterPlayer.getMaxMana(), beforeWp, afterPlayer.getWishdomPoints(),
                 beforeBonus, afterPlayer.getPendingAttackBonus(), requestedSkill,
                 requestedSkill != null && !previouslyLearned && afterPlayer.hasLearnedSkill(requestedSkill),
                 requestedSkill != null && beforeBonus == 0 && afterPlayer.getPendingAttackBonus() > 0,
-                claimedReward);
+                claimedReward,
+                chestJustOpened ? aheadChest.getRevealedType() : null,
+                chestJustOpened ? aheadX : -1,
+                chestJustOpened ? aheadY : -1,
+                chestJustOpened ? aheadChest.getDisplayName() : null);
 
         if (!stillRunning) {
             return new ActionOutcome(
@@ -437,6 +460,22 @@ public final class ActionOutcome {
                     beforeExp, afterExp, beforeLevel, afterLevel,
                     beforeAttack, afterAttack, beforeDefense, afterDefense,
                     null, false, game.isFacingStairs(),
+                    false, null, -1, -1, 0, 0, 0, 0, false, 0, 0, 0, false, false,
+                    null, null, -1, -1,
+                    null, 0, false, false, false, false, false,
+                    lastMsg, resources);
+        }
+
+        // Chest opened
+        if (chestJustOpened) {
+            return new ActionOutcome(
+                    normalized, Type.CHEST_OPENED, true,
+                    beforeX, beforeY, afterX, afterY,
+                    beforeDir, afterDir, beforeMode, afterMode,
+                    beforeHp, afterHp, beforeMaxHp, afterMaxHp,
+                    beforeExp, afterExp, beforeLevel, afterLevel,
+                    beforeAttack, afterAttack, beforeDefense, afterDefense,
+                    null, false, false,
                     false, null, -1, -1, 0, 0, 0, 0, false, 0, 0, 0, false, false,
                     null, null, -1, -1,
                     null, 0, false, false, false, false, false,

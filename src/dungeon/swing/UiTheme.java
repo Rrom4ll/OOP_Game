@@ -76,6 +76,11 @@ public final class UiTheme {
     public static final Color CARD_BACK_BORDER = new Color(96, 112, 142);
     public static final Color CARD_BACK_BORDER_HOVER = new Color(176, 190, 214);
 
+    // Chest opening burst & modal header accents (independent from card rarity borders)
+    public static final Color CHEST_EQUIPMENT_RED = new Color(236, 68, 68);
+    public static final Color CHEST_STATUS_GREEN = new Color(68, 218, 122);
+    public static final Color CHEST_SKILL_BLUE = new Color(72, 168, 248);
+
     private static final Font BASE_PIXEL_FONT;
     private static final boolean BUNDLED_PIXEL_LOADED;
 

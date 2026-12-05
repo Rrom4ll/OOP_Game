@@ -1,0 +1,87 @@
+package dungeon;
+
+/**
+ * Concrete equipment reward card backed by an immutable {@link ItemDefinition}.
+ * Shows accurate comparison against currently equipped gear (keeping weapon/armor
+ * bonuses separate from permanent base ATK/DEF boosts), and creates a new
+ * independent item instance into the player's inventory on claim (never auto-equips).
+ */
+public final class EquipmentRewardCard extends RewardCard {
+    private final ItemDefinition itemDefinition;
+
+    public EquipmentRewardCard(ItemDefinition itemDefinition, RewardRarity rarity) {
+        super(
+                itemDefinition.getId(),
+                itemDefinition.getName(),
+                itemDefinition.getDescription(),
+                RewardCategory.EQUIPMENT,
+                rarity != null ? rarity : RewardRarity.NORMAL,
+                itemDefinition.getPowerForRarity(rarity)
+        );
+        this.itemDefinition = itemDefinition;
+    }
+
+    public ItemDefinition getItemDefinition() {
+        return itemDefinition;
+    }
+
+    public EquipmentSlot getSlot() {
+        return itemDefinition.getSlot();
+    }
+
+    @Override
+    public String getHeadlineDelta() {
+        return itemDefinition.getSlot() == EquipmentSlot.WEAPON
+                ? "ATK +" + getMagnitude()
+                : "DEF +" + getMagnitude();
+    }
+
+    @Override
+    public RewardPreview preview(Player player) {
+        int power = getMagnitude();
+        if (itemDefinition.getSlot() == EquipmentSlot.WEAPON) {
+            Weapon eq = player.getEquippedWeapon();
+            int curGear = eq != null ? eq.getAttackBonus() : 0;
+            int curTotal = player.getAttack();
+            int projectedTotal = player.getBaseAttack() + power;
+            int diff = power - curGear;
+            String diffText = (diff >= 0 ? "+" : "") + diff + " ATK";
+            String label = eq != null
+                    ? "Equip vs +" + curGear + " (" + diffText + ")"
+                    : "Equip (No Weapon)";
+            return new RewardPreview(
+                    label,
+                    "ATK " + curTotal,
+                    "ATK " + projectedTotal,
+                    diffText
+            );
+        } else {
+            Armor eq = player.getEquippedArmor();
+            int curGear = eq != null ? eq.getDefenseBonus() : 0;
+            int curTotal = player.getDefense();
+            int projectedTotal = player.getBaseDefense() + power;
+            int diff = power - curGear;
+            String diffText = (diff >= 0 ? "+" : "") + diff + " DEF";
+            String label = eq != null
+                    ? "Equip vs +" + curGear + " (" + diffText + ")"
+                    : "Equip (No Armor)";
+            return new RewardPreview(
+                    label,
+                    "DEF " + curTotal,
+                    "DEF " + projectedTotal,
+                    diffText
+            );
+        }
+    }
+
+    @Override
+    String apply(Player player) {
+        if (player == null || !player.isAlive()) {
+            return "Cannot claim equipment while defeated.";
+        }
+        Item created = itemDefinition.createItem(getRarity());
+        player.addItem(created);
+        return "Received [" + getRarity().getLabel() + "] " + created.getName()
+                + " (" + created.getSummary() + "). Open Inventory (I) to equip.";
+    }
+}

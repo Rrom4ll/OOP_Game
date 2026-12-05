@@ -10,8 +10,8 @@ Antigravity ผ่าน agy.exe CLI เขียนโค้ดทุกเฟ�
 |---|---|
 | 0 คบเพลิง | AUTO_VERIFIED / รวม integration แล้ว; manual user test ยังไม่ยืนยัน |
 | 1 การ์ดเลเวล | AUTO_VERIFIED — Rule949/Swing336/Mana188/Reward752 + 202 frames |
-| 2 หีบอุปกรณ์/สถานะ | IN_DEVELOPMENT |
-| 3 สกิลสอง pool / หีบสกิล / ซ้ำ | NOT_STARTED |
+| 2 หีบอุปกรณ์/สถานะ | AUTO_VERIFIED — Rule950/Swing338/Mana188/Reward754/Chest357 + 202 frames |
+| 3 สกิลสอง pool / หีบสกิล / ซ้ำ | IN_DEVELOPMENT |
 | 4 มอนตามเทิร์น | NOT_STARTED |
 | 5 แมพสุ่ม | NOT_STARTED |
 | 6 ห้องเสี่ยง/สมดุล | NOT_STARTED |

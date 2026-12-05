@@ -6,6 +6,7 @@ import dungeon.RewardCard;
 import dungeon.RewardOffer;
 import dungeon.RewardPreview;
 import dungeon.RewardRarity;
+import dungeon.RewardSource;
 
 import java.awt.Color;
 import java.awt.FontMetrics;
@@ -46,16 +47,17 @@ public final class RewardOverlayRenderer {
         int modalY = Math.max(TOP_CLEARANCE, TOP_CLEARANCE + (h - TOP_CLEARANCE - BOTTOM_CLEARANCE - modalH) / 2);
         Rectangle modal = new Rectangle(modalX, modalY, modalW, modalH);
 
-        UiTheme.drawRetroFrame(g2, modal, UiTheme.BG_CARD, UiTheme.ACCENT_GOLD);
+        Color headerAccent = sourceAccentColor(offer != null ? offer.getSource() : RewardSource.LEVEL_UP);
+        UiTheme.drawRetroFrame(g2, modal, UiTheme.BG_CARD, headerAccent);
 
-        // Top gold accent line
-        g2.setColor(UiTheme.ACCENT_GOLD);
-        g2.fillRect(modal.x + 2, modal.y + 2, modal.width - 4, 3);
+        // Top source accent line (Gold for Level Up, Red for Equipment Chest, Green for Status Chest, Blue for Skill Chest)
+        g2.setColor(headerAccent);
+        g2.fillRect(modal.x + 2, modal.y + 2, modal.width - 4, 4);
 
         // Header title & queue counter
         String title = offer != null ? offer.getTitle() : "LEVEL UP REWARD";
         g2.setFont(UiTheme.FONT_PIXEL_TITLE);
-        g2.setColor(UiTheme.TEXT_PRIMARY);
+        g2.setColor(offer != null && offer.getSource() != RewardSource.LEVEL_UP ? headerAccent : UiTheme.TEXT_PRIMARY);
         UiTheme.drawText(g2, title, modal.x + 24, modal.y + 38);
 
         int pendingCount = game.getPendingRewardCount();
@@ -66,9 +68,9 @@ public final class RewardOverlayRenderer {
         FontMetrics bfm = g2.getFontMetrics();
         int badgeW = UiTheme.textWidth(bfm, badgeText) + 20;
         Rectangle badgeRect = new Rectangle(modal.x + modal.width - badgeW - 22, modal.y + 14, badgeW, 30);
-        Color badgeBorder = pendingCount > 1 ? UiTheme.ACCENT_GOLD : UiTheme.BORDER_STRONG;
+        Color badgeBorder = pendingCount > 1 ? UiTheme.ACCENT_GOLD : headerAccent;
         UiTheme.drawBox(g2, badgeRect, UiTheme.BG_PANE, badgeBorder);
-        g2.setColor(pendingCount > 1 ? UiTheme.ACCENT_GOLD : UiTheme.TEXT_SECONDARY);
+        g2.setColor(pendingCount > 1 ? UiTheme.ACCENT_GOLD : headerAccent);
         drawCenteredString(g2, badgeText, badgeRect.x, badgeRect.width, badgeRect.y + 21);
 
         if (offer == null) {
@@ -446,6 +448,23 @@ public final class RewardOverlayRenderer {
                 ));
                 g2.fillRect(sx - 3, sy - 3, 6, 6);
             }
+        }
+    }
+
+    public static Color sourceAccentColor(RewardSource source) {
+        if (source == null) {
+            return UiTheme.ACCENT_GOLD;
+        }
+        switch (source) {
+            case EQUIPMENT_CHEST:
+                return UiTheme.CHEST_EQUIPMENT_RED;
+            case STATUS_CHEST:
+                return UiTheme.CHEST_STATUS_GREEN;
+            case SKILL_CHEST:
+                return UiTheme.CHEST_SKILL_BLUE;
+            case LEVEL_UP:
+            default:
+                return UiTheme.ACCENT_GOLD;
         }
     }
 

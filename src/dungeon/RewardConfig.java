@@ -30,6 +30,11 @@ public final class RewardConfig {
     public static final int DEFAULT_WEIGHT_EPIC = RewardRarity.EPIC.getDefaultWeight();
     public static final int DEFAULT_WEIGHT_LEGENDARY = RewardRarity.LEGENDARY.getDefaultWeight();
 
+    // Provisional chest type weights for Phase 2 (Equipment 50 / Status 50 / Skill 0 until Phase 3)
+    public static final int DEFAULT_CHEST_WEIGHT_EQUIPMENT = 50;
+    public static final int DEFAULT_CHEST_WEIGHT_STATUS = 50;
+    public static final int DEFAULT_CHEST_WEIGHT_SKILL = 0;
+
     public static final RewardConfig DEFAULT = new RewardConfig(
             DEFAULT_AUTO_LEVEL_MAX_HP_BONUS,
             DEFAULT_AUTO_LEVEL_MAX_MANA_BONUS,
@@ -39,7 +44,8 @@ public final class RewardConfig {
             DEFAULT_AUTO_LEVEL_MANA_REFILL,
             DEFAULT_OFFER_CARD_COUNT,
             DEFAULT_MAX_EXP_BONUS_PERCENT,
-            defaultRarityWeights()
+            defaultRarityWeights(),
+            defaultChestTypeWeights()
     );
 
     private final int autoLevelMaxHpBonus;
@@ -52,6 +58,8 @@ public final class RewardConfig {
     private final int maxExpBonusPercent;
     private final Map<RewardRarity, Integer> rarityWeights;
     private final int totalRarityWeight;
+    private final Map<ChestType, Integer> chestTypeWeights;
+    private final int totalChestTypeWeight;
 
     public RewardConfig(
             int autoLevelMaxHpBonus,
@@ -63,6 +71,31 @@ public final class RewardConfig {
             int offerCardCount,
             int maxExpBonusPercent,
             Map<RewardRarity, Integer> rarityWeights) {
+        this(
+                autoLevelMaxHpBonus,
+                autoLevelMaxManaBonus,
+                autoLevelWpBonus,
+                autoLevelAtkBonus,
+                autoLevelHpRefill,
+                autoLevelManaRefill,
+                offerCardCount,
+                maxExpBonusPercent,
+                rarityWeights,
+                defaultChestTypeWeights()
+        );
+    }
+
+    public RewardConfig(
+            int autoLevelMaxHpBonus,
+            int autoLevelMaxManaBonus,
+            int autoLevelWpBonus,
+            int autoLevelAtkBonus,
+            int autoLevelHpRefill,
+            int autoLevelManaRefill,
+            int offerCardCount,
+            int maxExpBonusPercent,
+            Map<RewardRarity, Integer> rarityWeights,
+            Map<ChestType, Integer> chestTypeWeights) {
         if (offerCardCount < 1) {
             throw new IllegalArgumentException("offerCardCount must be >= 1");
         }
@@ -92,6 +125,30 @@ public final class RewardConfig {
         }
         this.rarityWeights = Collections.unmodifiableMap(weights);
         this.totalRarityWeight = total;
+
+        EnumMap<ChestType, Integer> cWeights = new EnumMap<>(ChestType.class);
+        int cTotal = 0;
+        Map<ChestType, Integer> defaults = defaultChestTypeWeights();
+        for (ChestType type : ChestType.values()) {
+            int w = chestTypeWeights != null && chestTypeWeights.containsKey(type)
+                    ? Math.max(0, chestTypeWeights.get(type))
+                    : defaults.getOrDefault(type, 0);
+            cWeights.put(type, w);
+            cTotal += w;
+        }
+        if (cTotal <= 0) {
+            throw new IllegalArgumentException("Total chest type weight must be positive.");
+        }
+        this.chestTypeWeights = Collections.unmodifiableMap(cWeights);
+        this.totalChestTypeWeight = cTotal;
+    }
+
+    public static Map<ChestType, Integer> defaultChestTypeWeights() {
+        EnumMap<ChestType, Integer> map = new EnumMap<>(ChestType.class);
+        map.put(ChestType.EQUIPMENT, DEFAULT_CHEST_WEIGHT_EQUIPMENT);
+        map.put(ChestType.STATUS, DEFAULT_CHEST_WEIGHT_STATUS);
+        map.put(ChestType.SKILL, DEFAULT_CHEST_WEIGHT_SKILL);
+        return Collections.unmodifiableMap(map);
     }
 
     public static Map<RewardRarity, Integer> defaultRarityWeights() {
@@ -160,5 +217,28 @@ public final class RewardConfig {
             }
         }
         return RewardRarity.NORMAL;
+    }
+
+    public int getChestTypeWeight(ChestType type) {
+        return type == null ? 0 : chestTypeWeights.getOrDefault(type, 0);
+    }
+
+    public Map<ChestType, Integer> getChestTypeWeights() {
+        return chestTypeWeights;
+    }
+
+    public ChestType rollChestType(Random rng) {
+        if (rng == null) {
+            throw new IllegalArgumentException("rng must not be null");
+        }
+        int roll = rng.nextInt(totalChestTypeWeight);
+        int cumulative = 0;
+        for (ChestType type : ChestType.values()) {
+            cumulative += chestTypeWeights.getOrDefault(type, 0);
+            if (roll < cumulative) {
+                return type;
+            }
+        }
+        return ChestType.STATUS;
     }
 }

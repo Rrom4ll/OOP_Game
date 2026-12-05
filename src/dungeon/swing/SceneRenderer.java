@@ -1,6 +1,8 @@
 package dungeon.swing;
 
 import dungeon.Armor;
+import dungeon.Chest;
+import dungeon.ChestType;
 import dungeon.Door;
 import dungeon.DungeonMap;
 import dungeon.Enemy;
@@ -891,7 +893,14 @@ public final class SceneRenderer {
             }
         }
 
-        // 4. Stairs down to Floor 2
+        // 4. World chests (strictly neutral identical closed art; clearly empty open art; burst on opening)
+        List<Chest> chests = map.getChests();
+        for (int i = 0; i < chests.size(); i++) {
+            Chest chest = chests.get(i);
+            addChestSprite(chest, p.chestBurst, camX, camY, camDx, camDy, projCols, p.timeSeconds);
+        }
+
+        // 5. Stairs down to Floor 2
         addStairsSprite(DungeonMap.STAIRS_X, DungeonMap.STAIRS_Y, camX, camY, camDx, camDy, projCols, p.timeSeconds);
 
         visibleSprites.sort(Comparator.comparingDouble((WorldSprite s) -> s.drawZ).reversed());
@@ -902,6 +911,9 @@ public final class SceneRenderer {
                 renderContinuousEnemySprite(g2, viewport, originX, originY, ws, horizonRow, zoomRows);
             } else {
                 renderWorldSprite(g2, originX, originY, ws, horizonRow, zoomRows);
+                if (ws.burstType != null) {
+                    drawChestOpeningBurst(g2, originX, originY, ws, horizonRow, zoomRows);
+                }
             }
         }
     }
@@ -1022,6 +1034,152 @@ public final class SceneRenderer {
             ws.shimmer = shimmer * 0.5;
         }
         visibleSprites.add(ws);
+    }
+
+    private void addChestSprite(Chest chest, Presentation.ChestBurstVisual burst,
+                                double camX, double camY, double camDx, double camDy,
+                                double projCols, double timeSeconds) {
+        double dx = chest.getX() + 0.5 - camX;
+        double dy = chest.getY() + 0.5 - camY;
+        double z = dx * camDx + dy * camDy;
+        if (z <= 0.18 || z > 9.8) {
+            return;
+        }
+        double side = dx * (-camDy) + dy * camDx;
+        double screenCol = cachedCols * 0.5 + (side / z) * projCols;
+        if (screenCol < -cachedCols * 0.5 || screenCol > cachedCols * 1.5) {
+            return;
+        }
+
+        boolean activeBurst = burst != null && burst.x == chest.getX() && burst.y == chest.getY()
+                && burst.chestType != null;
+
+        WorldSprite ws = new WorldSprite();
+        ws.clipZ = z;
+        ws.drawZ = z;
+        ws.screenCol = screenCol;
+        ws.opacity = 1.0;
+        ws.hitFlash = 0.0;
+        ws.liftFraction = 0.0;
+        ws.snapNearNative = true;
+
+        if (activeBurst) {
+            ws.sprite = AsciiArt.CHEST_OPEN;
+            ws.heightFraction = 0.48;
+            ws.burstType = burst.chestType;
+            ws.burstProgress = Math.max(0.0, Math.min(1.0, burst.progress));
+            ws.shimmer = 0.8;
+            switch (burst.chestType) {
+                case EQUIPMENT:
+                    ws.variant = "chest_burst_red";
+                    break;
+                case SKILL:
+                    ws.variant = "chest_burst_blue";
+                    break;
+                case STATUS:
+                default:
+                    ws.variant = "chest_burst_green";
+                    break;
+            }
+        } else if (chest.isUnopened()) {
+            // Strictly identical closed chest art & neutral palette for ALL chest types.
+            ws.sprite = AsciiArt.CHEST_CLOSED;
+            ws.variant = "chest_closed";
+            ws.heightFraction = 0.42;
+            ws.shimmer = 0.25 + 0.20 * Math.sin(timeSeconds * 2.0 + chest.getX() * 1.3 + chest.getY() * 0.9);
+        } else {
+            // Claimed / spent chest: clearly open and empty, zero burst or type glow.
+            ws.sprite = AsciiArt.CHEST_OPEN;
+            ws.variant = "chest_empty";
+            ws.heightFraction = 0.46;
+            ws.shimmer = 0.0;
+        }
+        visibleSprites.add(ws);
+    }
+
+    private void drawChestOpeningBurst(Graphics2D g2, int originX, int originY, WorldSprite ws,
+                                       double horizonRow, double zoomRows) {
+        if (ws.burstType == null) {
+            return;
+        }
+        Color coreColor;
+        Color brightColor;
+        switch (ws.burstType) {
+            case EQUIPMENT:
+                coreColor = UiTheme.CHEST_EQUIPMENT_RED;
+                brightColor = new Color(255, 168, 134);
+                break;
+            case SKILL:
+                coreColor = UiTheme.CHEST_SKILL_BLUE;
+                brightColor = new Color(176, 228, 255);
+                break;
+            case STATUS:
+            default:
+                coreColor = UiTheme.CHEST_STATUS_GREEN;
+                brightColor = new Color(168, 255, 196);
+                break;
+        }
+
+        double t = ws.burstProgress;
+        double intensity = Math.sin(Math.max(0.05, Math.min(0.98, t)) * Math.PI);
+        float alpha = (float) Math.max(0.20, Math.min(0.95, 0.35 + 0.65 * intensity));
+
+        int rawH = Math.max(4, (int) Math.round((zoomRows / ws.drawZ) * ws.heightFraction));
+        double footRow = horizonRow + (zoomRows * EYE_HEIGHT) / ws.drawZ;
+        int centerCol = (int) Math.round(ws.screenCol);
+        int mouthRow = (int) Math.round(footRow - rawH * 0.62);
+
+        int radiusCols = Math.max(4, (int) Math.round((6 + t * 14) / Math.max(0.65, ws.drawZ * 0.75)));
+        int radiusRows = Math.max(3, (int) Math.round((4 + t * 10) / Math.max(0.65, ws.drawZ * 0.75)));
+
+        // Clip burst columns against wall/door depth buffer so bursts never bleed through walls.
+        int cStart = Math.max(0, centerCol - radiusCols);
+        int cEnd = Math.min(cachedCols - 1, centerCol + radiusCols);
+        if (cStart > cEnd) {
+            return;
+        }
+
+        Composite prevComp = g2.getComposite();
+        g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha));
+        try {
+            // Glowing open chest interior beam
+            int beamHalf = Math.max(2, radiusCols / 2);
+            for (int col = Math.max(cStart, centerCol - beamHalf); col <= Math.min(cEnd, centerCol + beamHalf); col++) {
+                if (ws.clipZ >= depthBuf[col] + 0.04) {
+                    continue;
+                }
+                int px = originX + col * cachedCellW;
+                int beamTop = originY + Math.max(0, mouthRow - radiusRows) * cachedCellH;
+                int beamH = Math.max(cachedCellH, radiusRows * cachedCellH);
+                g2.setColor(UiTheme.withAlpha(coreColor, 0.32f));
+                g2.fillRect(px, beamTop, cachedCellW, beamH);
+            }
+
+            // Crisp ASCII burst rays radiating from the open chest mouth
+            int[] rayDx = {-1, -1, 0, 1, 1, -2, 2, 0};
+            int[] rayDy = {-1, 0, -1, -1, 0, -1, -1, -2};
+            char[] glyphs = {'\\', '-', '|', '/', '-', '*', '*', '+'};
+            g2.setFont(cachedGlyphFont);
+            for (int r = 0; r < rayDx.length; r++) {
+                for (int step = 1; step <= 3; step++) {
+                    double frac = (step / 3.0) * (0.45 + 0.55 * t);
+                    int col = centerCol + (int) Math.round(rayDx[r] * radiusCols * 0.55 * frac);
+                    int row = mouthRow + (int) Math.round(rayDy[r] * radiusRows * 0.65 * frac);
+                    if (col < 0 || col >= cachedCols || row < 0 || row >= cachedRows) {
+                        continue;
+                    }
+                    if (ws.clipZ >= depthBuf[col] + 0.04) {
+                        continue;
+                    }
+                    Color colPaint = (step == 1) ? brightColor : coreColor;
+                    g2.setColor(colPaint);
+                    char[] ch = { glyphs[r] };
+                    g2.drawChars(ch, 0, 1, originX + col * cachedCellW, originY + row * cachedCellH + cachedAscent);
+                }
+            }
+        } finally {
+            g2.setComposite(prevComp);
+        }
     }
 
     private void addStairsSprite(int wx, int wy,
@@ -1742,6 +1900,8 @@ public final class SceneRenderer {
         String label;
         int hp;
         int maxHp;
+        ChestType burstType;
+        double burstProgress;
     }
 
     private static final class EnemyLabel {

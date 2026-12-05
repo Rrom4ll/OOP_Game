@@ -658,6 +658,7 @@ public final class SwingVerification {
         assertEquals(0, p.getExpBonusPercent(), context + ": ExpBonus=0");
         assertEquals(0, p.getExpFractionHundredths(), context + ": ExpFraction=0");
         assertTrue(!game.hasPendingRewards(), context + ": no pending rewards");
+        assertEquals(4, game.getMap().countUnopenedChests(), context + ": 4 chests unopened");
         assertTrue(p.getInventory().isEmpty(), context + ": empty inventory");
         assertTrue(p.getEquippedWeapon() == null, context + ": empty hands");
         assertTrue(p.getEquippedArmor() == null, context + ": no armor");

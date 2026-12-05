@@ -171,6 +171,21 @@ final class ScenePalette {
             case "stairs":
                 base = stairsBaseColor(mask);
                 break;
+            case "chest_closed":
+                base = chestClosedBaseColor(mask);
+                break;
+            case "chest_empty":
+                base = chestEmptyBaseColor(mask);
+                break;
+            case "chest_burst_red":
+                base = chestBurstBaseColor(mask, 0xFF4848, 0xFFA080);
+                break;
+            case "chest_burst_green":
+                base = chestBurstBaseColor(mask, 0x48E27A, 0xAEFFBE);
+                break;
+            case "chest_burst_blue":
+                base = chestBurstBaseColor(mask, 0x52B4FF, 0xBCE4FF);
+                break;
             case "weapon_fg":
                 base = swordBaseColor(mask);
                 break;
@@ -287,6 +302,41 @@ final class ScenePalette {
             case 'H': return 0xC4F4FF; // bright stair mist highlight
             case 'G': return 0xF0B25A; // warm accent
             default:  return 0x8E8C96;
+        }
+    }
+
+    /** Neutral oak & iron palette shared identically by ALL unopened chests (zero type leak). */
+    private static int chestClosedBaseColor(char mask) {
+        switch (mask) {
+            case 'O': return 0xD2BC9E; // crisp neutral wood-trim edge
+            case 'W': return 0x9C6B42; // warm aged oak plank
+            case 'S': return 0x6E492B; // shaded oak plank
+            case 'M': return 0x9CA8BA; // forged iron strap
+            case 'G': return 0xD8AE58; // neutral brass lock plate
+            case 'H': return 0xF4DF9E; // subtle neutral lock glint
+            default:  return 0x9C6B42;
+        }
+    }
+
+    /** Subdued weathered palette for claimed/empty open chests. */
+    private static int chestEmptyBaseColor(char mask) {
+        switch (mask) {
+            case 'O': return 0x888078; // dull empty rim
+            case 'W': return 0x6A5442; // muted weathered wood
+            case 'S': return 0x4A3A2E; // dark empty shadow wood
+            case 'M': return 0x6A7280; // dull iron band
+            default:  return 0x5A4C40;
+        }
+    }
+
+    /** Chest frame lit from inside by its revealed type burst (red Equipment / green Status / blue Skill). */
+    private static int chestBurstBaseColor(char mask, int burstCol, int hotCol) {
+        switch (mask) {
+            case 'O': return lerpRgb(0xD2BC9E, hotCol, 0.55);
+            case 'W': return lerpRgb(0x9C6B42, burstCol, 0.25);
+            case 'S': return lerpRgb(0x6E492B, burstCol, 0.18);
+            case 'M': return lerpRgb(0xB8C4D6, hotCol, 0.45);
+            default:  return burstCol;
         }
     }
 

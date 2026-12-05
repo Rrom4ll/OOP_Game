@@ -3,6 +3,7 @@ package dungeon;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Random;
 
 public class DungeonMap {
     public static final int WIDTH = 35;
@@ -47,14 +48,22 @@ public class DungeonMap {
     private final Item[][] floorItems;
     private final ArrayList<Door> doors;
     private final ArrayList<Enemy> enemies;
+    private final ArrayList<Chest> chests;
     private final int traversableCellCount;
 
     public DungeonMap() {
+        this(new Random(0L), RewardConfig.DEFAULT);
+    }
+
+    public DungeonMap(Random chestRng, RewardConfig rewardConfig) {
+        Random rng = chestRng != null ? chestRng : new Random(0L);
+        RewardConfig cfg = rewardConfig != null ? rewardConfig : RewardConfig.DEFAULT;
         this.walls = new boolean[HEIGHT][WIDTH];
         this.discovered = new boolean[HEIGHT][WIDTH];
         this.floorItems = new Item[HEIGHT][WIDTH];
         this.doors = new ArrayList<>();
         this.enemies = new ArrayList<>();
+        this.chests = new ArrayList<>();
 
         int openCells = 0;
         for (int y = 0; y < HEIGHT; y++) {
@@ -94,6 +103,25 @@ public class DungeonMap {
         enemies.add(new Enemy(24, 15, "Goblin 4", 12, 5, 5));
         enemies.add(new Enemy(30, 14, "Goblin 5", 12, 5, 5));
         enemies.add(new Enemy(28, 9, "Goblin 6", 12, 5, 5));
+
+        // Reachable Floor 1 world chests (no overlap with player start, keys, doors, stairs, items, or monsters).
+        placeChest("chest_entry_1", 5, 21, cfg.rollChestType(rng));
+        placeChest("chest_armory_2", 8, 16, cfg.rollChestType(rng));
+        placeChest("chest_cistern_3", 19, 12, cfg.rollChestType(rng));
+        placeChest("chest_east_4", 31, 16, cfg.rollChestType(rng));
+    }
+
+    private void placeChest(String id, int x, int y, ChestType type) {
+        if (!inBounds(x, y) || walls[y][x]) {
+            throw new IllegalStateException("Cannot place chest in wall at (" + x + "," + y + ")");
+        }
+        if ((x == START_X && y == START_Y) || isStairs(x, y)) {
+            throw new IllegalStateException("Cannot place chest on start/stairs at (" + x + "," + y + ")");
+        }
+        if (floorItems[y][x] != null || getDoorAt(x, y) != null || getLivingEnemyAt(x, y) != null || getChestAt(x, y) != null) {
+            throw new IllegalStateException("Cannot overlap chest with existing object at (" + x + "," + y + ")");
+        }
+        chests.add(new Chest(id, x, y, type));
     }
 
     private void placeFloorItem(int x, int y, Item item) {
@@ -150,6 +178,29 @@ public class DungeonMap {
 
     public List<Enemy> getEnemies() {
         return Collections.unmodifiableList(enemies);
+    }
+
+    public Chest getChestAt(int x, int y) {
+        for (Chest chest : chests) {
+            if (chest.getX() == x && chest.getY() == y) {
+                return chest;
+            }
+        }
+        return null;
+    }
+
+    public List<Chest> getChests() {
+        return Collections.unmodifiableList(chests);
+    }
+
+    public int countUnopenedChests() {
+        int count = 0;
+        for (Chest chest : chests) {
+            if (chest.isUnopened()) {
+                count++;
+            }
+        }
+        return count;
     }
 
     public Item getFloorItemAt(int x, int y) {
@@ -263,6 +314,10 @@ public class DungeonMap {
         }
         if (isStairs(x, y)) {
             return "Stairs to Floor 2";
+        }
+        Chest chest = getChestAt(x, y);
+        if (chest != null) {
+            return chest.getDisplayName();
         }
         Item item = getFloorItemAt(x, y);
         if (item != null) {
