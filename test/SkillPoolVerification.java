@@ -87,12 +87,12 @@ public final class SkillPoolVerification {
     // =========================================================================
 
     private static void verifyProductionCatalogAndThreeChestTypes() {
-        assertEquals(1, SkillCatalog.getAll().size(), "Production SkillCatalog retains ONLY Surge");
-        assertEquals(1, SkillCatalog.getRegularSkills().size(), "Production regular pool has ONLY Surge");
-        assertTrue(SkillCatalog.getChestExclusiveSkills().isEmpty(), "Production chest-exclusive pool stays empty");
+        assertEquals(6, SkillCatalog.getAll().size(), "Production catalog has six approved skills");
+        assertEquals(4, SkillCatalog.getRegularSkills().size(), "Production regular pool has four skills");
+        assertEquals(2, SkillCatalog.getChestExclusiveSkills().size(), "Production chest-exclusive pool has two skills");
         assertEquals(SkillCatalog.SURGE, SkillCatalog.getAll().get(0), "Only skill is Surge");
         assertEquals(SkillPoolType.REGULAR, SkillCatalog.SURGE.getPoolType(), "Surge belongs to REGULAR pool");
-        assertEquals(1, RewardCatalog.getSkillDefinitions().size(), "Skill reward pool mirrors production catalog");
+        assertEquals(6, RewardCatalog.getSkillDefinitions().size(), "Skill reward pool mirrors production catalog");
 
         RewardConfig cfg = RewardConfig.DEFAULT;
         assertTrue(cfg.getChestTypeWeight(ChestType.EQUIPMENT) > 0, "Equipment chest active");
@@ -124,20 +124,20 @@ public final class SkillPoolVerification {
         Skill exclMid = new AttackBoostSkill("test_secret_mid", "Secret Fang", 2, 3, 5,
                 "Chest-exclusive test skill 2, +8 ATK for the next attack.", 8, SkillPoolType.CHEST_EXCLUSIVE);
 
-        SkillRegistry customRegistry = SkillCatalog.DEFAULT_REGISTRY.withAdditionalSkills(
+        SkillRegistry customRegistry = TestFixtures.SURGE.withAdditionalSkills(
                 List.of(regA, regB, regHigh),
                 List.of(exclLow, exclMid)
         );
 
         // Global production SkillCatalog must remain completely uncontaminated!
-        assertEquals(1, SkillCatalog.getAll().size(), "Injected test skills must NOT leak into global SkillCatalog");
+        assertEquals(6, SkillCatalog.getAll().size(), "Injected test skills must NOT leak into global SkillCatalog");
         assertTrue(SkillCatalog.findById("test_cleave") == null, "Test regular skill absent from global catalog");
         assertTrue(SkillCatalog.findById("test_secret_low") == null, "Test exclusive skill absent from global catalog");
         assertEquals(4, customRegistry.getRegularSkills().size(), "Custom regular pool has Surge + 3 test regular skills");
         assertEquals(2, customRegistry.getChestExclusiveSkills().size(), "Custom exclusive pool has 2 test exclusive skills");
         assertEquals(6, customRegistry.getAllSkills().size(), "Custom all-skills pool has 6 skills");
 
-        Game game = Game.createFixedMapFixture(505L, RewardConfig.DEFAULT, customRegistry);
+        Game game = TestFixtures.surgeFixture(505L, RewardConfig.DEFAULT, customRegistry);
         Player p = game.getPlayer();
         p.addWishdomPoints(20);
 
@@ -197,7 +197,7 @@ public final class SkillPoolVerification {
         boolean sawExclusiveInChest = false;
         boolean sawRegularInChest = false;
         for (long seed = 1; seed <= 80 && !(sawExclusiveInChest && sawRegularInChest); seed++) {
-            Game chestGame = Game.createFixedMapFixture(seed, skillOnlyChestCfg, customRegistry);
+            Game chestGame = TestFixtures.surgeFixture(seed, skillOnlyChestCfg, customRegistry);
             chestGame.handleCommand("D");
             chestGame.handleCommand("W");
             chestGame.handleCommand("W"); // opens Entry Chest (5,21) -> SKILL chest!
@@ -225,8 +225,8 @@ public final class SkillPoolVerification {
         long equipSeed = findSeedForEntryChestType(ChestType.EQUIPMENT);
 
         // Closed Skill Chest vs closed Equipment Chest must be 100% pixel-identical before opening!
-        Game skGame = Game.createFixedMapFixture(skillSeed);
-        Game eqGame = Game.createFixedMapFixture(equipSeed);
+        Game skGame = TestFixtures.surgeFixture(skillSeed);
+        Game eqGame = TestFixtures.surgeFixture(equipSeed);
         GamePanel skPanel = new GamePanel(new GameController(skGame));
         GamePanel eqPanel = new GamePanel(new GameController(eqGame));
         walkToEntryChest(skPanel);
@@ -317,7 +317,7 @@ public final class SkillPoolVerification {
                 "Heavy strike dealing +10 ATK for the next attack.", 10, SkillPoolType.CHEST_EXCLUSIVE);
         SkillRegistry base10Reg = new SkillRegistry(List.of(), List.of(base10Skill));
         RewardConfig normalSkillChestCfg = configWithOnlyChestAndRarity(ChestType.SKILL, RewardRarity.NORMAL);
-        Game g10 = Game.createFixedMapFixture(101L, normalSkillChestCfg, base10Reg);
+        Game g10 = TestFixtures.surgeFixture(101L, normalSkillChestCfg, base10Reg);
         Player p10 = g10.getPlayer();
 
         // Chest 1 (5,21): Learn Base 10 -> 10
@@ -343,7 +343,7 @@ public final class SkillPoolVerification {
         assertEquals(10, base10Skill.getAttackBonus(), "Immutable Skill definition never mutated");
 
         // Test B: Surge Base 5 repeated with Normal rarity -> 5 -> 7.5 -> 10 (half-unit precision preserved!)
-        Game g5 = Game.createFixedMapFixture(202L, normalSkillChestCfg, SkillCatalog.DEFAULT_REGISTRY);
+        Game g5 = TestFixtures.surgeFixture(202L, normalSkillChestCfg, TestFixtures.SURGE);
         Player p5 = g5.getPlayer();
 
         // Chest 1: Learn Normal Surge -> 5 (10 halves)
@@ -381,7 +381,7 @@ public final class SkillPoolVerification {
 
         // Test C: Different rarity duplicate -> Normal Surge (5) + Rare Surge card (base 7, half = +3.5) -> 8.5 (17 halves)!
         RewardConfig rareSkillChestCfg = configWithOnlyChestAndRarity(ChestType.SKILL, RewardRarity.RARE);
-        Game gMix = Game.createFixedMapFixture(303L, rareSkillChestCfg, SkillCatalog.DEFAULT_REGISTRY);
+        Game gMix = TestFixtures.surgeFixture(303L, rareSkillChestCfg, TestFixtures.SURGE);
         Player pMix = gMix.getPlayer();
         pMix.gainExp(10); // Level 2 -> offers Surge
         pMix.addWishdomPoints(2); // total 3 WP
@@ -400,7 +400,7 @@ public final class SkillPoolVerification {
 
     private static void verifyPendingBuffSnapshotAndCombatResolution() {
         RewardConfig normalSkillChestCfg = configWithOnlyChestAndRarity(ChestType.SKILL, RewardRarity.NORMAL);
-        Game g = Game.createFixedMapFixture(404L, normalSkillChestCfg, SkillCatalog.DEFAULT_REGISTRY);
+        Game g = TestFixtures.surgeFixture(404L, normalSkillChestCfg, TestFixtures.SURGE);
         Player p = g.getPlayer();
 
         // Learn Normal Surge (+5) from Chest 1 and cast it -> pending snapshot is +5!
@@ -443,7 +443,7 @@ public final class SkillPoolVerification {
 
     private static void verifyChestAndRegularOfferOverlapNoDoubleWpAndRestart() {
         RewardConfig normalSkillChestCfg = configWithOnlyChestAndRarity(ChestType.SKILL, RewardRarity.NORMAL);
-        Game game = Game.createFixedMapFixture(606L, normalSkillChestCfg, SkillCatalog.DEFAULT_REGISTRY);
+        Game game = TestFixtures.surgeFixture(606L, normalSkillChestCfg, TestFixtures.SURGE);
         GamePanel panel = new GamePanel(new GameController(game));
         GameController ctrl = panel.getController();
         Player p = game.getPlayer();
@@ -496,7 +496,7 @@ public final class SkillPoolVerification {
     private static void verifyKeyboardMouseAllThreeChestCategories() {
         for (ChestType type : new ChestType[]{ChestType.EQUIPMENT, ChestType.STATUS, ChestType.SKILL}) {
             long seed = findSeedForEntryChestType(type);
-            Game game = Game.createFixedMapFixture(seed);
+            Game game = TestFixtures.surgeFixture(seed);
             game.getPlayer().takeDamage(5);
             game.getPlayer().spendMana(3);
             GamePanel panel = new GamePanel(new GameController(game));
@@ -546,7 +546,7 @@ public final class SkillPoolVerification {
         long skillSeed = findSeedForEntryChestTypeWithRarity(ChestType.SKILL, RewardRarity.RARE);
 
         // 1. Skill chest BLUE opening burst
-        Game g1 = Game.createFixedMapFixture(skillSeed);
+        Game g1 = TestFixtures.surgeFixture(skillSeed);
         GamePanel p1 = new GamePanel(new GameController(g1));
         walkToEntryChest(p1);
         fireKeyPress(p1, KeyEvent.VK_W);
@@ -565,7 +565,7 @@ public final class SkillPoolVerification {
 
         // Claim first skill, then open Chest 2 (8,16) on a Skill-only seed to preview DUPLICATE upgrade!
         RewardConfig skillOnlyCfg = configWithOnlyChestType(ChestType.SKILL);
-        Game gDup = Game.createFixedMapFixture(skillSeed, skillOnlyCfg, SkillCatalog.DEFAULT_REGISTRY);
+        Game gDup = TestFixtures.surgeFixture(skillSeed, skillOnlyCfg, TestFixtures.SURGE);
         GamePanel pDup = new GamePanel(new GameController(gDup));
         // Learn Normal Surge (+5) at Level 2 first via WP so duplicate shows +5 -> +7.5 / +8.5 / +9.5 clearly!
         gDup.getPlayer().gainExp(10);
@@ -636,7 +636,7 @@ public final class SkillPoolVerification {
 
     private static long findSeedForEntryChestType(ChestType target) {
         for (long seed = 1; seed <= 10_000; seed++) {
-            Game g = Game.createFixedMapFixture(seed);
+            Game g = TestFixtures.surgeFixture(seed);
             g.handleCommand("D");
             g.handleCommand("W");
             g.handleCommand("W");
@@ -650,7 +650,7 @@ public final class SkillPoolVerification {
 
     private static long findSeedForEntryChestTypeWithRarity(ChestType target, RewardRarity rarity) {
         for (long seed = 1; seed <= 25_000; seed++) {
-            Game g = Game.createFixedMapFixture(seed);
+            Game g = TestFixtures.surgeFixture(seed);
             g.handleCommand("D");
             g.handleCommand("W");
             g.handleCommand("W");

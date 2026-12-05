@@ -87,7 +87,7 @@ public final class GameWindow extends JFrame {
         if (panel != null && panel.getGame() != null && panel.getGame().isReviewScenario()) {
             return "Floor 1: The Sunken Ward — Review Scenario: " + panel.getGame().getScenarioTitle();
         }
-        return "Floor 1: The Sunken Ward — Dungeon Crawler";
+        return "The Sunken Ward — Endless Dungeon Crawler";
     }
 
     public GamePanel getGamePanel() {

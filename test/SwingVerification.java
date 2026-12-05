@@ -84,7 +84,7 @@ public final class SwingVerification {
     // =========================================================================
 
     private static void verifyNoEnterKeyBindingsAndSuppression() {
-        GamePanel panel = new GamePanel(new GameController(Game.createFixedMapFixture()));
+        GamePanel panel = new GamePanel(new GameController(TestFixtures.surgeFixture()));
         GameController ctrl = panel.getController();
         Game game = panel.getGame();
         Player player = game.getPlayer();
@@ -181,7 +181,7 @@ public final class SwingVerification {
     // =========================================================================
 
     private static void verifyGameToAnimationBridgeAndCombatBeats() {
-        GamePanel panel = new GamePanel(new GameController(Game.createFixedMapFixture()));
+        GamePanel panel = new GamePanel(new GameController(TestFixtures.surgeFixture()));
         GameController ctrl = panel.getController();
         Game game = panel.getGame();
         Player player = game.getPlayer();
@@ -305,7 +305,7 @@ public final class SwingVerification {
     // =========================================================================
 
     private static void verifyDelayedGameOverPresentation() {
-        GamePanel panel = new GamePanel(new GameController(Game.createFixedMapFixture()));
+        GamePanel panel = new GamePanel(new GameController(TestFixtures.surgeFixture()));
         GameController ctrl = panel.getController();
         Game game = panel.getGame();
         Player player = game.getPlayer();
@@ -371,7 +371,7 @@ public final class SwingVerification {
     // =========================================================================
 
     private static void verifyOverlaysInventoryAndJournalPersistence() {
-        GamePanel panel = new GamePanel(new GameController(Game.createFixedMapFixture()));
+        GamePanel panel = new GamePanel(new GameController(TestFixtures.surgeFixture()));
         GameController ctrl = panel.getController();
         Game game = panel.getGame();
         Player player = game.getPlayer();
@@ -466,7 +466,7 @@ public final class SwingVerification {
         assertEquals(OverlayMode.NONE, ctrl.getOverlay(), "ESCAPE closes Pause");
 
         // Verify 3-option Pause Quit (option index 2) via keyboard UP + ENTER
-        GamePanel quitPanel = new GamePanel(new GameController(Game.createFixedMapFixture()));
+        GamePanel quitPanel = new GamePanel(new GameController(TestFixtures.surgeFixture()));
         tapKey(quitPanel, KeyEvent.VK_ESCAPE);
         tapKey(quitPanel, KeyEvent.VK_UP);
         assertEquals(2, quitPanel.getController().getPauseSelectionIndex(), "Pause UP selects Quit (2)");
@@ -485,7 +485,7 @@ public final class SwingVerification {
     }
 
     private static void verifyInventoryEquipmentTogglesAndCategories() {
-        GamePanel panel = new GamePanel(new GameController(Game.createFixedMapFixture()));
+        GamePanel panel = new GamePanel(new GameController(TestFixtures.surgeFixture()));
         GameController ctrl = panel.getController();
         Game game = panel.getGame();
         Player player = game.getPlayer();
@@ -600,7 +600,7 @@ public final class SwingVerification {
     // =========================================================================
 
     private static void verifyCleanReset() {
-        GamePanel panel = new GamePanel(new GameController(Game.createFixedMapFixture()));
+        GamePanel panel = new GamePanel(new GameController(TestFixtures.surgeFixture()));
         GameController ctrl = panel.getController();
         Game game = panel.getGame();
 
@@ -679,7 +679,7 @@ public final class SwingVerification {
 
     private static void verifyOffscreenRenderingAtTargetResolutions() {
         int[][] sizes = {{1024, 720}, {1440, 900}};
-        GamePanel panel = new GamePanel(new GameController(Game.createFixedMapFixture()));
+        GamePanel panel = new GamePanel(new GameController(TestFixtures.surgeFixture()));
         GameController ctrl = panel.getController();
 
         // Check SceneRenderer Graphics2D clip & transform preservation directly
@@ -741,7 +741,7 @@ public final class SwingVerification {
         }
 
         List<String> lines = Files.readAllLines(routePath, StandardCharsets.UTF_8);
-        GamePanel panel = new GamePanel(new GameController(Game.createFixedMapFixture()));
+        GamePanel panel = new GamePanel(new GameController(TestFixtures.surgeFixture()));
         GameController ctrl = panel.getController();
         Game game = ctrl.getGame();
 
@@ -827,7 +827,7 @@ public final class SwingVerification {
 
     private static void verifyStationaryResizePreservesSceneDetails() {
         SceneRenderer renderer = new SceneRenderer();
-        Game game = Game.createFixedMapFixture();
+        Game game = TestFixtures.surgeFixture();
         Presentation pres = new Presentation();
 
         int initialDetail = countSceneDetailPixels(renderer, game, pres, 1440, 754);

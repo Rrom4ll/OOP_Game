@@ -516,7 +516,7 @@ public class Renderer {
         int startCol = Math.max(1, (sw - gridWidthChars) / 2);
         int startRow = Math.max(0, (sh - (visibleRows + 5)) / 2);
 
-        writeText(buf, startRow, startCol, "EXPLORED MAP (Floor 1, " + mapW + "x" + mapH + ") | Discovered: "
+        writeText(buf, startRow, startCol, "EXPLORED MAP (Floor " + game.getFloorNumber() + ", " + mapW + "x" + mapH + ") | Discovered: "
                 + map.getDiscoveredCount() + " tiles | Facing: " + player.getDirection().getLabel());
 
         StringBuilder tens = new StringBuilder("   ");
@@ -646,7 +646,7 @@ public class Renderer {
         if (!compact) {
             lines.add("");
         }
-        lines.add("Floor: 1");
+        lines.add("Floor: " + game.getFloorNumber());
         lines.add("Level: " + p.getLevel());
         lines.add("HP: " + p.getHp() + " / " + p.getMaxHp());
         lines.add("Mana: " + p.getMana() + " / " + p.getMaxMana());
@@ -760,7 +760,7 @@ public class Renderer {
         int fy = p.getY() + p.getDirection().getDy();
 
         ArrayList<String> lines = new ArrayList<>();
-        lines.add("FLOOR 1 - THE SUNKEN WARD | Pos (" + p.getX() + ", " + p.getY() + ") | Facing "
+        lines.add("FLOOR " + game.getFloorNumber() + " - THE SUNKEN WARD | Pos (" + p.getX() + ", " + p.getY() + ") | Facing "
                 + p.getDirection().getLabel() + " | " + map.getZoneName(p.getX(), p.getY()));
 
         String contextHint;

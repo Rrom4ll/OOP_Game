@@ -36,6 +36,56 @@ public class DungeonMap {
     private final ArrayList<Enemy> enemies;
     private final ArrayList<Chest> chests;
     private final int traversableCellCount;
+    private int floorNumber = 1;
+    private int itemLevel = 1;
+
+    public int getFloorNumber() { return floorNumber; }
+    public int getItemLevel() { return itemLevel; }
+
+    /** Apply the retained lock prefix to a fresh, validated four-zone layout. */
+    DungeonMap forRunFloor(FloorPlan plan) {
+        String[] keyTypes = {"copper", "silver", "iron"};
+        List<String> retained = List.of(keyTypes).subList(0, plan.lockCount());
+        java.util.Random itemRng = new java.util.Random(ProceduralDungeonGenerator.mix64(seed ^ 0x396243B5L));
+        Item[][] items = new Item[height][width];
+        for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) {
+            Item item = floorItems[y][x];
+            if (item instanceof Weapon) {
+                List<ItemDefinition> pool = EquipmentCatalog.getAll().stream().filter(d -> d.getSlot() == EquipmentSlot.WEAPON).toList();
+                item = pool.get(itemRng.nextInt(pool.size())).createItem(RewardRarity.NORMAL, plan.itemLevel());
+            }
+            if (item instanceof Armor) {
+                List<ItemDefinition> pool = EquipmentCatalog.getAll().stream().filter(d -> d.getSlot() == EquipmentSlot.ARMOR).toList();
+                item = pool.get(itemRng.nextInt(pool.size())).createItem(RewardRarity.NORMAL, plan.itemLevel());
+            }
+            if (plan.number() >= 2 && item instanceof ManaPotion && itemRng.nextInt(4) == 0) item = new Bomb();
+            if (plan.number() >= 3 && item instanceof Potion && itemRng.nextInt(4) == 0) item = new Antidote();
+            if (!(item instanceof KeyItem key) || retained.contains(key.getKeyType())) items[y][x] = item;
+        }
+        List<Door> keptDoors = new ArrayList<>();
+        for (Door d : doors) if (retained.contains(d.getRequiredKeyType()))
+            keptDoors.add(new Door(d.getX(), d.getY(), d.getName(), d.getSymbol(), d.getRequiredKeyType()));
+        List<Enemy> scaledEnemies = new ArrayList<>();
+        java.util.Random contentRng = new java.util.Random(ProceduralDungeonGenerator.mix64(seed ^ 0x126B31A2B5L));
+        for (Enemy e : enemies) {
+            String guardKey = e.getId().contains("silver") || e.getId().equals("goblin_4") ? "silver" : "iron";
+            boolean keepGuard = e.isGuard() && retained.contains(guardKey);
+            EnemyArchetype archetype = EnemyCatalog.roll(plan.number(), contentRng);
+            boolean preserve = e.isElite() || keepGuard;
+            scaledEnemies.add(new Enemy(e.getId(), e.getHomeX(), e.getHomeY(), preserve ? e.getName() : archetype.name(),
+                    plan.scaleHp(preserve ? e.getMaxHp() : archetype.hp()), plan.scaleAttack(preserve ? e.getAttack() : archetype.attack()),
+                    plan.scaleExp(preserve ? e.getExpReward() : archetype.exp()), e.getWpReward(),
+                    keepGuard ? GuardBehavior.INSTANCE : e.isElite() ? PursuerBehavior.INSTANCE : archetype.behavior(), e.isElite()));
+        }
+        List<Chest> freshChests = new ArrayList<>();
+        for (Chest c : chests) freshChests.add(c.copyUnopened());
+        DungeonMap result = new DungeonMap(width, height, startX, startY, startDirection, stairsX, stairsY,
+                seed, sizePreset, sizeLabel, fixedFixture, fallbackUsed, generationAttempts, criticalPathLength,
+                walls, zoneNames, items, keptDoors, scaledEnemies, freshChests);
+        result.floorNumber = plan.number();
+        result.itemLevel = plan.itemLevel();
+        return result;
+    }
 
     public static DungeonMap createRandom(long seed) {
         return createRandom(seed, DungeonGenerationConfig.DEFAULT, RewardConfig.DEFAULT);
@@ -208,12 +258,18 @@ public class DungeonMap {
     }
 
     DungeonMap withValidationMetrics(int criticalPathLength, int attempts, boolean fallbackUsed) {
-        return new DungeonMap(
+        return preserveDepth(new DungeonMap(
                 width, height, startX, startY, startDirection, stairsX, stairsY,
                 seed, sizePreset, sizeLabel, fixedFixture, fallbackUsed,
                 attempts, criticalPathLength,
                 walls, zoneNames, floorItems, doors, enemies, chests
-        );
+        ));
+    }
+
+    private DungeonMap preserveDepth(DungeonMap copy) {
+        copy.floorNumber = floorNumber;
+        copy.itemLevel = itemLevel;
+        return copy;
     }
 
     /**
@@ -238,12 +294,12 @@ public class DungeonMap {
         for (Chest c : chests) {
             freshChests.add(c.copyUnopened());
         }
-        return new DungeonMap(
+        return preserveDepth(new DungeonMap(
                 width, height, startX, startY, startDirection, stairsX, stairsY,
                 seed, sizePreset, sizeLabel, fixedFixture, fallbackUsed,
                 generationAttempts, criticalPathLength,
                 walls, zoneNames, floorItems, freshDoors, freshEnemies, freshChests
-        );
+        ));
     }
 
     public int getWidth() {

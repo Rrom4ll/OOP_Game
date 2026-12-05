@@ -42,4 +42,7 @@ public final class EquipmentRewardDefinition implements RewardDefinition {
     public RewardCard createCard(RewardRarity rarity, RewardConfig config) {
         return new EquipmentRewardCard(itemDefinition, rarity);
     }
+    @Override public RewardCard createCardFor(Player player, RewardRarity rarity, RewardConfig config) {
+        return new EquipmentRewardCard(itemDefinition, rarity, player.getItemLevel());
+    }
 }

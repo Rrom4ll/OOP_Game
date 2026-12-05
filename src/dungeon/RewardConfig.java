@@ -24,7 +24,7 @@ public final class RewardConfig {
     public static final int DEFAULT_OFFER_CARD_COUNT = 3;
     public static final int DEFAULT_MAX_EXP_BONUS_PERCENT = 200; // +200% over 100% base = 300% cap
 
-    // Provisional rarity weights (Normal / Rare / Epic / Legendary = 65 / 25 / 8 / 2)
+    // L1 baseline in basis points (9000 / 900 / 90 / 10). Production uses LevelRarityPolicy.
     public static final int DEFAULT_WEIGHT_NORMAL = RewardRarity.NORMAL.getDefaultWeight();
     public static final int DEFAULT_WEIGHT_RARE = RewardRarity.RARE.getDefaultWeight();
     public static final int DEFAULT_WEIGHT_EPIC = RewardRarity.EPIC.getDefaultWeight();

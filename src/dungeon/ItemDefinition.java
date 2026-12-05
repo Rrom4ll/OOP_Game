@@ -17,6 +17,16 @@ public final class ItemDefinition {
     private final int basePower;
     private final Map<RewardRarity, Integer> rarityModifiers;
     private final String description;
+    private WeaponTrait weaponTrait = WeaponTrait.STANDARD;
+    private int manaCostModifier;
+
+    public ItemDefinition(String id, String name, EquipmentSlot slot, int power, WeaponTrait trait, int manaModifier, String description) {
+        this(id, name, slot == EquipmentSlot.WEAPON ? 'W' : 'A', slot, power, 0,
+                slot == EquipmentSlot.WEAPON ? 2 : 1, slot == EquipmentSlot.WEAPON ? 4 : 2,
+                slot == EquipmentSlot.WEAPON ? 6 : 3, description);
+        weaponTrait = trait != null ? trait : WeaponTrait.STANDARD;
+        manaCostModifier = manaModifier;
+    }
 
     public ItemDefinition(
             String id,
@@ -82,7 +92,7 @@ public final class ItemDefinition {
     }
 
     public int getPowerForRarity(RewardRarity rarity) {
-        return Math.max(1, basePower + getRarityBonus(rarity));
+        return getPower(rarity, 1);
     }
 
     public Map<RewardRarity, Integer> getRarityModifiers() {
@@ -93,13 +103,21 @@ public final class ItemDefinition {
      * Factory creating a new independent item instance for the given rarity.
      */
     public Item createItem(RewardRarity rarity) {
+        return createItem(rarity, 1);
+    }
+    public int getPower(RewardRarity rarity, int itemLevel) {
+        int growth = Math.max(0, itemLevel - 1);
+        return Math.max(slot == EquipmentSlot.ARMOR ? 0 : 1, basePower + getRarityBonus(rarity)
+                + (slot == EquipmentSlot.WEAPON ? growth : growth / 2));
+    }
+    public Item createItem(RewardRarity rarity, int itemLevel) {
         RewardRarity resolved = rarity != null ? rarity : RewardRarity.NORMAL;
-        int totalPower = getPowerForRarity(resolved);
+        int totalPower = getPower(resolved, itemLevel);
         switch (slot) {
             case WEAPON:
-                return new Weapon(name, symbol, totalPower, resolved);
+                return new Weapon(name, symbol, totalPower, resolved, weaponTrait, itemLevel);
             case ARMOR:
-                return new Armor(name, symbol, totalPower, resolved);
+                return new Armor(name, symbol, totalPower, resolved, manaCostModifier, itemLevel);
             default:
                 throw new IllegalStateException("Unsupported equipment slot: " + slot);
         }

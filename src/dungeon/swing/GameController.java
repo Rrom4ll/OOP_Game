@@ -246,6 +246,10 @@ public final class GameController implements GameAnimator.BeatListener {
             case INVENTORY:
                 return handleInventoryKey(keyId);
             case SKILLS:
+                if (keyId.matches("[1-4]")) {
+                    equipSelectedSkill(Integer.parseInt(keyId) - 1);
+                    return true;
+                }
                 if ("E".equals(keyId) || "ESCAPE".equals(keyId) || "0".equals(keyId)) {
                     closeOverlay();
                     return true;
@@ -613,6 +617,15 @@ public final class GameController implements GameAnimator.BeatListener {
         ActionOutcome outcome = executeCoreAction((game.getPlayer().hasLearnedSkill(skill) ? "CAST " : "LEARN ")
                 + skill.getId());
         lastSkillFeedback = outcome.lastCoreMessage;
+        if (outcome.worldTurnAdvanced && outcome.usedSkill instanceof dungeon.TacticalSkill) overlay = OverlayMode.NONE;
+    }
+
+    public void equipSelectedSkill(int slot) {
+        if (overlay != OverlayMode.SKILLS || animator.isInputLocked()) return;
+        Skill skill = getSelectedSkill();
+        if (skill == null || slot < 0 || slot >= game.getPlayer().getSkillCapacity()) return;
+        ActionOutcome outcome = executeCoreAction("EQUIPSKILL " + skill.getId() + " " + (slot + 1));
+        lastSkillFeedback = outcome.lastCoreMessage;
     }
 
     public void openInventory() {
@@ -832,6 +845,9 @@ public final class GameController implements GameAnimator.BeatListener {
     private void recordOutcomeMessages(ActionOutcome o) {
         int turn = game.getCommandCount();
         switch (o.type) {
+            case FLOOR_DESCENDED:
+                feed.post("Entered Floor " + game.getFloorNumber(), MessageFeed.Kind.KEY_GOLD, turn);
+                break;
             case REWARD_ACTION:
                 if (o.claimedRewardCard != null) {
                     String claimMsg = (o.enemyEvents.isEmpty() && o.lastCoreMessage != null && !o.lastCoreMessage.isEmpty())

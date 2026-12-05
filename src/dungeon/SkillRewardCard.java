@@ -39,13 +39,13 @@ public final class SkillRewardCard extends RewardCard {
 
     @Override
     public String getHeadlineDelta() {
-        return "ATK +" + getCardBasePower();
+        return skill.getPowerLabel() + " +" + getCardBasePower();
     }
 
     @Override
     public String getHeadlineDeltaForPlayer(Player player) {
         if (player != null && player.hasLearnedSkill(skill)) {
-            return "ATK " + preview(player).deltaText();
+            return skill.getPowerLabel() + " " + preview(player).deltaText();
         }
         return getHeadlineDelta();
     }
@@ -54,8 +54,11 @@ public final class SkillRewardCard extends RewardCard {
     public String getDescriptionForPlayer(Player player) {
         if (player != null && player.hasLearnedSkill(skill)) {
             String halfText = SkillProgress.formatHalves(getDuplicateBonusHalves());
-            return "Duplicate upgrade: +" + halfText + " ATK. Costs " + skill.getManaCost() + " Mana to use.";
+            return "Duplicate upgrade: +" + halfText + " " + skill.getPowerLabel() + ". Costs " + player.getSkillManaCost(skill) + " Mana to use.";
         }
+        if (skill instanceof TacticalSkill) return "Learn free (0 WP). Power " + getCardBasePower() + ". " + skill.getDescription()
+                + " Costs " + (player == null ? skill.getManaCost() : player.getSkillManaCost(skill)) + " Mana."
+                + (player != null && player.getEquippedSkillIds().size() >= player.getSkillCapacity() ? " Slots full: equip in E when safe." : "");
         return "Learn free (0 WP). +" + getCardBasePower() + " ATK next hit (" + skill.getManaCost() + " Mana).";
     }
 
@@ -71,16 +74,16 @@ public final class SkillRewardCard extends RewardCard {
             String afterStr = "+" + SkillProgress.formatHalves(afterHalves);
             String deltaStr = "+" + SkillProgress.formatHalves(deltaHalves);
             return new RewardPreview(
-                    "Upgrade (" + deltaStr + " ATK, " + skill.getManaCost() + " Mana)",
-                    beforeStr + " ATK",
-                    afterStr + " ATK",
+                    "Upgrade (" + deltaStr + " " + skill.getPowerLabel() + ", " + player.getSkillManaCost(skill) + " Mana)",
+                    beforeStr + " " + skill.getPowerLabel(),
+                    afterStr + " " + skill.getPowerLabel(),
                     deltaStr
             );
         }
         return new RewardPreview(
                 "Learn Free (" + skill.getManaCost() + " Mana)",
                 "Locked",
-                "+" + cardBase + " ATK",
+                "+" + cardBase + " " + skill.getPowerLabel(),
                 "0 WP"
         );
     }

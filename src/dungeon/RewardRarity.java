@@ -6,10 +6,10 @@ package dungeon;
  * and must only be shown after a card is revealed.
  */
 public enum RewardRarity {
-    NORMAL("Normal", 65),
-    RARE("Rare", 25),
-    EPIC("Epic", 8),
-    LEGENDARY("Legendary", 2);
+    NORMAL("Normal", 9000),
+    RARE("Rare", 900),
+    EPIC("Epic", 90),
+    LEGENDARY("Legendary", 10);
 
     private final String label;
     private final int defaultWeight;

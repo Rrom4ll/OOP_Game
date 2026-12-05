@@ -1,3 +1,22 @@
+# รุ่นปัจจุบัน — Endless progression (6 ธันวาคม 2026)
+
+งานอยู่ `codex/endless-progression`, ฐาน main `5902692` และแยกจาก audio ของเพื่อน ผลรอบล่าสุดผ่าน 13 suites รวมชุดเดิม 11 และ RarityCurveVerification / EndlessProgressionVerification (6,056 checks ณ จุดตรวจนี้)
+
+- rarity: curve/bounds/determinism และ 30,000 singleton offers ตรวจว่าไม่แอบ reroll ยก rarity
+- floors: corpus เพิ่ม 1,050 transformed floors และ bot คำสั่งจริงสิบชั้น × Small/Medium/Large
+- same Player, no free heal/refill, key cleanup, death/reset, skills/slots/duplicates, effects/cooldowns/roles/gear/consumables และ GUI spell feedback
+- ภาพ Swing จริงหน้า Skills 1024/1440/1920, silhouette บทบาทใหม่ และ floor11 อยู่ `build/endless-previews`
+- ผลตรวจเดิม geometry bot ยังผ่านด้วย focused fixture; botสิบชั้นใช้ test stats สูงเพื่อตรวจเส้นทาง ไม่อ้างว่า balance ผ่าน
+- Antigravity Claude ผ่าน CLI ช่วย architecture/combat review และเขียน SkillLoadout กับ rarity regression; Codex integrate/review/tests/Git/package ไม่มีคุมจอ
+- Manual user playtest และสมดุลหลายชั้น: **ยังไม่ได้รับผล** ใช้ [คู่มือทดสอบ](PLAYTEST_GUIDE.md) / RESULT.txt
+
+ดู source commit, JAR hash และรายชื่อ suites ของ packet จริงใน BUILD-INFO.json; อย่าใช้ hash ของ P7 ด้านล่างแทนรุ่นใหม่ [กติกาปัจจุบัน](GAME_DESIGN.md) / [เช็กลิสต์](CHECKLIST.md)
+
+---
+
+## ประวัติ Phases 0–7 ก่อน Endless (5 ธันวาคม 2026)
+
+ส่วนต่อไปเป็นผลตรวจ ณ รุ่นเก่า ไม่ใช่ pool/กติกาปัจจุบัน
 # สถานะพัฒนาต่อเนื่อง (Phases 0–7)
 
 คำสั่งล่าสุด 5 ธันวาคม 2026: ผู้ใช้ให้ทำทุกเฟสต่อเนื่องจนเสร็จ ไม่ต้องหยุดรอทดสอบทีละเฟส กติกานี้แทน gate เดิมใน PHASE_PLAN/PLAYTEST_GUIDE แต่ไม่ถือว่าผู้ใช้ทดสอบเล่นด้วยมือผ่านแล้ว

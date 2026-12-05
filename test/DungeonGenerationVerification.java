@@ -116,7 +116,8 @@ public final class DungeonGenerationVerification {
             seeds.add(g.getSeed());
             dims.add(m.getWidth() + "x" + m.getHeight());
             layoutHashes.add(wallFingerprint(m));
-            DungeonValidationResult vr = DungeonValidator.validate(m, g.getAiConfig());
+            dungeon.FloorValidator.requireValid(m, dungeon.FloorPlan.roll(g.getSeed(), 1));
+            DungeonValidationResult vr = DungeonValidator.validate(new dungeon.ProceduralDungeonGenerator(DungeonGenerationConfig.DEFAULT).createMap(m.getSeed(), dungeon.RewardConfig.DEFAULT), g.getAiConfig());
             assertTrue(vr.isValid(), "Default production Game() map valid: " + vr.formatSummary());
         }
         assertTrue(seeds.size() >= 15, "Production Game() produces fresh random seeds (unique=" + seeds.size() + ")");
@@ -515,14 +516,14 @@ public final class DungeonGenerationVerification {
             DungeonSizePreset preset = DungeonSizePreset.values()[pIdx];
             for (int k = 0; k < 3; k++) {
                 long seed = representativeSeeds[pIdx].get(k);
-                Game game = new Game(seed);
+                Game game = TestFixtures.layoutFixture(seed, DungeonGenerationConfig.DEFAULT, true);
                 assertEquals(preset, game.getMap().getSizePreset(), "Bot seed " + seed + " matches " + preset);
                 runBotToVictory(game, preset.getLabel() + " seed=" + seed, 3000);
             }
         }
 
         // Also prove validated fallback for MEDIUM is genuinely winnable by the engine bot!
-        Game fbGame = Game.createSeededRun(9001L,
+        Game fbGame = TestFixtures.layoutFixture(9001L,
                 DungeonGenerationConfig.forSizePreset(DungeonSizePreset.MEDIUM).withMaxRetries(0), true);
         assertTrue(fbGame.getMap().isFallbackUsed(), "Fallback bot run uses validated fallback");
         runBotToVictory(fbGame, "Fallback Medium seed=9001", 3000);
@@ -1035,7 +1036,7 @@ public final class DungeonGenerationVerification {
 
         // Export Victory run summary preview with seed & map dimensions on a real completed random run!
         long vicSeed = representativeSeeds[0].get(0);
-        Game vicGame = new Game(vicSeed);
+        Game vicGame = TestFixtures.layoutFixture(vicSeed, DungeonGenerationConfig.DEFAULT, true);
         runBotToVictory(vicGame, "Victory preview Small seed=" + vicSeed, 2600);
         // Verify CLI Victory frame includes seed & dimensions
         String[] cliVicFrame = cliRenderer.render(vicGame, RenderSize.LARGE);

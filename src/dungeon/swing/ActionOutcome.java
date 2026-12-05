@@ -47,6 +47,7 @@ public final class ActionOutcome {
         REWARD_ACTION,
         MODE_CHANGED,
         RESET,
+        FLOOR_DESCENDED,
         QUIT,
         NOOP
     }
@@ -312,6 +313,20 @@ public final class ActionOutcome {
         Enemy aheadEnemy = (beforeMode == GameMode.EXPLORE && beforeAlive)
                 ? beforeMap.getLivingEnemyAt(aheadX, aheadY)
                 : null;
+        if (normalized.startsWith("CAST ") && requestedSkill instanceof dungeon.TacticalSkill) {
+            List<Enemy> targets = game.getSkillTargets(requestedSkill);
+            aheadEnemy = targets.isEmpty() ? null : targets.get(0);
+        }
+        int attackRange = requestedSkill instanceof dungeon.TacticalSkill tactical ? tactical.getRange()
+                : beforeWeapon != null ? beforeWeapon.getRange() : 1;
+        if (beforeMode == GameMode.EXPLORE && (normalized.equals("W") || normalized.startsWith("CAST "))) {
+            for (int distance = 1; aheadEnemy == null && distance <= attackRange; distance++) {
+                int tx = beforeX + beforeDir.getDx() * distance, ty = beforeY + beforeDir.getDy() * distance;
+                if (beforeMap.isSolidForRay(tx, ty) || beforeMap.getChestAt(tx, ty) != null) break;
+                aheadEnemy = beforeMap.getLivingEnemyAt(tx, ty);
+            }
+        }
+        if (aheadEnemy != null) { aheadX = aheadEnemy.getX(); aheadY = aheadEnemy.getY(); }
         String enemyId = aheadEnemy != null ? aheadEnemy.getId() : null;
         int enemyBeforeHp = aheadEnemy != null ? aheadEnemy.getHp() : 0;
         int enemyMaxHp = aheadEnemy != null ? aheadEnemy.getMaxHp() : 0;
@@ -404,7 +419,7 @@ public final class ActionOutcome {
                 beforeBonus, afterPlayer.getPendingAttackBonus(),
                 requestedSkill,
                 requestedSkill != null && !previouslyLearned && afterPlayer.hasLearnedSkill(requestedSkill),
-                requestedSkill != null && beforeBonus == 0 && afterPlayer.getPendingAttackBonus() > 0,
+                requestedSkill != null && normalized.startsWith("CAST ") && afterWorldTurn > beforeWorldTurn,
                 claimedReward,
                 chestJustOpened ? aheadChest.getRevealedType() : null,
                 chestJustOpened ? aheadChest.getX() : -1,
@@ -431,9 +446,9 @@ public final class ActionOutcome {
         }
 
         // Reset detection (e.g. R on VICTORY or GAME_OVER creates a new Player instance)
-        if (afterPlayer != beforePlayer) {
+        if (afterPlayer != beforePlayer || afterMap != beforeMap) {
             return new ActionOutcome(
-                    normalized, Type.RESET, true,
+                    normalized, afterPlayer != beforePlayer ? Type.RESET : Type.FLOOR_DESCENDED, true,
                     beforeX, beforeY, afterX, afterY,
                     beforeDir, afterDir, beforeMode, afterMode,
                     beforeHp, afterHp, beforeMaxHp, afterMaxHp,
@@ -489,7 +504,8 @@ public final class ActionOutcome {
         }
 
         // Combat on W against living adjacent enemy
-        if (beforeMode == GameMode.EXPLORE && "W".equals(normalized) && aheadEnemy != null) {
+        if (beforeMode == GameMode.EXPLORE && ("W".equals(normalized) || normalized.startsWith("CAST "))
+                && aheadEnemy != null && ("W".equals(normalized) || aheadEnemy.getHp() < enemyBeforeHp)) {
             int enemyAfterHp = aheadEnemy.getHp();
             int dealt = Math.max(0, enemyBeforeHp - enemyAfterHp);
             boolean defeated = !aheadEnemy.isAlive();
@@ -497,14 +513,14 @@ public final class ActionOutcome {
             int expGain = defeated ? afterPlayer.getLastEffectiveExpGained() : 0;
             int lvGain = Math.max(0, afterLevel - beforeLevel);
             return new ActionOutcome(
-                    normalized, Type.COMBAT, true,
+                    normalized, dealt > 0 ? Type.COMBAT : Type.SKILL_ACTION, true,
                     beforeX, beforeY, afterX, afterY,
                     beforeDir, afterDir, beforeMode, afterMode,
                     beforeHp, afterHp, beforeMaxHp, afterMaxHp,
                     beforeExp, afterExp, beforeLevel, afterLevel,
                     beforeAttack, afterAttack, beforeDefense, afterDefense,
                     null, false, game.isFacingStairs(),
-                    true, enemyName, aheadX, aheadY,
+                    dealt > 0, enemyName, aheadX, aheadY,
                     enemyBeforeHp, enemyAfterHp, enemyMaxHp,
                     dealt, defeated, taken, expGain, lvGain,
                     beforeWeapon != null, playerDead,

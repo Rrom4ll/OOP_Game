@@ -55,6 +55,8 @@ public final class ReviewScenarios {
     public static final String MAP_SMALL = "map-small";
     public static final String MAP_MEDIUM = "map-medium";
     public static final String MAP_LARGE = "map-large";
+    public static final String TACTICAL_LOADOUT = "tactical-loadout";
+    private static final SkillRegistry SURGE_REVIEW = new SkillRegistry(List.of(SkillCatalog.SURGE), List.of());
 
     private static final List<ScenarioDescriptor> DESCRIPTORS = List.of(
             new ScenarioDescriptor(
@@ -104,7 +106,9 @@ public final class ReviewScenarios {
                     "Seeded Procedural Map — Large (45x31)",
                     "Deterministic verified Large (45x31) random dungeon run with full progression, chests, and optional risks.",
                     3003L
-            )
+            ),
+            new ScenarioDescriptor(TACTICAL_LOADOUT, "New Skills, Gear & Enemy Roles",
+                    "Combat sandbox: six learned skills, four slots, all gear, Archer/Brute/Crawler/Mage. E then 1-4 swaps a selected learned skill while safe.", 7201L)
     );
 
     private static final Map<String, ScenarioDescriptor> BY_ID = indexDescriptors();
@@ -143,6 +147,8 @@ public final class ReviewScenarios {
         }
         long seed = seedOverride != null ? seedOverride : desc.getDefaultSeed();
         switch (desc.getId()) {
+            case TACTICAL_LOADOUT:
+                return buildTacticalLoadout(desc, seed);
             case REWARD_RARITIES_QUEUE:
                 return buildRewardRaritiesQueueScenario(desc, seed);
             case CHESTS_THREE_TYPES:
@@ -178,6 +184,27 @@ public final class ReviewScenarios {
     // =========================================================================
     // Scenario Builders (authoritative Game/Reward/AI rules, zero invented pool)
     // =========================================================================
+
+    private static Game buildTacticalLoadout(ScenarioDescriptor desc, long seed) {
+        String[] rows = {"#############","#...........#","#...........#","#...........#","#...........#","#...........#","#...........#","#...........#","#############"};
+        List<Enemy> enemies = List.of(
+                new Enemy("review_archer", 6, 1, "Goblin Archer", 9, 4, 6, 1, RoleBehavior.ARCHER),
+                new Enemy("review_brute", 10, 3, "Brute", 18, 7, 8, 1, RoleBehavior.BRUTE),
+                new Enemy("review_venom", 2, 2, "Venom Crawler", 10, 3, 6, 1, RoleBehavior.VENOM),
+                new Enemy("review_mage", 10, 1, "Ward Mage", 11, 6, 8, 1, RoleBehavior.MAGE));
+        DungeonMap map = DungeonMap.createScenarioMap(rows, 6, 6, Direction.NORTH, 11, 7, null, List.of(), enemies, List.of());
+        return Game.createPlayableScenario(desc.getId(), desc.getTitle(), seed, null, map, true, 6, 6, Direction.NORTH,
+                RewardConfig.DEFAULT, RiskRewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY, EnemyAiConfig.DEFAULT, game -> {
+                    Player p = game.getPlayer();
+                    p.increaseMaxHp(20); p.heal(20); p.increaseMaxMana(30); p.restoreMana(30);
+                    for (Skill skill : SkillCatalog.getAll()) p.acquireOrUpgradeSkillFromChest(skill, RewardRarity.NORMAL, skill.getAttackBonus());
+                    for (int i=0;i<3;i++) new SkillSlotRewardDefinition().createCard(RewardRarity.RARE, RewardConfig.DEFAULT).apply(p);
+                    p.equipSkill(SkillCatalog.CLEAVE,-1); p.equipSkill(SkillCatalog.BRACE,-1); p.equipSkill(SkillCatalog.FIRE_BOLT,-1);
+                    for (ItemDefinition def : EquipmentCatalog.getAll()) p.addItem(def.createItem(RewardRarity.NORMAL));
+                    p.addItem(new Potion("Healing Potion",'!',10)); p.addItem(new ManaPotion("Mana Potion",'?',8));
+                    p.addItem(new Antidote()); p.addItem(new Bomb());
+                });
+    }
 
     private static Game buildRewardRaritiesQueueScenario(ScenarioDescriptor desc, long seed) {
         String[] rows = {
@@ -303,7 +330,7 @@ public final class ReviewScenarios {
                 desc.getId(), desc.getTitle(), seed,
                 null, map, true, 5, 3, Direction.NORTH,
                 RewardConfig.DEFAULT, RiskRewardConfig.DEFAULT,
-                SkillCatalog.DEFAULT_REGISTRY, EnemyAiConfig.DEFAULT,
+                SURGE_REVIEW, EnemyAiConfig.DEFAULT,
                 game -> {
                     Player p = game.getPlayer();
                     Weapon sword = new Weapon("Iron Sword", 'W', 5);
@@ -420,10 +447,10 @@ public final class ReviewScenarios {
         DungeonGenerationConfig genConfig = DungeonGenerationConfig.forSizePreset(preset);
         return Game.createPlayableScenario(
                 desc.getId(), desc.getTitle(), seed,
-                new ProceduralDungeonGenerator(genConfig, EnemyAiConfig.DEFAULT, RiskRewardConfig.DEFAULT),
+                (s, c) -> new ProceduralDungeonGenerator(genConfig, EnemyAiConfig.DEFAULT, RiskRewardConfig.DEFAULT).createMap(s, c),
                 null, false, 0, 0, Direction.NORTH,
                 RewardConfig.DEFAULT, RiskRewardConfig.DEFAULT,
-                SkillCatalog.DEFAULT_REGISTRY, EnemyAiConfig.DEFAULT,
+                SURGE_REVIEW, EnemyAiConfig.DEFAULT,
                 null
         );
     }

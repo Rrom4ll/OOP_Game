@@ -1,23 +1,27 @@
-# ภาพรวมเกม
+# Project brief — The Sunken Ward
 
-รุ่นปัจจุบัน: **Swing v2 — Floor 1: The Sunken Ward (ครบ Phases 0–7)** อัปเดต 5 ธันวาคม 2026
+อัปเดต 6 ธันวาคม 2026 รุ่นงานใหม่เป็น Java Swing endless roguelike มุมมอง first-person ASCII ตาม [กติกาปัจจุบัน](GAME_DESIGN.md) พัฒนาต่อจาก P7 `5902692`
 
-ผู้เล่นเริ่มมือเปล่าในดันเจี้ยน **Floor 1 แบบสุ่มทั้งผังและขนาด** (`Small 25×19`, `Medium 35×25`, `Large 45×31`) ค้นหาดาบ เกราะ ยา กุญแจ `Copper → Silver → Iron` และหีบรางวัล 3 ประเภท ต่อสู้หรือหลบหลีกศัตรูที่เดินตามเทิร์นโลก ตัดสินใจเลือกรับหรือข้ามห้องเสี่ยงแลกรางวัล แล้วลงบันไดเพื่อจบด่านแรก
+ผู้เล่นสำรวจดันเจี้ยนสุ่มและจัดบิลด์จากการ์ดเลเวล/หีบ เลือกความเสี่ยงจาก Elite และหีบต้องสาป ลงชั้นต่อไปจนตายแล้วเริ่มรอบใหม่ ไม่มีพลังถาวรหลังตาย
 
-## ประสบการณ์เล่นที่มีแล้ว (Implemented)
+F1 ไม่มีล็อก/กุญแจ; F2–F4 ค่อยเพิ่ม prefix Copper→Silver→Iron ชั้นถัดไปใช้สามชนิดเดิมและไต่ความยาก โอกาสของหายากขึ้นกับเลเวลตอนรับ offer ดองหีบได้ตามกลยุทธ์ ไม่มีบทลงโทษและไม่มี rarity snapshot ตอนเข้าชั้น
 
-- **First Person ASCII + คบเพลิง 4 เฟรม + มอนขยายต่อเนื่อง:** ฉากใหญ่ ปรับขนาดหน้าต่างได้ (`1024×720` ถึง `1440×900+`), ฟอนต์ Pixelify Sans คู่ตัวเลข monospace หนาอ่านชัด และ HUD กระชับ
-- **การควบคุมทันที (ไม่ต้อง Enter):** `W` เดิน/โจมตี/ไขประตู/เปิดหีบ, `A`/`D` หัน 90° (กิน 1 เทิร์นโลก; ไม่มีปุ่ม `S` ถอยหลัง), `E` Skill, `I` Inventory, `M` Minimal Map (ปรับสเกลตามขนาดแผนที่), `F3` Log (แสดง Seed และขนาดแผนที่ตลอดรอบ), `Esc` ปิด overlay/Pause, `Q` ออก
-- **การ์ดรางวัลเลเวลอัป & หีบ 3 ประเภท:** การ์ดคว่ำ 3 ใบเปิดทีละใบ (Normal ขาว / Rare ฟ้า / Epic ม่วง / Legendary แดง + burst), รองรับคิวหลายเลเวล; หีบปิดหน้าตาเหมือนกันทุกประเภท เปิดเผยสีแยกจาก rarity (**แดง** อุปกรณ์, **เขียว** สถานะ, **ฟ้า** สกิล)
-- **สกิลสองสายและสกิลซ้ำ:** สายเลเวลสุ่มเข้ารายการแล้วจ่าย WP เรียน (ปิดชั่วคราวขณะมีภัยประชิด); หีบสกิลสุ่มจากทุกสกิล เรียนทันที 0 WP และสกิลซ้ำเพิ่มพลัง `+50%` ของ Base ใบที่รับแบบไม่ทบต้น (เก็บเศษครึ่งหน่วย); คลังปัจจุบันใช้เฉพาะ `Iron Sword`, `Leather Armor`, `Surge` และเว้น pool เฉพาะหีบไว้ให้ขยายได้
-- **AI ศัตรูตามเทิร์นโลกเดียว:** `PursuerBehavior` ตรวจจับ 4 ช่อง เดิน 1 ช่องต่อ 2 เทิร์น ง้างเตือน `! WINDING UP` อย่างน้อย 1 เทิร์นก่อนตี หยุดตรงจุดเดิมเมื่อหลุด leash 6 ไม่ฟื้นเลือด; `GuardBehavior` เฝ้าประตู Silver/Iron ไม่เคลื่อนที่
-- **ทางเลือกเสี่ยงแลกรางวัล (ข้ามได้ทั้งหมด):** หีบต้องสาป (`-4 HP` ไม่ถึงตาย หรือ `-4 Mana`) พร้อมหน้าต่างยืนยันแบบกระชับก่อนจ่าย (Leave เสีย 0) และ Elite Goblin สงบนิ่งจนกว่าผู้เล่นจะโจมตีเอง (`Attack to engage`) เพื่อปลดผนึก Elite Chest รางวัลระดับ `IMPROVED`
-- **Portable Windows Release & ฉากทดสอบแยก:** `Play.vbs` เปิดรอบสุ่มปกติไม่มี debug HUD; `ReviewScenarios.vbs` เปิดฉากทดสอบที่กำหนดผลได้ด้วยเอนจินจริงโดยไม่ต้องติดตั้ง Java
+## หลักวิชา
 
-## ขอบเขตที่แยกไว้ชัดเจน
+Core เป็น Java มาตรฐาน แยก encapsulated state, inheritance ของ Item/Skill, polymorphic reward/AI, factories และ interfaces ออกจาก Swing ที่รับปุ่ม/วาดภาพ/animation ดู [ตัวอย่าง OOP](COURSE_SCOPE.md) และ [แผนภาพ](PROJECT_PLAN.md) ยังต้องตรวจ rubric อาจารย์จริงก่อนส่ง ไม่อ้างว่ารับรองรายวิชาแล้ว
 
-- **ทำได้แล้ว:** เล่น Floor 1 สุ่มผัง/ขนาดจนจบที่บันได (`VICTORY`) หรือตาย (`GAME_OVER`) แล้วเริ่มรอบใหม่สะอาด, มี `--fixed-map` เฉพาะ regression tests, มี Terminal fallback (`dungeon.Main`) ใช้ core ร่วมกัน (ต้องกด Enter ทุกคำสั่งและไม่มีแอนิเมชัน Swing)
-- **ยังไม่ได้ทำ / เลื่อนไว้:** ชั้นสองที่เล่นได้, Relic/ช่อง Relic (deferred), ระบบเซฟ, ร้านค้า/เงิน และ Multiplayer
-- **การตรวจรับรอง:** แยกผลตรวจอัตโนมัติ (`Build.ps1 -VerifyAll` 11 suites) ออกจากผลทดสอบเล่นด้วยมือของผู้ใช้/ทีม (ยังไม่ได้ทำจนกว่าจะมีรายงานจริง)
+## ของที่เล่นได้
 
-ดูรายละเอียดเพิ่ม: [GAME_DESIGN](GAME_DESIGN.md) · [PROJECT_PLAN](PROJECT_PLAN.md) · [ADDING_CONTENT](ADDING_CONTENT.md) · [CHECKLIST](CHECKLIST.md)
+- ผัง/ขนาดสุ่มทุกชั้น 25×19,35×25,45×31 และ persistent run state
+- การ์ดสามใบเปิดทีละใบ, rarity curve, หีบสามประเภท, status/recovery/skill-slot cards
+- Regular skill offers + WP, chest union เรียนฟรี, exact half-base duplicates, equipped slots เริ่มหนึ่งสูงสุดสี่
+- สกิลหกแบบ, gear แปดแบบ, iLv/Mana tradeoffs, HP/Mana/Antidote/Bomb
+- มอนหลายบทบาทมี windup/leash, พิษ/ตรึง/หลบช่องร่าย, ยามประตู stationary
+- ฉาก ASCII, pixel text/ตัวเลขอ่านชัด, Minimal HUD/Map, hit/death feedback
+- Normal Play และ review launcher แยก; tactical-loadout ทดลองเนื้อหาใหม่ได้ทันที
+
+## สถานะส่งมอบ
+
+[Checklist](CHECKLIST.md) / [ผลตรวจ](EXECUTION_STATUS.md) / [คู่มือทดสอบ](PLAYTEST_GUIDE.md) แยก automated checks กับ user playtest
+
+ใช้ `codex/endless-progression` ใน worktree แยก รักษา main และ branch ของเพื่อน โดยเฉพาะ `feat/dark-fantasy-audio` ซึ่งยังไม่รวมรุ่นนี้ Relic/save/shop/multiplayer ยังพักไว้

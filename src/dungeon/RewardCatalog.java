@@ -7,11 +7,9 @@ import java.util.List;
 /**
  * Centralized reward definition catalog across all three active categories:
  * <ul>
- *   <li>{@link RewardCategory#STATUS}: seven provisional run-scoped stat/recovery cards.</li>
- *   <li>{@link RewardCategory#EQUIPMENT}: built from {@link EquipmentCatalog} (currently
- *       Iron Sword and Leather Armor only — no invented gear).</li>
- *   <li>{@link RewardCategory#SKILL}: built from {@link SkillRegistry} (currently Surge in the
- *       regular pool; the chest-exclusive skill list remains empty and extensible).</li>
+ *   <li>{@link RewardCategory#STATUS}: seven stat/recovery definitions plus a capped slot card.</li>
+ *   <li>{@link RewardCategory#EQUIPMENT}: built from {@link EquipmentCatalog}.</li>
+ *   <li>{@link RewardCategory#SKILL}: the regular and chest-exclusive registry union.</li>
  * </ul>
  */
 public final class RewardCatalog {
@@ -73,7 +71,8 @@ public final class RewardCatalog {
             RESTORE_MANA,
             BASE_ATK,
             BASE_DEF,
-            EXP_BONUS
+            EXP_BONUS,
+            new SkillSlotRewardDefinition()
     );
 
     private static final List<RewardDefinition> EQUIPMENT_POOL = buildEquipmentPool();

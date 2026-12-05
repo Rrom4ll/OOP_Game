@@ -155,6 +155,12 @@ final class ScenePalette {
             case "goblin_elite":
                 base = goblinEliteBaseColor(mask);
                 break;
+            case "mage":
+                base = mask == 'K' ? 0x0A0D13 : mask == 'E' ? 0xF6C5FF : mask == 'M' ? 0xBC96DA : mask == 'S' ? 0x56416D : 0xAF86CC;
+                break;
+            case "venom":
+                base = mask == 'K' ? 0x0A0D13 : mask == 'E' ? 0xF6E273 : mask == 'S' ? 0x425C32 : 0xA2BC69;
+                break;
             case "key_copper":
                 base = keyBaseColor(mask, 0xE6984C, 0xFFD98A, 0x995B2B);
                 break;

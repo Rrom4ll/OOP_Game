@@ -11,4 +11,7 @@ public interface RewardDefinition {
     RewardCategory getCategory();
     boolean isEligible(Player player, RewardConfig config);
     RewardCard createCard(RewardRarity rarity, RewardConfig config);
+    default RewardCard createCardFor(Player player, RewardRarity rarity, RewardConfig config) { return createCard(rarity, config); }
+    default boolean supportsRarity(RewardRarity rarity) { return true; }
+    default int selectionWeight(Player player) { return 1; }
 }

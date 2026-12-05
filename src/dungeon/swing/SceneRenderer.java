@@ -979,6 +979,8 @@ public final class SceneRenderer {
                 ? Math.sin(timeSeconds * 2.4 + wx * 1.3 + wy * 0.7) * 0.012
                 : 0.0;
         double heightFrac = (elite ? 0.75 : 0.70) + idleBob + clampedLunge * 0.03 + (windingUp ? 0.02 : 0.0);
+        if (name != null && name.contains("Crawler")) heightFrac *= .55;
+        if (name != null && name.contains("Brute")) heightFrac *= 1.12;
 
         // Single unified 48x31 canonical goblin pose set across all depths (zero LOD switching jumps)
         AsciiArt.Sprite art;
@@ -994,8 +996,8 @@ public final class SceneRenderer {
         }
 
         WorldSprite ws = new WorldSprite();
-        ws.sprite = art;
-        ws.variant = elite ? "goblin_elite" : "goblin";
+        ws.sprite = RoleAsciiArt.select(name, art);
+        ws.variant = RoleAsciiArt.variant(name, elite);
         ws.clipZ = baseZ;
         ws.drawZ = drawZ;
         ws.screenCol = screenCol;
@@ -1695,7 +1697,8 @@ public final class SceneRenderer {
             UiTheme.enablePixelRendering(g2);
 
             if (el.windingUp) {
-                String tag = "! WINDING UP";
+                String tag = baseName.contains("Mage") ? "! MARKED TILE - MOVE TO DODGE"
+                        : baseName.contains("Archer") ? "! BOW DRAWN" : "! WINDING UP";
                 int tagW = UiTheme.textWidth(fm, tag) + 18;
                 int tagH = fm.getAscent() + fm.getDescent() + 6;
                 int tx = Math.max(viewport.x + 12, Math.min(viewport.x + viewport.width - tagW - 12, el.centerPx - tagW / 2));

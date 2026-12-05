@@ -34,6 +34,13 @@ public class Enemy {
     private int lastMoveWorldTurn;
     private int windupProgress;
     private int lastActedWorldTurn;
+    private int rootThroughTurn = -1;
+    private int aimedX = -1, aimedY = -1;
+    void aimAt(int x, int y) { aimedX = x; aimedY = y; }
+    public int getAimedX() { return aimedX; }
+    public int getAimedY() { return aimedY; }
+    void rootUntil(int turn) { rootThroughTurn = Math.max(rootThroughTurn, turn); }
+    public boolean isRooted(int turn) { return turn <= rootThroughTurn; }
 
     public Enemy(int x, int y, String name, int maxHp, int attack, int expReward) {
         this(defaultIdFor(name, x, y), x, y, name, maxHp, attack, expReward, 1, PursuerBehavior.INSTANCE);

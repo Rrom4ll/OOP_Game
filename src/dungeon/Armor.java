@@ -2,15 +2,23 @@ package dungeon;
 
 public class Armor extends Item {
     private final int defenseBonus;
+    private final int manaCostModifier, itemLevel;
 
     public Armor(String name, char symbol, int defenseBonus) {
         this(name, symbol, defenseBonus, RewardRarity.NORMAL);
     }
 
     public Armor(String name, char symbol, int defenseBonus, RewardRarity rarity) {
+        this(name, symbol, defenseBonus, rarity, 0, 1);
+    }
+    public Armor(String name, char symbol, int defenseBonus, RewardRarity rarity, int manaCostModifier, int itemLevel) {
         super(name, symbol, "armor", rarity);
         this.defenseBonus = defenseBonus;
+        this.manaCostModifier = manaCostModifier;
+        this.itemLevel = itemLevel;
     }
+    public int getManaCostModifier() { return manaCostModifier; }
+    public int getItemLevel() { return itemLevel; }
 
     public int getDefenseBonus() {
         return defenseBonus;
@@ -18,9 +26,11 @@ public class Armor extends Item {
 
     @Override
     public String getSummary() {
-        return getRarity() == RewardRarity.NORMAL
+        return (getRarity() == RewardRarity.NORMAL
                 ? "DEF +" + defenseBonus
-                : getRarity().getLabel() + " | DEF +" + defenseBonus;
+                : getRarity().getLabel() + " | DEF +" + defenseBonus)
+                + (itemLevel > 1 ? " | iLv " + itemLevel : "")
+                + (manaCostModifier == 0 ? "" : " | Mana cost " + (manaCostModifier > 0 ? "+" : "") + manaCostModifier);
     }
 
     @Override

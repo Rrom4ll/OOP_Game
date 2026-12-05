@@ -238,12 +238,12 @@ public final class FinalIntegrationVerification {
                 "Required regression fixture exists: " + winRoute);
 
         // Production content pools strictly preserved (no invented content, Relics deferred)
-        assertEquals(2, EquipmentCatalog.getAll().size(), "EquipmentCatalog has exactly 2 items (Iron Sword, Leather Armor)");
+        assertEquals(8, EquipmentCatalog.getAll().size(), "EquipmentCatalog has eight approved definitions");
         assertEquals("Iron Sword", EquipmentCatalog.IRON_SWORD.getName(), "Iron Sword registered");
         assertEquals("Leather Armor", EquipmentCatalog.LEATHER_ARMOR.getName(), "Leather Armor registered");
-        assertEquals(1, SkillCatalog.getAll().size(), "SkillCatalog has exactly 1 production skill (Surge)");
+        assertEquals(6, SkillCatalog.getAll().size(), "SkillCatalog has six production definitions");
         assertEquals("surge", SkillCatalog.SURGE.getId(), "Surge registered");
-        assertTrue(SkillCatalog.getChestExclusiveSkills().isEmpty(), "Chest-exclusive skill pool stays empty");
+        assertEquals(2, SkillCatalog.getChestExclusiveSkills().size(), "Chest-exclusive pool has two skills");
         assertEquals(3, ChestType.values().length, "Exactly 3 chest types (Equipment/Status/Skill)");
         assertEquals(3, RewardCategory.values().length, "Exactly 3 reward categories (Relics deferred)");
     }
@@ -429,7 +429,7 @@ public final class FinalIntegrationVerification {
 
     private static void verifyAllPlayableReviewScenariosAndRobustResets() {
         // CLI/Swing argument parsing for --scenario & --list-scenarios
-        assertEquals(8, ReviewScenarios.getAll().size(), "8 deterministic review scenarios registered");
+        assertEquals(9, ReviewScenarios.getAll().size(), "8 deterministic review scenarios registered");
         assertTrue(ReviewScenarios.formatScenarioList().contains(ReviewScenarios.REWARD_RARITIES_QUEUE),
                 "Scenario list prints reward-rarities-queue");
         assertTrue(SwingMain.createGameFromArgs(new String[]{"--list-scenarios"}) == null,

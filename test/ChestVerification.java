@@ -92,15 +92,15 @@ public final class ChestVerification {
 
     private static void verifyEquipmentCatalogAndFactoryIsolation() {
         List<ItemDefinition> all = EquipmentCatalog.getAll();
-        assertEquals(2, all.size(), "Phase 2 equipment pool uses ONLY existing Iron Sword and Leather Armor");
+        assertEquals(8, all.size(), "Equipment pool contains eight approved definitions");
         assertEquals("Iron Sword", EquipmentCatalog.IRON_SWORD.getName(), "Iron Sword name preserved");
         assertEquals("Leather Armor", EquipmentCatalog.LEATHER_ARMOR.getName(), "Leather Armor name preserved");
         assertEquals(EquipmentSlot.WEAPON, EquipmentCatalog.IRON_SWORD.getSlot(), "Iron Sword is WEAPON");
         assertEquals(EquipmentSlot.ARMOR, EquipmentCatalog.LEATHER_ARMOR.getSlot(), "Leather Armor is ARMOR");
-        assertEquals(2, RewardCatalog.getEquipmentDefinitions().size(), "RewardCatalog equipment pool mirrors EquipmentCatalog");
-        assertEquals(1, RewardCatalog.getDefinitions(RewardCategory.SKILL).size(), "Skill reward pool uses ONLY existing Surge");
-        assertTrue(SkillCatalog.getChestExclusiveSkills().isEmpty(), "Chest-exclusive skill pool stays empty");
-        assertEquals(1, SkillCatalog.getAll().size(), "SkillCatalog stays Surge-only");
+        assertEquals(8, RewardCatalog.getEquipmentDefinitions().size(), "RewardCatalog equipment pool mirrors EquipmentCatalog");
+        assertEquals(6, RewardCatalog.getDefinitions(RewardCategory.SKILL).size(), "Skill reward pool mirrors approved catalog");
+        assertEquals(2, SkillCatalog.getChestExclusiveSkills().size(), "Chest-exclusive pool has two skills");
+        assertEquals(6, SkillCatalog.getAll().size(), "SkillCatalog has six definitions");
 
         // Provisional power scaling per rarity
         assertEquals(5, EquipmentCatalog.IRON_SWORD.getPowerForRarity(RewardRarity.NORMAL), "Normal Iron Sword ATK +5");
@@ -142,8 +142,8 @@ public final class ChestVerification {
         long equipSeed = findSeedForEntryChestType(ChestType.EQUIPMENT);
         long statusSeed = findSeedForEntryChestType(ChestType.STATUS);
 
-        Game equipGame = Game.createFixedMapFixture(equipSeed);
-        Game statusGame = Game.createFixedMapFixture(statusSeed);
+        Game equipGame = TestFixtures.surgeFixture(equipSeed);
+        Game statusGame = TestFixtures.surgeFixture(statusSeed);
         DungeonMap map = equipGame.getMap();
         List<Chest> chests = map.getChests();
         assertEquals(4, chests.size(), "4 world chests placed on Floor 1");
@@ -214,7 +214,7 @@ public final class ChestVerification {
 
     private static void verifyChestWallDepthClipping() {
         long seed = findSeedForEntryChestType(ChestType.EQUIPMENT);
-        Game game = Game.createFixedMapFixture(seed);
+        Game game = TestFixtures.surgeFixture(seed);
         SceneRenderer renderer = new SceneRenderer();
         Presentation pres = new Presentation();
         // Stand in Cistern at (13, 21) facing WEST: wall at x=10..12 separates player from Entry Chest (5,21)!
@@ -258,7 +258,7 @@ public final class ChestVerification {
 
     private static void verifyEquipmentChestFlowComparisonAndManualEquip() {
         long seed = findSeedForEntryChestTypeWithRarity(ChestType.EQUIPMENT, RewardRarity.RARE);
-        Game game = Game.createFixedMapFixture(seed);
+        Game game = TestFixtures.surgeFixture(seed);
         Player p = game.getPlayer();
         // Give player a floor Normal Iron Sword (+5) and a permanent ATK boost via level-up card later or equip sword now
         Weapon starterSword = new Weapon("Iron Sword", 'W', 5);
@@ -316,7 +316,7 @@ public final class ChestVerification {
         for (int i = 0; i < 3; i++) {
             RewardCard c = offer.getRevealedCard(i);
             assertTrue(c instanceof EquipmentRewardCard, "All 3 cards are real EquipmentRewardCards");
-            assertTrue("Iron Sword".equals(c.getTitle()) || "Leather Armor".equals(c.getTitle()),
+            assertTrue(EquipmentCatalog.findById(c.getDefinitionId()) != null,
                     "No invented equipment names: " + c.getTitle());
             RewardPreview preview = c.preview(p);
             assertTrue(preview.beforeValue() != null && preview.afterValue() != null, "Gear preview shows before/after comparison");
@@ -384,7 +384,7 @@ public final class ChestVerification {
 
     private static void verifyStatusChestFlowAndReuse() {
         long seed = findSeedForEntryChestType(ChestType.STATUS);
-        Game game = Game.createFixedMapFixture(seed);
+        Game game = TestFixtures.surgeFixture(seed);
         Player p = game.getPlayer();
         p.takeDamage(6); // 14/20 HP so Heal HP can also be usable
         p.spendMana(4);  // 6/10 Mana
@@ -441,8 +441,8 @@ public final class ChestVerification {
         long seed = findSeedForEntryChestType(ChestType.EQUIPMENT);
 
         // Two games with same seed: open at different animation times & reveal in opposite orders
-        Game g1 = Game.createFixedMapFixture(seed);
-        Game g2 = Game.createFixedMapFixture(seed);
+        Game g1 = TestFixtures.surgeFixture(seed);
+        Game g2 = TestFixtures.surgeFixture(seed);
         GamePanel p1 = new GamePanel(new GameController(g1));
         GamePanel p2 = new GamePanel(new GameController(g2));
         walkToEntryChest(p1);
@@ -501,7 +501,7 @@ public final class ChestVerification {
         // Claimed empty chest looks visibly different from closed chest in 3D scene
         p1.getPresentation().timeSeconds = 0.0;
         BufferedImage emptyChestScene = renderPanel(p1, 1024, 720);
-        Game freshClosed = Game.createFixedMapFixture(seed);
+        Game freshClosed = TestFixtures.surgeFixture(seed);
         GamePanel closedPanel = new GamePanel(new GameController(freshClosed));
         walkToEntryChest(closedPanel);
         closedPanel.getPresentation().timeSeconds = 0.0;
@@ -523,7 +523,7 @@ public final class ChestVerification {
 
     private static void verifyRendererImmutability() {
         long seed = findSeedForEntryChestType(ChestType.EQUIPMENT);
-        Game game = Game.createFixedMapFixture(seed);
+        Game game = TestFixtures.surgeFixture(seed);
         GamePanel panel = new GamePanel(new GameController(game));
         walkToEntryChest(panel);
         Chest chest = game.getMap().getChestAt(5, 21);
@@ -552,7 +552,7 @@ public final class ChestVerification {
         long statusSeed = findSeedForEntryChestType(ChestType.STATUS);
 
         // 1. Neutral closed chest in 3D view + neutral context hint
-        Game equipGame = Game.createFixedMapFixture(equipSeed);
+        Game equipGame = TestFixtures.surgeFixture(equipSeed);
         equipGame.getPlayer().addItem(new Weapon("Iron Sword", 'W', 5));
         equipGame.getPlayer().equipWeapon((Weapon) equipGame.getPlayer().getInventory().get(0));
         GamePanel equipPanel = new GamePanel(new GameController(equipGame));
@@ -583,7 +583,7 @@ public final class ChestVerification {
         writePreview(equipPanel, outDir.resolve("07-inventory-rarity-gear-1440.png"), 1440, 900);
 
         // 3. Status chest mid-opening GREEN burst & 5. Status chest revealed cards
-        Game statusGame = Game.createFixedMapFixture(statusSeed);
+        Game statusGame = TestFixtures.surgeFixture(statusSeed);
         statusGame.getPlayer().takeDamage(6);
         statusGame.getPlayer().spendMana(3);
         GamePanel statusPanel = new GamePanel(new GameController(statusGame));
@@ -616,7 +616,7 @@ public final class ChestVerification {
 
     private static long findSeedForEntryChestType(ChestType target) {
         for (long seed = 1; seed <= 10_000; seed++) {
-            Game g = Game.createFixedMapFixture(seed);
+            Game g = TestFixtures.surgeFixture(seed);
             g.handleCommand("D");
             g.handleCommand("W");
             g.handleCommand("W");
@@ -630,7 +630,7 @@ public final class ChestVerification {
 
     private static long findSeedForEntryChestTypeWithRarity(ChestType target, RewardRarity rarity) {
         for (long seed = 1; seed <= 25_000; seed++) {
-            Game g = Game.createFixedMapFixture(seed);
+            Game g = TestFixtures.surgeFixture(seed);
             g.handleCommand("D");
             g.handleCommand("W");
             g.handleCommand("W");

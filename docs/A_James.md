@@ -1,3 +1,4 @@
+> สถานะ 6 ธันวาคม 2026: รักษาการแบ่งงาน/branch ของทีมตามบันทึกนี้ งานขยายล่าสุดแยกใน codex/endless-progression; audio ของเพื่อนอยู่ feat/dark-fantasy-audio ยังไม่รวม main รายการกติกา/คลัง/ชั้นล่าสุดให้อ้าง [GAME_DESIGN](GAME_DESIGN.md) และ [TEAM_WORKFLOW](TEAM_WORKFLOW.md)
 # James — โลกเกม ภาพ และการรวมระบบ
 
 ความรับผิดชอบของ A (James) ในรุ่น **Swing v2 — Floor 1: The Sunken Ward**; สถานะด้านล่างระบุว่าระบบมีอยู่ใน repository แล้ว **ไม่ใช่การระบุว่า James เป็นผู้เขียนโค้ดที่พัฒนาผ่าน Antigravity/Codex**
@@ -11,7 +12,7 @@
 | ปุ่มและหน้าต่าง | `src/dungeon/swing/SwingMain.java`, `GameWindow.java`, `GamePanel.java`, `GameController.java`, `ReviewScenarioLauncherMain.java` |
 | จังหวะภาพ | `ActionOutcome.java`, `GameAnimator.java`, `Presentation.java`, `RewardUiState.java`, `MessageFeed.java` |
 | ภาพ ASCII / UI | `SceneRenderer.java`, `AsciiArt.java`, `ScenePalette.java`, `WallTorch.java`, `OverlayRenderer.java`, `RewardOverlayRenderer.java`, `UiTheme.java` |
-| รวมงาน / แพ็ก / ทดสอบ | `Build.ps1`, `launcher/`, `.github/workflows/verify.yml`, `test/SwingVerification.java`, `test/MonsterVisualVerifier.java`, `test/EnemyTurnVerification.java`, `test/DungeonGenerationVerification.java`, `test/FinalIntegrationVerification.java` |
+| รวมงาน / แพ็ก / ทดสอบ | `Build.ps1`, `scripts/launch/`, `.github/workflows/verify.yml`, `test/SwingVerification.java`, `test/MonsterVisualVerifier.java`, `test/EnemyTurnVerification.java`, `test/DungeonGenerationVerification.java`, `test/FinalIntegrationVerification.java` |
 
 Core กติกาและเทิร์นโลกอยู่ใน `dungeon` ส่วน renderer และ `GameAnimator` อ่านผลเพื่อแสดงภาพเท่านั้น ห้ามหัก HP/Mana หรือแจกรางวัลซ้ำจาก `Timer` การเปลี่ยน API ที่เกี่ยวกับ `Player`/`Item`/`Reward`/`Skill` ต้องประสานกับ Jezz และอัปเดต `PROJECT_PLAN.md`
 

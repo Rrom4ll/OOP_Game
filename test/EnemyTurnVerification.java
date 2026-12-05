@@ -111,7 +111,7 @@ public final class EnemyTurnVerification {
         DungeonMap hallMap = DungeonMap.createScenarioMap(
                 hallLayout, 14, 2, List.of(midDoor), List.of(pursuer), List.of());
         Game g = Game.createTestScenario(42L, hallMap, 4, 2, Direction.EAST,
-                RewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY, EnemyAiConfig.DEFAULT);
+                RewardConfig.DEFAULT, TestFixtures.SURGE, EnemyAiConfig.DEFAULT);
         Player p = g.getPlayer();
         p.addItem(new KeyItem("Copper Key", 'k', "copper", "Copper Door"));
 
@@ -161,7 +161,7 @@ public final class EnemyTurnVerification {
         DungeonMap leashMap = DungeonMap.createScenarioMap(
                 leashLayout, 16, 1, List.of(), List.of(runner), List.of());
         Game lg = Game.createTestScenario(77L, leashMap, 5, 1, Direction.EAST,
-                RewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY, EnemyAiConfig.DEFAULT);
+                RewardConfig.DEFAULT, TestFixtures.SURGE, EnemyAiConfig.DEFAULT);
         Player lp = lg.getPlayer();
 
         // Start at x=5, runner at x=10 -> dist 5 > 4 -> does NOT detect!
@@ -218,7 +218,7 @@ public final class EnemyTurnVerification {
     // =========================================================================
 
     private static void verifyActionTurnCostsAndSkillLearningGuard() {
-        Game g = Game.createFixedMapFixture(101L);
+        Game g = TestFixtures.surgeFixture(101L);
         Player p = g.getPlayer();
         assertEquals(0, g.getWorldTurn(), "Starts at worldTurn 0");
 
@@ -347,7 +347,7 @@ public final class EnemyTurnVerification {
         DungeonMap laneMap = DungeonMap.createScenarioMap(
                 laneLayout, 9, 1, List.of(), List.of(gob), List.of());
         Game g = Game.createTestScenario(55L, laneMap, 2, 1, Direction.EAST,
-                RewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY, EnemyAiConfig.DEFAULT);
+                RewardConfig.DEFAULT, TestFixtures.SURGE, EnemyAiConfig.DEFAULT);
         Player p = g.getPlayer();
 
         // Turn 1: dist 4 -> Goblin moves 6 -> 5 (1st move)
@@ -429,7 +429,7 @@ public final class EnemyTurnVerification {
     // =========================================================================
 
     private static void verifyGuardsStationaryAndTelegraph() {
-        Game floor1 = Game.createFixedMapFixture(202L);
+        Game floor1 = TestFixtures.surgeFixture(202L);
         DungeonMap m = floor1.getMap();
         Enemy g4 = m.getEnemyById("goblin_4");
         Enemy g6 = m.getEnemyById("goblin_6");
@@ -454,7 +454,7 @@ public final class EnemyTurnVerification {
         DungeonMap guardMap = DungeonMap.createScenarioMap(
                 guardRoom, 7, 2, List.of(), List.of(guard), List.of());
         Game g = Game.createTestScenario(303L, guardMap, 2, 2, Direction.EAST,
-                RewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY, EnemyAiConfig.DEFAULT);
+                RewardConfig.DEFAULT, TestFixtures.SURGE, EnemyAiConfig.DEFAULT);
         Player p = g.getPlayer();
 
         // At dist 3 -> Guard alerts but NEVER translates!
@@ -524,7 +524,7 @@ public final class EnemyTurnVerification {
         DungeonMap splitMap = DungeonMap.createScenarioMap(
                 splitLayout, 13, 2, List.of(), List.of(leftGob, rightGob), List.of());
         Game sg = Game.createTestScenario(111L, splitMap, 5, 1, Direction.WEST,
-                RewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY, EnemyAiConfig.DEFAULT);
+                RewardConfig.DEFAULT, TestFixtures.SURGE, EnemyAiConfig.DEFAULT);
         sg.handleCommand("A"); // leftGob sees player at (5,1) and moves 3->4; rightGob behind wall stays IDLE!
         assertTrue(leftGob.isAlerted() && leftGob.getX() == 4, "Left pursuer alerted and moved");
         assertFalse(rightGob.isAlerted() || rightGob.hasLastSeen(), "Right pursuer kept completely isolated state");
@@ -545,7 +545,7 @@ public final class EnemyTurnVerification {
         DungeonMap m = DungeonMap.createScenarioMap(
                 roomLayout, 9, 2, List.of(), List.of(g1, g2, g3), List.of());
         Game g = Game.createTestScenario(seed, m, 5, 2, Direction.EAST,
-                RewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY, EnemyAiConfig.DEFAULT);
+                RewardConfig.DEFAULT, TestFixtures.SURGE, EnemyAiConfig.DEFAULT);
         List<String> trace = new ArrayList<>();
         String[] cmds = {"A", "D", "A", "D", "A"};
         for (String cmd : cmds) {
@@ -593,7 +593,7 @@ public final class EnemyTurnVerification {
         DungeonMap mapA = DungeonMap.createScenarioMap(
                 arena, 5, 3, List.of(), List.of(gobA, gobB), List.of());
         Game gA = Game.createTestScenario(501L, mapA, 3, 2, Direction.NORTH,
-                RewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY, EnemyAiConfig.DEFAULT);
+                RewardConfig.DEFAULT, TestFixtures.SURGE, EnemyAiConfig.DEFAULT);
 
         // Turn 1 (turn D then A? No, just equip/turn so gobB is wound up while player faces NORTH at gobA):
         gA.getPlayer().addItem(new Weapon("Iron Sword", 'W', 5));
@@ -626,7 +626,7 @@ public final class EnemyTurnVerification {
         DungeonMap mapB = DungeonMap.createScenarioMap(
                 arena, 5, 3, List.of(), List.of(gobA2, gobB2), List.of());
         Game gB = Game.createTestScenario(502L, mapB, 3, 2, Direction.NORTH,
-                RewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY, EnemyAiConfig.DEFAULT);
+                RewardConfig.DEFAULT, TestFixtures.SURGE, EnemyAiConfig.DEFAULT);
         gB.getPlayer().addItem(new Weapon("Iron Sword", 'W', 5));
         runCommands(gB, "I", "1", "0"); // gobB2 enters WINDUP
         gB.getPlayer().takeDamage(16); // player at 4 HP
@@ -646,7 +646,7 @@ public final class EnemyTurnVerification {
         DungeonMap mapC = DungeonMap.createScenarioMap(
                 arena, 5, 3, List.of(), List.of(chestGob), List.of(nearChest));
         Game gC = Game.createTestScenario(503L, mapC, 3, 2, Direction.EAST,
-                RewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY, EnemyAiConfig.DEFAULT);
+                RewardConfig.DEFAULT, TestFixtures.SURGE, EnemyAiConfig.DEFAULT);
         // Prime chestGob into WINDUP via 1 turn before opening chest:
         gC.getPlayer().addItem(new Weapon("Iron Sword", 'W', 5));
         runCommands(gC, "I", "1", "0"); // worldTurn = 1, chestGob is now WINDING UP!
@@ -694,7 +694,7 @@ public final class EnemyTurnVerification {
         DungeonMap chaseMap = DungeonMap.createScenarioMap(
                 chaseHall, 9, 2, List.of(), List.of(pursuer), List.of());
         Game chaseGame = Game.createTestScenario(701L, chaseMap, 2, 2, Direction.EAST,
-                RewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY, EnemyAiConfig.DEFAULT);
+                RewardConfig.DEFAULT, TestFixtures.SURGE, EnemyAiConfig.DEFAULT);
         GamePanel chasePanel = new GamePanel(new GameController(chaseGame));
         GameController chaseCtrl = chasePanel.getController();
         GameAnimator chaseAnim = chaseCtrl.getAnimator();
@@ -786,7 +786,7 @@ public final class EnemyTurnVerification {
         tapKey(chasePanel, KeyEvent.VK_ESCAPE);
 
         // 7B. Export 03-guard-stationary-post-1440.png (Floor 1 Goblin 4 [Guard] behind unlocked Silver Door!)
-        Game guardPreviewGame = Game.createFixedMapFixture(702L);
+        Game guardPreviewGame = TestFixtures.surgeFixture(702L);
         guardPreviewGame.getPlayer().addItem(new Weapon("Iron Sword", 'W', 5));
         guardPreviewGame.getPlayer().equipWeapon((Weapon) guardPreviewGame.getPlayer().getInventory().get(0));
         guardPreviewGame.getMap().getDoorAt(23, 15).unlock();
@@ -812,7 +812,7 @@ public final class EnemyTurnVerification {
         DungeonMap multiMap = DungeonMap.createScenarioMap(
                 multiRoom, 9, 2, List.of(), List.of(m1, m2), List.of());
         Game multiGame = Game.createTestScenario(703L, multiMap, 3, 2, Direction.EAST,
-                RewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY, EnemyAiConfig.DEFAULT);
+                RewardConfig.DEFAULT, TestFixtures.SURGE, EnemyAiConfig.DEFAULT);
         GamePanel multiPanel = new GamePanel(new GameController(multiGame));
         // Step forward (3,2 -> 4,2): m1 (5,2) winds up adjacent, m2 (6,3) steps (6,3 -> 6,2 or 5,3)!
         fireKeyPress(multiPanel, KeyEvent.VK_W);
@@ -835,7 +835,7 @@ public final class EnemyTurnVerification {
         DungeonMap chMap = DungeonMap.createScenarioMap(
                 chestArena, 5, 3, List.of(), List.of(cg), List.of(ch));
         Game chGame = Game.createTestScenario(704L, chMap, 3, 2, Direction.EAST,
-                RewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY, EnemyAiConfig.DEFAULT);
+                RewardConfig.DEFAULT, TestFixtures.SURGE, EnemyAiConfig.DEFAULT);
         GamePanel chPanel = new GamePanel(new GameController(chGame));
         GameController chCtrl = chPanel.getController();
         // Prime guard windup via equip turn
@@ -863,7 +863,7 @@ public final class EnemyTurnVerification {
         assertEquals(GameAnimator.Phase.IDLE, chCtrl.getAnimator().getPhase(), "Post-chest animation finished");
 
         // 7E. Restart resets worldTurn, AI state, and enemy positions cleanly
-        GamePanel resetPanel = new GamePanel(new GameController(Game.createFixedMapFixture(705L)));
+        GamePanel resetPanel = new GamePanel(new GameController(TestFixtures.surgeFixture(705L)));
         tapKey(resetPanel, KeyEvent.VK_D);
         tapKey(resetPanel, KeyEvent.VK_A);
         assertEquals(2, resetPanel.getGame().getWorldTurn(), "Advanced 2 world turns before restart");

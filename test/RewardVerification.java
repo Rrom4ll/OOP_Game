@@ -91,12 +91,12 @@ public final class RewardVerification {
         assertEquals(0, cfg.getAutoLevelHpRefill(), "Provisional auto HP refill +0");
         assertEquals(0, cfg.getAutoLevelManaRefill(), "Provisional auto Mana refill +0");
         assertEquals(3, cfg.getOfferCardCount(), "Offer size 3");
-        assertEquals(65, cfg.getRarityWeight(RewardRarity.NORMAL), "Normal weight 65");
-        assertEquals(25, cfg.getRarityWeight(RewardRarity.RARE), "Rare weight 25");
-        assertEquals(8, cfg.getRarityWeight(RewardRarity.EPIC), "Epic weight 8");
-        assertEquals(2, cfg.getRarityWeight(RewardRarity.LEGENDARY), "Legendary weight 2");
+        assertEquals(9000, cfg.getRarityWeight(RewardRarity.NORMAL), "Normal weight 65");
+        assertEquals(900, cfg.getRarityWeight(RewardRarity.RARE), "Rare weight 25");
+        assertEquals(90, cfg.getRarityWeight(RewardRarity.EPIC), "Epic weight 8");
+        assertEquals(10, cfg.getRarityWeight(RewardRarity.LEGENDARY), "Legendary weight 2");
 
-        Game game = Game.createFixedMapFixture(101L);
+        Game game = TestFixtures.surgeFixture(101L);
         Player p = game.getPlayer();
         p.takeDamage(6); // HP 14/20
         p.spendMana(4);  // Mana 6/10
@@ -113,7 +113,7 @@ public final class RewardVerification {
 
         // Verify BASE_ATK and BASE_DEF persist separately from equipped weapon/armor
         long atkSeed = findSeedWithStatCard(StatusStatType.BASE_ATK, false, false);
-        Game atkGame = Game.createFixedMapFixture(atkSeed);
+        Game atkGame = TestFixtures.surgeFixture(atkSeed);
         Player ap = atkGame.getPlayer();
         Weapon sword = new Weapon("Iron Sword", 'W', 5);
         ap.equipWeapon(sword);
@@ -135,7 +135,7 @@ public final class RewardVerification {
         assertEquals(2 + atkBoost, ap.getAttack(), "Unequipping weapon preserves permanent base ATK boost");
 
         long defSeed = findSeedWithStatCard(StatusStatType.BASE_DEF, false, false);
-        Game defGame = Game.createFixedMapFixture(defSeed);
+        Game defGame = TestFixtures.surgeFixture(defSeed);
         Player dp = defGame.getPlayer();
         Armor armor = new Armor("Leather Armor", 'A', 2);
         dp.equipArmor(armor);
@@ -154,7 +154,7 @@ public final class RewardVerification {
 
         // Verify Max HP & Max Mana cards do NOT auto-heal current HP or Mana
         long maxHpSeed = findSeedWithStatCard(StatusStatType.MAX_HP, true, false);
-        Game maxHpGame = Game.createFixedMapFixture(maxHpSeed);
+        Game maxHpGame = TestFixtures.surgeFixture(maxHpSeed);
         Player hpP = maxHpGame.getPlayer();
         hpP.takeDamage(5); // 15/20
         maxHpGame.grantExp(10); // 15/21
@@ -166,7 +166,7 @@ public final class RewardVerification {
         assertEquals(15, hpP.getHp(), "Max HP card does NOT auto-heal current HP");
 
         long maxManaSeed = findSeedWithStatCard(StatusStatType.MAX_MANA, false, true);
-        Game maxManaGame = Game.createFixedMapFixture(maxManaSeed);
+        Game maxManaGame = TestFixtures.surgeFixture(maxManaSeed);
         Player mpP = maxManaGame.getPlayer();
         mpP.spendMana(4); // 6/10
         maxManaGame.grantExp(10); // 6/11
@@ -183,13 +183,13 @@ public final class RewardVerification {
     // =========================================================================
 
     private static void verifyCatalogFilteringAndNoInfiniteLoop() {
-        assertEquals(7, RewardCatalog.getStatusDefinitions().size(), "Exactly 7 status definitions");
-        assertEquals(2, RewardCatalog.getDefinitions(RewardCategory.EQUIPMENT).size(),
+        assertEquals(8, RewardCatalog.getStatusDefinitions().size(), "Seven status definitions plus skill slot card");
+        assertEquals(8, RewardCatalog.getDefinitions(RewardCategory.EQUIPMENT).size(),
                 "Equipment reward pool uses ONLY existing Iron Sword and Leather Armor");
-        assertEquals(1, RewardCatalog.getDefinitions(RewardCategory.SKILL).size(),
-                "Skill reward pool uses ONLY existing Surge");
-        assertTrue(SkillCatalog.getChestExclusiveSkills().isEmpty(), "Chest-exclusive skill pool stays empty");
-        assertEquals(1, SkillCatalog.getAll().size(), "SkillCatalog stays existing Surge only");
+        assertEquals(6, RewardCatalog.getDefinitions(RewardCategory.SKILL).size(),
+                "Skill reward pool mirrors approved catalog");
+        assertEquals(2, SkillCatalog.getChestExclusiveSkills().size(), "Chest-exclusive pool has two skills");
+        assertEquals(6, SkillCatalog.getAll().size(), "SkillCatalog has six definitions");
         assertEquals("surge", SkillCatalog.getAll().get(0).getId(), "Only Surge in SkillCatalog");
 
         // Verify provisional rarity values across all 7 definitions
@@ -219,7 +219,7 @@ public final class RewardVerification {
         for (long seed = 1; seed <= 50; seed++) {
             RewardOffer offer = generator.generateOffer(RewardSource.LEVEL_UP, 2, fullPlayer, new Random(seed));
             assertEquals(3, offer.getCardCount(), "Offer has 3 cards");
-            Game probe = Game.createFixedMapFixture(seed);
+            Game probe = TestFixtures.surgeFixture(seed);
             probe.grantExp(10); // full HP=20/21 -> wait: after auto +1 MaxHP, 20 < 21 so Heal HP IS eligible!
             // Check direct generator with fullPlayer (20/20 HP, 10/10 Mana):
             // Use custom Game with autoMaxHp=0, autoMaxMana=0 to test strict full-HP/full-Mana filtering!
@@ -229,7 +229,7 @@ public final class RewardVerification {
         // Strict full HP & full Mana check using 0 auto-max config so HP==MaxHP and Mana==MaxMana at offer time
         RewardConfig zeroMaxGrowth = new RewardConfig(0, 0, 1, 0, 0, 0, 3, 200, RewardConfig.defaultRarityWeights());
         for (long seed = 1; seed <= 40; seed++) {
-            Game g = Game.createFixedMapFixture(seed, zeroMaxGrowth);
+            Game g = TestFixtures.surgeFixture(seed, zeroMaxGrowth);
             g.grantExp(10);
             RewardOffer offer = g.getActiveRewardOffer();
             Set<String> seenIds = new HashSet<>();
@@ -272,8 +272,8 @@ public final class RewardVerification {
 
     private static void verifySeededDeterminismNoRerollAndHiddenRevealGuards() {
         long seed = 424242L;
-        Game gA = Game.createFixedMapFixture(seed);
-        Game gB = Game.createFixedMapFixture(seed);
+        Game gA = TestFixtures.surgeFixture(seed);
+        Game gB = TestFixtures.surgeFixture(seed);
         gA.grantExp(10);
         gB.grantExp(10);
 
@@ -383,7 +383,7 @@ public final class RewardVerification {
     // =========================================================================
 
     private static void verifyQueuedMultiLevelRewardsAndGameOverPriority() {
-        Game g = Game.createFixedMapFixture(777L);
+        Game g = TestFixtures.surgeFixture(777L);
         // 10 (Lv2) + 15 (Lv3) = 25 EXP -> 30 EXP grants 2 levels with 5 EXP remainder!
         int gained = g.grantExp(30);
         assertEquals(2, gained, "30 EXP grants 2 levels at once");
@@ -417,7 +417,7 @@ public final class RewardVerification {
         assertEquals(GameMode.EXPLORE, g.getMode(), "Returned to EXPLORE after queue drained");
 
         // Game Over priority over queued rewards
-        Game dying = Game.createFixedMapFixture(888L);
+        Game dying = TestFixtures.surgeFixture(888L);
         dying.grantExp(30); // 2 queued rewards
         assertEquals(2, dying.getPendingRewardCount(), "2 rewards queued prior to lethal damage");
         dying.getPlayer().takeDamage(999);
@@ -438,7 +438,7 @@ public final class RewardVerification {
     private static void verifyFractionalExpCarryFutureOnlyAndCap() {
         // Find a seed that offers a NORMAL (+10%) EXP_BONUS card at Level 2
         long expSeed = findSeedWithExactCard(StatusStatType.EXP_BONUS, RewardRarity.NORMAL);
-        Game g = Game.createFixedMapFixture(expSeed);
+        Game g = TestFixtures.surgeFixture(expSeed);
         Player p = g.getPlayer();
 
         // Grant 14 EXP -> reaches Level 2 with 4 EXP already accumulated!
@@ -474,7 +474,7 @@ public final class RewardVerification {
         // Safety cap check: configurable cap = 15% prevents exceeding 115% and filters future EXP cards
         RewardConfig cappedCfg = new RewardConfig(1, 1, 1, 0, 0, 0, 3, 15, RewardConfig.defaultRarityWeights());
         long capSeed = findSeedWithStatCardForConfig(StatusStatType.EXP_BONUS, cappedCfg);
-        Game capGame = Game.createFixedMapFixture(capSeed, cappedCfg);
+        Game capGame = TestFixtures.surgeFixture(capSeed, cappedCfg);
         capGame.grantExp(10);
         int expSlot = revealAllAndFindStatSlot(capGame, StatusStatType.EXP_BONUS);
         capGame.handleCommand("SELECT " + (expSlot + 1));
@@ -484,7 +484,7 @@ public final class RewardVerification {
         // Force to exact cap (15%) via second offer if first was 10%
         if (capGame.getPlayer().getExpBonusPercent() < 15) {
             long secondSeed = findSeedWithStatCardForConfig(StatusStatType.EXP_BONUS, cappedCfg);
-            Game capGame2 = Game.createFixedMapFixture(secondSeed, cappedCfg);
+            Game capGame2 = TestFixtures.surgeFixture(secondSeed, cappedCfg);
             capGame2.grantExp(10);
             int s2 = revealAllAndFindStatSlot(capGame2, StatusStatType.EXP_BONUS);
             capGame2.handleCommand("SELECT " + (s2 + 1));
@@ -504,7 +504,7 @@ public final class RewardVerification {
 
     private static void verifyRestartClearsEverything() {
         long seed = findSeedWithExactCard(StatusStatType.EXP_BONUS, RewardRarity.NORMAL);
-        GamePanel panel = new GamePanel(new GameController(Game.createFixedMapFixture(seed)));
+        GamePanel panel = new GamePanel(new GameController(TestFixtures.surgeFixture(seed)));
         GameController ctrl = panel.getController();
         Game game = ctrl.getGame();
 
@@ -547,7 +547,7 @@ public final class RewardVerification {
     // =========================================================================
 
     private static void verifyCombatAnimationBeforeRewardAndSwingKeyboardMouseFlow() {
-        Game game = Game.createFixedMapFixture(1337L);
+        Game game = TestFixtures.surgeFixture(1337L);
         Player p = game.getPlayer();
         p.equipWeapon(new Weapon("Iron Sword", 'W', 5));
         p.gainExp(5); // 5/10 EXP
@@ -658,7 +658,7 @@ public final class RewardVerification {
 
     private static void verifyRendererImmutabilityAndNoHiddenRarityLeak() {
         long legSeed = findSeedContainingRarity(RewardRarity.LEGENDARY);
-        Game game = Game.createFixedMapFixture(legSeed);
+        Game game = TestFixtures.surgeFixture(legSeed);
         game.grantExp(10);
         GamePanel panel = new GamePanel(new GameController(game));
         GameController ctrl = panel.getController();
@@ -747,7 +747,7 @@ public final class RewardVerification {
     private static void exportHeadlessRewardPreviews(Path outDir) throws Exception {
         // Repeatable Scenario A: Real seed whose Level 2 offer rolls Normal + Rare + Epic together
         long nreSeed = findSeedWithRarities(EnumSet.of(RewardRarity.NORMAL, RewardRarity.RARE, RewardRarity.EPIC));
-        Game nreGame = Game.createFixedMapFixture(nreSeed);
+        Game nreGame = TestFixtures.surgeFixture(nreSeed);
         nreGame.getPlayer().takeDamage(6); // show realistic HP preview
         nreGame.getPlayer().spendMana(3);
         nreGame.grantExp(10);
@@ -783,7 +783,7 @@ public final class RewardVerification {
 
         // Repeatable Scenario B: Real seed whose Level 2 offer includes Legendary + Rare/Epic/Normal
         long legSeed = findSeedContainingRarity(RewardRarity.LEGENDARY);
-        Game legGame = Game.createFixedMapFixture(legSeed);
+        Game legGame = TestFixtures.surgeFixture(legSeed);
         legGame.getPlayer().takeDamage(5);
         legGame.getPlayer().spendMana(4);
         legGame.grantExp(10);
@@ -811,7 +811,7 @@ public final class RewardVerification {
         writePreview(legPanel, outDir.resolve("06-selection-ready-1024.png"), 1024, 720);
 
         // 7. Queued multi-level offer (2 pending rewards showing QUEUE: 2 PENDING)
-        Game queueGame = Game.createFixedMapFixture(legSeed);
+        Game queueGame = TestFixtures.surgeFixture(legSeed);
         queueGame.grantExp(30); // Lv 1 -> Lv 3 (2 queued rewards)
         GamePanel queuePanel = new GamePanel(new GameController(queueGame));
         writePreview(queuePanel, outDir.resolve("07-queued-multi-level-1440.png"), 1440, 900);
@@ -823,7 +823,7 @@ public final class RewardVerification {
 
     private static long findSeedWithStatCard(StatusStatType type, boolean damageHp, boolean spendMana) {
         for (long seed = 1; seed <= 10_000; seed++) {
-            Game g = Game.createFixedMapFixture(seed);
+            Game g = TestFixtures.surgeFixture(seed);
             if (damageHp) g.getPlayer().takeDamage(5);
             if (spendMana) g.getPlayer().spendMana(4);
             g.grantExp(10);
@@ -836,7 +836,7 @@ public final class RewardVerification {
 
     private static long findSeedWithStatCardForConfig(StatusStatType type, RewardConfig config) {
         for (long seed = 1; seed <= 10_000; seed++) {
-            Game g = Game.createFixedMapFixture(seed, config);
+            Game g = TestFixtures.surgeFixture(seed, config);
             g.grantExp(10);
             if (offerContainsStat(g, type)) {
                 return seed;
@@ -847,7 +847,7 @@ public final class RewardVerification {
 
     private static long findSeedWithExactCard(StatusStatType type, RewardRarity rarity) {
         for (long seed = 1; seed <= 25_000; seed++) {
-            Game g = Game.createFixedMapFixture(seed);
+            Game g = TestFixtures.surgeFixture(seed);
             g.grantExp(10);
             RewardOffer offer = g.getActiveRewardOffer();
             for (int i = 0; i < offer.getCardCount(); i++) {
@@ -865,7 +865,7 @@ public final class RewardVerification {
 
     private static long findSeedContainingRarity(RewardRarity target) {
         for (long seed = 1; seed <= 25_000; seed++) {
-            Game g = Game.createFixedMapFixture(seed);
+            Game g = TestFixtures.surgeFixture(seed);
             g.grantExp(10);
             RewardOffer offer = g.getActiveRewardOffer();
             for (int i = 0; i < offer.getCardCount(); i++) {
@@ -881,7 +881,7 @@ public final class RewardVerification {
 
     private static long findSeedWithRarities(Set<RewardRarity> required) {
         for (long seed = 1; seed <= 50_000; seed++) {
-            Game g = Game.createFixedMapFixture(seed);
+            Game g = TestFixtures.surgeFixture(seed);
             g.grantExp(10);
             RewardOffer offer = g.getActiveRewardOffer();
             EnumSet<RewardRarity> found = EnumSet.noneOf(RewardRarity.class);

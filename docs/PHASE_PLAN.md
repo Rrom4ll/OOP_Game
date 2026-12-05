@@ -1,3 +1,4 @@
+> อัปเดต 6 ธันวาคม 2026: เอกสารนี้บันทึกข้อเสนอ/เฟส P7 ในอดีต ไม่ใช่ spec ล่าสุด ข้อ Surge-only, จบด่าน F1, rarity 65/25/8/2 และ Rare guarantee ถูกแทนโดย [กติกาปัจจุบัน](GAME_DESIGN.md), [แผน Endless](ENDLESS_PLAN.md) และ [Checklist](CHECKLIST.md) ผู้ใช้อนุมัติให้ทำต่อเนื่อง ไม่ต้องรอ manual gate เดิม แต่ต้องไม่อ้างว่าเล่นด้วยมือผ่านแล้ว
 # แผนเฟส 0–7 และผลจริง — OOP_Game
 
 อัปเดต 5 ธันวาคม 2026 สถานะล่าสุดดู [EXECUTION_STATUS.md](EXECUTION_STATUS.md) กติกาปัจจุบันดู [GAME_DESIGN.md](GAME_DESIGN.md) คู่มือเพิ่มเนื้อหาดู [ADDING_CONTENT.md](ADDING_CONTENT.md)

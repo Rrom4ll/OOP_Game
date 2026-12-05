@@ -368,7 +368,7 @@ public final class GamePanel extends JPanel {
 
         // Top-left: Floor label + zone name (restrained plain pixel text, no badge box)
         g2.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
-        String floorStr = "FLOOR 1";
+        String floorStr = "FLOOR " + game.getFloorNumber();
         FontMetrics flFm = g2.getFontMetrics();
         int topBaseline = (TOP_BAR_HEIGHT - flFm.getHeight()) / 2 + flFm.getAscent();
         g2.setColor(UiTheme.ACCENT_GOLD);
@@ -578,6 +578,12 @@ public final class GamePanel extends JPanel {
         g2.setColor((hp <= maxHp * 0.3) ? UiTheme.ACCENT_RED : UiTheme.TEXT_PRIMARY);
         int hpNumX = hpX + UiTheme.textWidth(hpFm, "HP") + 10;
         UiTheme.drawText(g2, hpNumbers, hpNumX, y0 + 27);
+        String condition = p.getPoisonTurns() > 0 ? " POISON " + p.getPoisonTurns()
+                : p.getBracePower() > 0 ? " BRACE " + p.getBracePower() : "";
+        if (!condition.isEmpty()) {
+            g2.setColor(p.getPoisonTurns() > 0 ? UiTheme.ACCENT_GREEN : UiTheme.ACCENT_CYAN);
+            UiTheme.drawText(g2, condition, hpNumX + UiTheme.textWidth(hpFm, hpNumbers) + 6, y0 + 27);
+        }
 
         String deltaLabel = animator.getHpDeltaLabel();
         if (deltaLabel != null && animator.getHpDeltaOpacity() > 0.02) {

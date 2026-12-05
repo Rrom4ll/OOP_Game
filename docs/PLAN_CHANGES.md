@@ -1,3 +1,17 @@
+# เปลี่ยนแผน 6 ธันวาคม 2026 — ใช้งานจริงใน branch ใหม่
+
+ดู [กติกาปัจจุบัน](GAME_DESIGN.md) และ [ผลตรวจ](EXECUTION_STATUS.md) ข้อความลงวันที่ก่อนหน้านี้ด้านล่างเป็นประวัติ
+
+- จากจบ F1 → endless descent จนตาย; F1 ไม่มีกุญแจ/ล็อก แล้วเพิ่ม prefix ตามชั้น ไม่สร้าง key ชนิดใหม่
+- ผู้ใช้ยืนยัน **ดองหีบได้** → rarity ใช้เลเวลตอนเปิด ไม่มี entry-level snapshot หรือบทลงโทษการดอง
+- แก้ rare inflation จากการ reroll ให้การ์ดไม่ซ้ำ → rarity สุ่มหนึ่งครั้งต่อใบ ใช้ level curve ที่ Normal ยังเป็นส่วนใหญ่; ยกเลิก default risk Rare guarantee
+- จากไม่จำกัดการใช้สกิล → Learned แยก Equipped เริ่ม 1 ช่อง เพิ่มผ่านการ์ดทีละช่อง สูงสุด 4
+- แทนข้อจำกัด Surge-only เดิมด้วย pool ที่ตกลง: 4 regular + 2 chest-exclusive, อุปกรณ์ 8, consumables และ enemy roles; iLv แยก rarity
+- แยก scripts/build, launch, test, playtest คง root wrapper และ flat portable packet
+- แยก branch/worktree ไม่ทับ main และไม่รวม audio branch ของเพื่อน ปรับ shared Swing files เฉพาะจุด
+- เอกสาร P7 ที่ถูกแทนเก็บเป็นประวัติใน docs/history ไม่ใช้เป็น spec ปัจจุบัน ผล user playtest ยังไม่ถือว่าผ่าน
+
+---
 # ประวัติการเปลี่ยนแผนและการขยายระบบ (Terminal → Swing v2 Roguelike)
 
 อัปเดต 5 ธันวาคม 2026 — สรุปการตัดสินใจสำคัญจากรุ่นต้นแบบจนถึงรุ่นส่งมอบ Floor 1 ครบ Phases 0–7

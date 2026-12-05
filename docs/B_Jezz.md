@@ -1,3 +1,4 @@
+> สถานะ 6 ธันวาคม 2026: รักษาการแบ่งงาน/branch ของทีมตามบันทึกนี้ งานขยายล่าสุดแยกใน codex/endless-progression; audio ของเพื่อนอยู่ feat/dark-fantasy-audio ยังไม่รวม main รายการกติกา/คลัง/ชั้นล่าสุดให้อ้าง [GAME_DESIGN](GAME_DESIGN.md) และ [TEAM_WORKFLOW](TEAM_WORKFLOW.md)
 # Jezz — ตัวละคร ไอเทม สกิล และระบบรางวัล/การต่อสู้
 
 ความรับผิดชอบของ B (Jezz) ในรุ่น **Swing v2 — Floor 1: The Sunken Ward**; สถานะด้านล่างระบุว่าระบบมีอยู่ใน repository แล้ว **ไม่ใช่การระบุว่า Jezz เป็นผู้เขียนโค้ดที่พัฒนาผ่าน Antigravity/Codex**

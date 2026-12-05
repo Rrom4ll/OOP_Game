@@ -117,7 +117,7 @@ public final class OverlayRenderer {
         DungeonMap map = game.getMap();
 
         // Floor title only (24px bold Pixelify Sans, fits cleanly at 1024x720+)
-        String title = "FLOOR 1 - THE SUNKEN WARD";
+        String title = "FLOOR " + game.getFloorNumber() + " - THE SUNKEN WARD";
         g2.setFont(UiTheme.FONT_PIXEL_TITLE);
         FontMetrics tfm = g2.getFontMetrics();
         int titleY = 50;
@@ -587,6 +587,19 @@ public final class OverlayRenderer {
         UiTheme.drawText(g2, "ATK " + attack + "    DEF " + player.getDefense(), stats.x + 20, stats.y + 32);
         g2.setColor(UiTheme.TEXT_SECONDARY);
         UiTheme.drawText(g2, "WP " + animator.getDisplayedWishdomPoints(player), stats.x + 20, stats.y + 62);
+        String slotText = "Slots " + player.getEquippedSkillIds().size() + "/" + player.getSkillCapacity();
+        UiTheme.drawText(g2, slotText, stats.x + stats.width / 2, stats.y + 30);
+        int slotWidth = (stats.width / 2 - 20) / player.getSkillCapacity();
+        for (int i = 0; i < player.getSkillCapacity(); i++) {
+            final int slot = i;
+            String label = "[" + (i + 1) + "] " + (i < player.getEquippedSkillIds().size()
+                    ? player.findSkillById(player.getEquippedSkillIds().get(i)).getName() : "Empty");
+            Rectangle target = new Rectangle(stats.x + stats.width / 2 + i * slotWidth, stats.y + 40, slotWidth - 4, 30);
+            g2.setFont(UiTheme.FONT_PIXEL_SMALL);
+            g2.setColor(UiTheme.ACCENT_CYAN);
+            drawClippedString(g2, label, target.x + 2, target.y + 21, target.width - 4);
+            hits.add(new HitRegion(target, () -> controller.equipSelectedSkill(slot), null));
+        }
         int barGap = 24;
         int barW = (stats.width - 40 - barGap) / 2;
         paintSkillResourceBar(g2, stats.x + 20, stats.y + 94, barW, "HP",
@@ -639,16 +652,22 @@ public final class OverlayRenderer {
                 textY += 24;
             }
 
-            boolean inUse = learned && player.getPendingAttackBonus() > 0;
+            boolean equipped = player.isSkillEquipped(selected);
+            boolean inUse = learned && (!(selected instanceof dungeon.TacticalSkill) && player.getPendingAttackBonus() > 0
+                    || selected == dungeon.SkillCatalog.BRACE && player.getBracePower() > 0);
             boolean threatBlocked = !learned && controller.getGame().isInClosePursuitOrAdjacentThreat();
-            boolean affordable = learned ? player.getMana() >= selected.getManaCost()
+            boolean affordable = learned ? player.getMana() >= player.getSkillManaCost(selected)
                     : player.getWishdomPoints() >= selected.getWpCost();
-            boolean enabled = !inUse && !threatBlocked && affordable && !animator.isInputLocked();
+            boolean enabled = (!learned || equipped) && !inUse && !threatBlocked && affordable && !animator.isInputLocked();
             String cost = learned
-                    ? selected.getManaCost() + " Mana  |  +" + player.getSkillPowerDisplay(selected) + " ATK"
+                    ? player.getSkillManaCost(selected) + " Mana  |  +" + player.getSkillPowerDisplay(selected) + " " + selected.getPowerLabel()
                     : selected.getWpCost() + " WP";
             String action = inUse ? "In Use" : (threatBlocked ? "Threat nearby" : (learned ? "Use" : "Unlock"));
-            if (!inUse && !threatBlocked && !affordable) action = learned ? "Not enough Mana" : "Not enough WP";
+            if (learned && !equipped) action = "Choose slot above [1-4]";
+            if (learned && player.getSkillCooldown(selected, controller.getGame().getWorldTurn()) > 0) {
+                action = "Cooldown " + player.getSkillCooldown(selected, controller.getGame().getWorldTurn()); enabled = false;
+            }
+            if (!inUse && !threatBlocked && !affordable && (!learned || equipped)) action = learned ? "Not enough Mana" : "Not enough WP";
             g2.setFont(UiTheme.FONT_PIXEL_BODY);
             g2.setColor(UiTheme.TEXT_SECONDARY);
             UiTheme.drawText(g2, cost, right.x + 20, right.y + right.height - 80);
@@ -712,7 +731,7 @@ public final class OverlayRenderer {
                 int y = area.y + headers[group] - scroll;
                 listG.setFont(UiTheme.FONT_PIXEL_BODY);
                 listG.setColor(UiTheme.TEXT_SECONDARY);
-                UiTheme.drawText(listG, group == 0 ? "Active" : "Locked", area.x, y + 20);
+                UiTheme.drawText(listG, group == 0 ? "Learned" : "Offered", area.x, y + 20);
                 if (counts[group] == 0) {
                     listG.setFont(UiTheme.FONT_PIXEL_SMALL);
                     listG.setColor(UiTheme.TEXT_MUTED);

@@ -8,21 +8,29 @@ package dungeon;
  */
 public final class EquipmentRewardCard extends RewardCard {
     private final ItemDefinition itemDefinition;
+    private final int itemLevel;
 
     public EquipmentRewardCard(ItemDefinition itemDefinition, RewardRarity rarity) {
+        this(itemDefinition, rarity, 1);
+    }
+    public EquipmentRewardCard(ItemDefinition itemDefinition, RewardRarity rarity, int itemLevel) {
         super(
                 itemDefinition.getId(),
                 itemDefinition.getName(),
                 itemDefinition.getDescription(),
                 RewardCategory.EQUIPMENT,
                 rarity != null ? rarity : RewardRarity.NORMAL,
-                itemDefinition.getPowerForRarity(rarity)
+                itemDefinition.getPower(rarity, itemLevel)
         );
         this.itemDefinition = itemDefinition;
+        this.itemLevel = itemLevel;
     }
 
     public ItemDefinition getItemDefinition() {
         return itemDefinition;
+    }
+    @Override public String getDescriptionForPlayer(Player player) {
+        return "iLv " + itemLevel + ". " + itemDefinition.getDescription();
     }
 
     public EquipmentSlot getSlot() {
@@ -79,7 +87,7 @@ public final class EquipmentRewardCard extends RewardCard {
         if (player == null || !player.isAlive()) {
             return "Cannot claim equipment while defeated.";
         }
-        Item created = itemDefinition.createItem(getRarity());
+        Item created = itemDefinition.createItem(getRarity(), itemLevel);
         player.addItem(created);
         return "Received [" + getRarity().getLabel() + "] " + created.getName()
                 + " (" + created.getSummary() + "). Open Inventory (I) to equip.";

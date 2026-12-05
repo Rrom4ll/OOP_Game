@@ -1,3 +1,4 @@
+> ส่วนเพิ่ม 6 ธันวาคม 2026: RoleAsciiArt เพิ่ม silhouette Archer/Brute/Venom Crawler/Mage พร้อม recoil/lunge pipeline เดิมและ mask ทึบบังผนัง มุมมอง/ขนาดมอนยังต่อเนื่อง; Skills มีช่อง 1–4 และ HUD แสดง POISON/BRACE เฉพาะขณะมีสถานะ ดูกติกาที่ [GAME_DESIGN](GAME_DESIGN.md)
 # แนวทางภาพและ UI — Swing v2 (Release)
 
 หน้าจอหลักคือ **Layout B: ฉากใหญ่ HUD น้อย** มุม First Person ASCII สี วาดด้วย Java2D ใน Swing รองรับหน้าต่างตั้งแต่ `1024×720` ถึง `1440×900+` ไม่เพิ่มแถบ debug หรือ tutorial clutter บน HUD ถาวร

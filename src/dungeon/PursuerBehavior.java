@@ -136,7 +136,7 @@ public final class PursuerBehavior implements EnemyBehavior {
         enemy.setIntent(EnemyIntent.ALERT);
 
         // Enforce slower movement cadence (at most 1 cell every moveIntervalTurns world turns).
-        if (!enemy.canMoveOnTurn(ctx.getWorldTurn(), cfg)) {
+        if (enemy.isRooted(ctx.getWorldTurn()) || !enemy.canMoveOnTurn(ctx.getWorldTurn(), cfg)) {
             return newlyAlerted ? alertEvent(enemy, player) : null;
         }
 

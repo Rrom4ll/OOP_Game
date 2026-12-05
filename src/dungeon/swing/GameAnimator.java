@@ -256,7 +256,7 @@ public final class GameAnimator {
         if (outcome == null) {
             return;
         }
-        if (outcome.type == ActionOutcome.Type.RESET) {
+        if (outcome.type == ActionOutcome.Type.RESET || outcome.type == ActionOutcome.Type.FLOOR_DESCENDED) {
             syncImmediately(game);
             return;
         }
@@ -300,6 +300,13 @@ public final class GameAnimator {
             case INVENTORY_ACTION:
             case REWARD_ACTION:
             case SKILL_ACTION:
+                if (outcome.command.equals("W") && outcome.worldTurnAdvanced) {
+                    setFloatingText("AXE READY", COLOR_GOLD, outcome.afterX, outcome.afterY);
+                }
+                if (outcome.skillActivated && outcome.usedSkill != null) {
+                    setFloatingText(outcome.usedSkill.getName().toUpperCase(java.util.Locale.ROOT), COLOR_GOLD,
+                            outcome.afterX, outcome.afterY);
+                }
                 if (outcome.hpHealed > 0) {
                     triggerHealFeedback(outcome.hpHealed);
                 }
@@ -703,7 +710,7 @@ public final class GameAnimator {
                                 + (activeOutcome.beforePendingAttackBonus == 0 ? 2 : 0))
                         : activeOutcome.afterMana;
                 setFloatingText(
-                        "-" + activeOutcome.enemyDamageDealt,
+                        (activeOutcome.usedSkill == null ? "" : activeOutcome.usedSkill.getName() + " ") + "-" + activeOutcome.enemyDamageDealt,
                         COLOR_DAMAGE,
                         activeOutcome.enemyX,
                         activeOutcome.enemyY

@@ -5,8 +5,8 @@ import java.util.List;
 /**
  * Central extensible catalog of equipment definitions.
  *
- * Production currently retains ONLY the existing Iron Sword and Leather Armor
- * (no invented weapons or armor). Rarity bonus modifiers are provisional
+ * Eight approved definitions combine depth-based item level with independent
+ * rarity and weapon/armor tradeoffs. Rarity bonus modifiers are provisional
  * configurable defaults, not final user-locked balance values.
  */
 public final class EquipmentCatalog {
@@ -33,9 +33,15 @@ public final class EquipmentCatalog {
             "Added to your Inventory. Equip manually to raise DEF."
     );
 
+    public static final ItemDefinition DAGGER = new ItemDefinition("equip_dagger", "Dagger", EquipmentSlot.WEAPON, 3, WeaponTrait.DAGGER, 0, "25% chance of double damage on basic attacks.");
+    public static final ItemDefinition SPEAR = new ItemDefinition("equip_spear", "Spear", EquipmentSlot.WEAPON, 4, WeaponTrait.SPEAR, 0, "W attacks up to two cells ahead through clear floor.");
+    public static final ItemDefinition AXE = new ItemDefinition("equip_axe", "Heavy Axe", EquipmentSlot.WEAPON, 8, WeaponTrait.HEAVY, 0, "W prepares a heavy strike; repeat W on the same target. Other actions cancel.");
+    public static final ItemDefinition STAFF = new ItemDefinition("equip_staff", "Ash Staff", EquipmentSlot.WEAPON, 2, WeaponTrait.FOCUS, 0, "Skill Mana costs reduced by 2, minimum 1.");
+    public static final ItemDefinition CLOTH = new ItemDefinition("equip_cloth", "Cloth Robe", EquipmentSlot.ARMOR, 0, WeaponTrait.STANDARD, -1, "No base DEF; skill Mana costs reduced by 1.");
+    public static final ItemDefinition PLATE = new ItemDefinition("equip_plate", "Plate Armor", EquipmentSlot.ARMOR, 4, WeaponTrait.STANDARD, 2, "Higher DEF; skill Mana costs increased by 2.");
     private static final List<ItemDefinition> ALL = List.of(
             IRON_SWORD,
-            LEATHER_ARMOR
+            LEATHER_ARMOR, DAGGER, SPEAR, AXE, STAFF, CLOTH, PLATE
     );
 
     private EquipmentCatalog() {

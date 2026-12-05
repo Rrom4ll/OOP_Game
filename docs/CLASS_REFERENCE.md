@@ -1,6 +1,7 @@
+> ส่วนเพิ่ม Endless (6 ธันวาคม 2026): RarityPolicy, LevelRarityPolicy, ConfiguredRarityPolicy; FloorPlan, RunFloorFactory, FloorValidator; SkillLoadout, SkillSlotRewardDefinition, TacticalSkill; WeaponTrait, EnemyArchetype, EnemyCatalog, RoleBehavior; Antidote/Bomb; RoleAsciiArt (Swing only). รายละเอียดความสัมพันธ์ปัจจุบันอยู่ [PROJECT_PLAN](PROJECT_PLAN.md) และกติกาอยู่ [GAME_DESIGN](GAME_DESIGN.md) รายการคลาสฐาน P7 ด้านล่างยังมีอยู่ แต่ข้อความจำนวน pool/จบด่านเดิมไม่ใช่กติกาปัจจุบัน
 # Class, Interface, Enum และ Object ของเกม The Sunken Ward
 
-อัปเดต 5 ธันวาคม 2026 — อ้างอิงโค้ดจริงของรุ่นส่งมอบ **Swing v2 — Floor 1: The Sunken Ward (Phases 0–7)** รวมทั้ง Terminal fallback และชุดทดสอบทั้ง 11 suites
+อัปเดต 5 ธันวาคม 2026 — อ้างอิงโค้ดจริงของรุ่นส่งมอบ **Swing v2 — Floor 1: The Sunken Ward (Phases 0–7)** รวมทั้ง Terminal fallback พร้อมส่วนเพิ่ม Endless และชุดทดสอบ 13 suites
 
 ## 1. แผนภาพ OOP ความสัมพันธ์หลัก (Mermaid)
 
@@ -88,7 +89,7 @@ classDiagram
 
 | คลาส / Enum / Interface | ชนิด | หน้าที่หลัก |
 |---|---|---|
-| `RewardRarity` | enum | `NORMAL` (ขาว 65), `RARE` (ฟ้า 25), `EPIC` (ม่วง 8), `LEGENDARY` (แดง 2) |
+| `RewardRarity` | enum | `NORMAL`/`RARE`/`EPIC`/`LEGENDARY`; LevelRarityPolicy ตามเลเวล (L1 90/9/0.9/0.1%) |
 | `RewardCategory` / `RewardSource` | enum | 3 หมวด (`STATUS`, `EQUIPMENT`, `SKILL`) และแหล่งที่มา (`LEVEL_UP`, 3 ประเภทหีบ; Relic พักไว้) |
 | `RewardQualityTier` | enum | `STANDARD` vs `IMPROVED` (ใช้ระบบ 3 การ์ดและคลังเดิม) |
 | `RewardConfig` | class | ค่าทดลองรวมศูนย์: โบนัสอัตโนมัติ (`+1 MaxHP`, `+1 MaxMana`, `+1 WP`, `+0 ATK`), weights, `regularSkillOffersPerLevel`, skill rarity bonus |
@@ -98,7 +99,7 @@ classDiagram
 | `EquipmentSlot` / `ItemDefinition` / `EquipmentCatalog` | enum / class | แค็ตตาล็อกอุปกรณ์ (`Iron Sword`, `Leather Armor`) และ factory `createItem(RewardRarity)` |
 | `EquipmentRewardDefinition` / `EquipmentRewardCard` | class | นิยามและการ์ดหีบอุปกรณ์ (สร้างอินสแตนซ์ใหม่เข้ากระเป๋า ไม่ auto-equip) |
 | `Skill` / `AttackBoostSkill` / `PendingSkillEffect` | abstract / class | คลาสแม่สกิล, สกิลเพิ่ม ATK, และ snapshot บัฟที่เตรียมไว้ |
-| `SkillPoolType` / `SkillRegistry` / `SkillCatalog` | enum / class | แยก `REGULAR` (`Surge`) กับ `CHEST_EXCLUSIVE` (ว่างพร้อมขยาย) |
+| `SkillPoolType` / `SkillRegistry` / `SkillCatalog` | enum / class | แยก REGULAR 4 สกิล กับ CHEST_EXCLUSIVE 2 สกิล; หีบใช้ union |
 | `SkillProgress` | class | สถานะสกิลต่อผู้เล่น เก็บ `currentPowerHalves` (ความละเอียดครึ่งหน่วย), `rank`, `highestRarity` |
 | `SkillRewardDefinition` / `SkillRewardCard` | class | นิยามและการ์ดหีบสกิล (0 WP, ซ้ำ `+50%` Base ไม่ทบต้น) |
 | `RewardCatalog` / `RewardGenerator` / `RewardOffer` | class | แค็ตตาล็อกรวม, ตัวสุ่มกรอง eligibility/improved floor, และสถานะการ์ดซ่อน→เปิด→เลือก→ยืนยัน |

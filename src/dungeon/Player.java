@@ -33,9 +33,38 @@ public class Player {
     private int bonusBaseAttack;
     private int bonusBaseDefense;
     private final LinkedHashMap<String, SkillProgress> learnedSkills = new LinkedHashMap<>();
+    private final SkillLoadout skillLoadout = new SkillLoadout();
+    private int floorNumber = 1;
+
+    public int getFloorNumber() { return floorNumber; }
+    void setFloorNumber(int floor) { floorNumber = Math.max(1, floor); }
+    public int getItemLevel() { return 1 + (floorNumber - 1) / 2; }
+    public int getSkillCapacity() { return skillLoadout.capacity(); }
+    public List<String> getEquippedSkillIds() { return skillLoadout.equipped(); }
+    public boolean isSkillEquipped(Skill skill) { return skill != null && skillLoadout.contains(skill.getId()); }
+    boolean unlockSkillSlot() { return isAlive() && skillLoadout.unlock(); }
+    boolean equipSkill(Skill skill, int replaceIndex) {
+        return isAlive() && hasLearnedSkill(skill) && skillLoadout.equip(skill.getId(), replaceIndex);
+    }
     private final LinkedHashSet<String> offeredRegularSkillIds = new LinkedHashSet<>();
     private final Set<String> viewedSkillIds = new HashSet<>();
     private PendingSkillEffect pendingSkillEffect;
+    private final java.util.Map<String, Integer> skillReadyTurns = new java.util.HashMap<>();
+    private int bracePower;
+    private int poisonTurns;
+    public int getSkillCooldown(Skill skill, int turn) { return Math.max(0, skillReadyTurns.getOrDefault(skill.getId(), 0) - turn); }
+    void setSkillCooldown(Skill skill, int readyTurn) { skillReadyTurns.put(skill.getId(), readyTurn); }
+    void brace(int power) { bracePower = Math.max(1, power); }
+    public int getBracePower() { return bracePower; }
+    public int getPoisonTurns() { return poisonTurns; }
+    void poison(int turns) { poisonTurns = Math.max(poisonTurns, turns); }
+    boolean curePoison() { boolean had = poisonTurns > 0; poisonTurns = 0; return had; }
+    int tickPoison() { if (poisonTurns <= 0 || !isAlive()) return 0; poisonTurns--; return takeDamage(1); }
+    int receiveStrike(int attack) {
+        int damage = Math.max(1, attack - getDefense() - bracePower);
+        bracePower = 0;
+        return takeDamage(damage);
+    }
     private Weapon equippedWeapon;
     private Armor equippedArmor;
     private final ArrayList<Item> inventory;
@@ -86,6 +115,13 @@ public class Player {
         this.x = x;
         this.y = y;
     }
+
+    void relocate(int x, int y, Direction facing) {
+        setPosition(x, y);
+        direction = facing;
+    }
+
+    void clearFloorKeys() { inventory.removeIf(item -> item instanceof KeyItem); }
 
     public void turnLeft() {
         this.direction = direction.turnLeft();
@@ -370,6 +406,7 @@ public class Player {
         wishdomPoints -= skill.getWpCost();
         learnedSkills.put(skill.getId(),
                 new SkillProgress(skill, skill.getAttackBonus() * 2, RewardRarity.NORMAL, false));
+        skillLoadout.equip(skill.getId(), -1);
         return true;
     }
 
@@ -387,30 +424,39 @@ public class Player {
         if (existing == null) {
             SkillProgress created = new SkillProgress(skill, cardBasePower * 2, resolvedRarity, true);
             learnedSkills.put(skill.getId(), created);
+            skillLoadout.equip(skill.getId(), -1);
             return "Learned [" + resolvedRarity.getLabel() + "] " + skill.getName()
-                    + " (+" + created.getFormattedPower() + " ATK, 0 WP, " + skill.getManaCost() + " Mana to use).";
+                    + " (+" + created.getFormattedPower() + " " + skill.getPowerLabel() + ", 0 WP, " + getSkillManaCost(skill) + " Mana to use)."
+                    + (isSkillEquipped(skill) ? "" : " Slots full: equip in E when safe.");
         }
         int beforeHalves = existing.getCurrentPowerHalves();
         existing.applyDuplicateHalfBase(cardBasePower, resolvedRarity);
         return "Upgraded " + skill.getName()
                 + " (+" + SkillProgress.formatHalves(beforeHalves)
                 + " -> +" + existing.getFormattedPower()
-                + " ATK, Rank " + existing.getRank() + ").";
+                + " " + skill.getPowerLabel() + ", Rank " + existing.getRank() + ").";
     }
 
     /** Casts any learned skill (even if acquired from a chest below its regular min-level). */
     public boolean activateSkill(Skill skill) {
         if (!isAlive() || skill == null || skillRegistry.findById(skill.getId()) != skill
-                || !hasLearnedSkill(skill) || pendingSkillEffect != null || mana < skill.getManaCost()) {
+                || !hasLearnedSkill(skill) || !isSkillEquipped(skill)
+                || skill instanceof TacticalSkill || pendingSkillEffect != null || mana < getSkillManaCost(skill)) {
             return false;
         }
         int combatPower = learnedSkills.get(skill.getId()).getResolvedCombatPower();
         PendingSkillEffect effect = skill.createEffect(combatPower);
-        if (!spendMana(skill.getManaCost())) {
+        if (!spendMana(getSkillManaCost(skill))) {
             return false;
         }
         pendingSkillEffect = effect;
         return true;
+    }
+
+    public int getSkillManaCost(Skill skill) {
+        int adjustment = equippedArmor != null ? equippedArmor.getManaCostModifier() : 0;
+        if (equippedWeapon != null && equippedWeapon.getTrait() == WeaponTrait.FOCUS) adjustment -= 2;
+        return Math.max(1, skill.getManaCost() + adjustment);
     }
 
     private void rollRegularSkillOffersForCurrentLevel(int count) {

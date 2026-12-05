@@ -25,13 +25,13 @@ public final class RiskRewardConfig {
     public static final int DEFAULT_CURSE_HP_WEIGHT = 60;
     public static final int DEFAULT_CURSE_MANA_WEIGHT = 40;
 
-    // Provisional Improved quality rarity weights (Normal / Rare / Epic / Legendary = 20 / 45 / 25 / 10)
-    public static final int DEFAULT_IMPROVED_WEIGHT_NORMAL = 20;
-    public static final int DEFAULT_IMPROVED_WEIGHT_RARE = 45;
-    public static final int DEFAULT_IMPROVED_WEIGHT_EPIC = 25;
-    public static final int DEFAULT_IMPROVED_WEIGHT_LEGENDARY = 10;
+    // L1 improved basis-point baseline. Production applies bounded LevelRarityPolicy boosts.
+    public static final int DEFAULT_IMPROVED_WEIGHT_NORMAL = 8720;
+    public static final int DEFAULT_IMPROVED_WEIGHT_RARE = 1125;
+    public static final int DEFAULT_IMPROVED_WEIGHT_EPIC = 135;
+    public static final int DEFAULT_IMPROVED_WEIGHT_LEGENDARY = 20;
     public static final RewardRarity DEFAULT_GUARANTEED_MIN_RARITY = RewardRarity.RARE;
-    public static final int DEFAULT_MIN_GUARANTEED_CARDS = 1;
+    public static final int DEFAULT_MIN_GUARANTEED_CARDS = 0;
 
     // Provisional procedural placement defaults (1 optional Cursed Chest + 1 optional Elite Alcove per map)
     public static final boolean DEFAULT_ENABLE_CURSED_CHESTS = true;

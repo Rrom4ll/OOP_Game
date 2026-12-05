@@ -10,9 +10,9 @@
 |---|---|
 | Class & Object | `Game` สร้าง `Player`, `DungeonMap`, `Enemy`, `Door`, `Chest`, `RewardOffer` และออบเจ็กต์ไอเทมแยกแต่ละชิ้นในรอบ |
 | Encapsulation | ฟิลด์สถานะ (`hp`, `mana`, `worldTurn`, `secretType`, `cards`, `revealed[]`) เป็น `private`; `Chest.getRevealedType()` และ `RewardOffer.getRevealedCard(i)` ซ่อนข้อมูลจนกว่าจะเปิดจริง; `getInventory()` คืน list อ่านอย่างเดียว |
-| Inheritance | `Weapon`, `Armor`, `Potion`, `ManaPotion`, `KeyItem` extends abstract `Item`; `AttackBoostSkill` extends abstract `Skill`; `GameWindow extends JFrame`; `GamePanel extends JPanel` |
+| Inheritance | `Weapon`, `Armor`, `Potion`, `ManaPotion`, `KeyItem` extends abstract `Item`; `AttackBoostSkill` / `TacticalSkill` extends abstract `Skill`; `GameWindow extends JFrame`; `GamePanel extends JPanel` |
 | Abstraction & Interface | `Item` กำหนด abstract `getSummary()` / `useFromInventory(Player)`; `Skill` กำหนด `createEffect(int)` / `formatDescriptionForPowerHalves(int)`; abstract class `RewardCard` กำหนด preview/apply ของการ์ด; interfaces `EnemyBehavior`, `RewardDefinition`, `DungeonMapFactory`, `GameAnimator.BeatListener` |
-| Polymorphism & Strategy Pattern | `Enemy` มอบหมายการตัดสินใจในเทิร์นให้ `EnemyBehavior` (`PursuerBehavior` vs `GuardBehavior`); `RewardOffer` เรียก `RewardCard.preview(Player)` / `apply(Player)` โดยไม่แยก if-else ตามชนิด (`StatusRewardCard`, `EquipmentRewardCard`, `SkillRewardCard`); `Game` สร้างโลกผ่าน `DungeonMapFactory` (`ProceduralDungeonGenerator` vs `FixedFloor1MapFactory`) |
+| Polymorphism & Strategy Pattern | `Enemy` มอบหมายการตัดสินใจในเทิร์นให้ `EnemyBehavior` (`PursuerBehavior`, `GuardBehavior`, `RoleBehavior`); `RewardOffer` เรียก `RewardCard.preview(Player)` / `apply(Player)` โดยไม่แยก if-else ตามชนิด (`StatusRewardCard`, `EquipmentRewardCard`, `SkillRewardCard`); `Game` สร้างโลกผ่าน `DungeonMapFactory` (`ProceduralDungeonGenerator` vs `FixedFloor1MapFactory`) |
 | Composition | `Game` ประกอบด้วย `Player`, `DungeonMap`, `RewardGenerator`, `EnemyTurnScheduler`; `Player` มี `inventory` และ `Map<String, SkillProgress>`; `GameController` ประกอบด้วย `Game`, `GameAnimator`, `Presentation`, `MessageFeed` |
 | Factory vs Mutable State | `ItemDefinition.createItem(RewardRarity)` สร้างอินสแตนซ์ `Weapon`/`Armor` ใหม่ทุกครั้ง; `Skill` เป็นนิยามไม่เปลี่ยนค่า แยกจาก `SkillProgress` ต่อผู้เล่น; `DungeonMap.copyFresh()` สร้างสำเนาโลกใหม่ที่สะอาดทุกครั้งเมื่อ Restart |
 | Separation of Concerns | `dungeon` คำนวณกติกา/สุ่ม/AI แบบไร้ Swing dependency (ทดสอบ headless และรัน Terminal fallback ได้); `dungeon.swing` จัดการอินพุต, แอนิเมชัน และการวาดโดยไม่แก้สูตร HP/EXP/รางวัล |
@@ -27,8 +27,8 @@
 ## 3. เทคโนโลยีและขอบเขตที่ส่งมอบ
 
 - Java 21 มาตรฐาน (`java.base`, `java.desktop`), Swing `JFrame`/`JPanel`, key bindings, `javax.swing.Timer`, Java2D `Graphics2D`/`BufferedImage`, records, enums และ Collections
-- PowerShell (`Build.ps1`, `launcher/`) ใช้สำหรับ build, `jlink` runtime, รันชุดตรวจ 11 suites และเปิดเกมเท่านั้น ไม่ใช่กติกาเกม
+- PowerShell (`Build.ps1`, `scripts/launch/`) ใช้สำหรับ build, `jlink` runtime, รันชุดตรวจ 13 suites และเปิดเกมเท่านั้น ไม่ใช่กติกาเกม
 - ฟอนต์ `Pixelify Sans` เป็น asset ภายใต้ SIL OFL พร้อมไฟล์ใบอนุญาต `OFL.txt`
-- **ขอบเขตปัจจุบัน:** Floor 1 แบบสุ่มผัง/ขนาดเล่นจบได้ครบพร้อมระบบการ์ด หีบ สกิล AI และห้องเสี่ยง; Relic, ชั้นสอง, save/load, ร้านค้า และ multiplayer ยังไม่ได้ทำ
+- **ขอบเขตปัจจุบัน:** Endless หลายชั้นสุ่มผัง/ขนาด, การ์ด/หีบ/ช่องสกิล/อุปกรณ์หลายแบบ, AI หลายบทบาทและห้องเสี่ยง; Relic, save/load, ร้านค้า และ multiplayer ยังพักไว้
 
 แผน/Mermaid: [PROJECT_PLAN](PROJECT_PLAN.md) · กติกา: [GAME_DESIGN](GAME_DESIGN.md) · คู่มือขยายเนื้อหา: [ADDING_CONTENT](ADDING_CONTENT.md)

@@ -80,8 +80,7 @@ public final class EnemyTurnContext {
         if (!enemy.isAlive() || !player.isAlive() || !isAdjacentToPlayer(enemy)) {
             return null;
         }
-        int rawDamage = Math.max(1, enemy.getAttack() - player.getDefense());
-        int actualDamage = player.takeDamage(rawDamage);
+        int actualDamage = player.receiveStrike(enemy.getAttack());
         boolean defeated = !player.isAlive();
         enemy.resetWindup();
         enemy.setIntent(EnemyIntent.ALERT);
@@ -101,5 +100,15 @@ public final class EnemyTurnContext {
                 enemy.getIntent(),
                 newlyAlerted
         );
+    }
+
+    public EnemyTurnEvent resolveRangedStrike(Enemy e) {
+        if (!e.isAlive() || !player.isAlive() || !isPlayerWithinHomeZone(e)
+                || distanceToPlayer(e) > config.getDetectionRange() || !hasLineOfSightToPlayer(e)) return null;
+        int damage = player.receiveStrike(e.getAttack());
+        e.resetWindup(); e.setIntent(EnemyIntent.ALERT);
+        return new EnemyTurnEvent(e.getId(), e.getName(), EnemyTurnEvent.Kind.STRUCK_PLAYER,
+                e.getX(), e.getY(), e.getX(), e.getY(), damage, player.getHp(), !player.isAlive(),
+                e.getHp(), e.getMaxHp(), e.getIntent(), false);
     }
 }

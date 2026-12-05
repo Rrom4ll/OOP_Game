@@ -37,6 +37,7 @@ public abstract class Skill {
     public String getDescription() { return description; }
     public SkillPoolType getPoolType() { return poolType; }
     public boolean isChestExclusive() { return poolType == SkillPoolType.CHEST_EXCLUSIVE; }
+    public String getPowerLabel() { return this instanceof TacticalSkill ? "Power" : "ATK"; }
 
     public abstract int getAttackBonus();
     public abstract PendingSkillEffect createEffect();
