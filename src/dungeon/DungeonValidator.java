@@ -178,9 +178,10 @@ public final class DungeonValidator {
             violations.add("Map has fewer than 2 Healing Potions (found " + healingPotions + ")");
         }
 
-        // 5. Chests: unique IDs, UNOPENED, zero overlaps
+        // 5. Chests: unique IDs, UNOPENED, zero overlaps, risk-spec integrity
         Set<String> chestIds = new HashSet<>();
         boolean[][] chestGrid = new boolean[h][w];
+        int ordinaryChests = 0;
         for (Chest c : map.getChests()) {
             if (!chestIds.add(c.getId())) {
                 violations.add("Duplicate chest ID '" + c.getId() + "'");
@@ -196,6 +197,33 @@ public final class DungeonValidator {
             if (!c.isUnopened()) {
                 violations.add("Chest '" + c.getId() + "' does not start UNOPENED");
             }
+            if (c.getRevealedType() != null) {
+                violations.add("Unopened chest '" + c.getId() + "' leaks revealedType before opening");
+            }
+            if (c.isCursed()) {
+                if (c.getCurseSpec() == null || c.getCurseSpec().getCostAmount() <= 0) {
+                    violations.add("Cursed chest '" + c.getId() + "' missing valid CurseSpec");
+                }
+                if (c.isCursePaid()) {
+                    violations.add("Cursed chest '" + c.getId() + "' starts with curse already paid");
+                }
+                if (!c.getQualityTier().isImproved()) {
+                    violations.add("Cursed chest '" + c.getId() + "' does not guarantee IMPROVED reward quality");
+                }
+            } else if (c.isEliteGuarded()) {
+                Enemy guard = map.getEnemyById(c.getGuardingEnemyId());
+                if (guard == null || !guard.isAlive() || !guard.isElite()) {
+                    violations.add("Elite-guarded chest '" + c.getId() + "' missing living Elite enemy '" + c.getGuardingEnemyId() + "'");
+                }
+                if (!c.getQualityTier().isImproved()) {
+                    violations.add("Elite-guarded chest '" + c.getId() + "' does not guarantee IMPROVED reward quality");
+                }
+            } else {
+                ordinaryChests++;
+            }
+        }
+        if (!map.isFixedFixture() && map.getChests().size() >= 3 && ordinaryChests < 1) {
+            violations.add("Procedural map must retain at least 1 ordinary (non-risk) chest");
         }
 
         // 6. Enemies: unique IDs, valid spawns, home==pos, safe spawn buffer, dynamic Silver/Iron Guards
@@ -228,6 +256,9 @@ public final class DungeonValidator {
                 violations.add("Enemy '" + e.getId() + "' has immediate detection LOS to player start at dist=" + distFromStart);
             }
             if (e.isGuard()) {
+                if (e.isElite()) {
+                    violations.add("Optional Elite enemy '" + e.getId() + "' must not replace a mandatory stationary door Guard");
+                }
                 if (silverDoor != null && EnemyPathfinder.manhattan(e.getX(), e.getY(), silverDoor.getX(), silverDoor.getY()) == 1) {
                     hasSilverGuard = true;
                 }
@@ -371,6 +402,56 @@ public final class DungeonValidator {
                 criticalPath = leg1 + leg2 + leg3 + leg4 + leg5 + leg6 + leg7;
             } else {
                 violations.add("Critical progression path has a disconnected leg");
+            }
+
+            // 7b. Risk Optionality Invariant: keys, doors, early weapon, and stairs must NEVER require
+            //     stepping through an optional Elite Goblin or opening any Cursed/Elite Chest.
+            List<Enemy> elites = map.getEliteEnemies();
+            if (!elites.isEmpty()) {
+                boolean[][] riskBlocked = new boolean[h][w];
+                for (int y = 0; y < h; y++) {
+                    System.arraycopy(chestGrid[y], 0, riskBlocked[y], 0, w);
+                }
+                for (Enemy elite : elites) {
+                    if (map.inBounds(elite.getX(), elite.getY())) {
+                        riskBlocked[elite.getY()][elite.getX()] = true;
+                    }
+                }
+                int[][] rd0 = bfsDistances(map, riskBlocked, sx, sy, Set.of());
+                if (!isReachable(rd0, copperKey[0], copperKey[1])) {
+                    violations.add("Risk optionality violation: Copper Key requires passing through an optional Elite enemy");
+                }
+                if (!isAdjacentReachable(rd0, copperDoor.getX(), copperDoor.getY())) {
+                    violations.add("Risk optionality violation: Copper Door approach requires passing through an optional Elite enemy");
+                }
+                boolean earlyWeaponOpt = false;
+                for (int[] wc : weaponCoords) {
+                    if (isReachable(rd0, wc[0], wc[1])) {
+                        earlyWeaponOpt = true;
+                        break;
+                    }
+                }
+                if (!earlyWeaponOpt) {
+                    violations.add("Risk optionality violation: Early Weapon requires passing through an optional Elite enemy");
+                }
+                int[][] rd1 = bfsDistances(map, riskBlocked, sx, sy, Set.of("copper"));
+                if (!isReachable(rd1, silverKey[0], silverKey[1])) {
+                    violations.add("Risk optionality violation: Silver Key requires passing through an optional Elite enemy");
+                }
+                if (!isAdjacentReachable(rd1, silverDoor.getX(), silverDoor.getY())) {
+                    violations.add("Risk optionality violation: Silver Door approach requires passing through an optional Elite enemy");
+                }
+                int[][] rd2 = bfsDistances(map, riskBlocked, sx, sy, Set.of("copper", "silver"));
+                if (!isReachable(rd2, ironKey[0], ironKey[1])) {
+                    violations.add("Risk optionality violation: Iron Key requires passing through an optional Elite enemy");
+                }
+                if (!isAdjacentReachable(rd2, ironDoor.getX(), ironDoor.getY())) {
+                    violations.add("Risk optionality violation: Iron Door approach requires passing through an optional Elite enemy");
+                }
+                int[][] rd3 = bfsDistances(map, riskBlocked, sx, sy, allOpen);
+                if (!isReachable(rd3, gx, gy)) {
+                    violations.add("Risk optionality violation: Stairs require passing through an optional Elite enemy");
+                }
             }
         }
 

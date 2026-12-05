@@ -3,6 +3,7 @@ package dungeon.swing;
 import dungeon.Armor;
 import dungeon.Chest;
 import dungeon.ChestType;
+import dungeon.CurseSpec;
 import dungeon.Direction;
 import dungeon.Door;
 import dungeon.DungeonMap;
@@ -59,6 +60,7 @@ public final class GameController implements GameAnimator.BeatListener {
     private String lastInventoryFeedback = "";
     private String selectedSkillId;
     private String lastSkillFeedback = "";
+    private String lastRiskFeedback = "";
 
     private boolean quitRequested = false;
     private Runnable quitHandler;
@@ -86,6 +88,7 @@ public final class GameController implements GameAnimator.BeatListener {
         lastInventoryFeedback = "";
         selectedSkillId = null;
         lastSkillFeedback = "";
+        lastRiskFeedback = "";
         rewardUiState.reset();
         feed.clear();
         DungeonMap map = game.getMap();
@@ -123,6 +126,14 @@ public final class GameController implements GameAnimator.BeatListener {
         return overlay == OverlayMode.REWARD
                 || game.getMode() == GameMode.REWARD
                 || game.hasPendingRewards();
+    }
+
+    public boolean isMandatoryRiskPromptActive() {
+        return overlay == OverlayMode.RISK_CONFIRM || game.isRiskPromptActive();
+    }
+
+    public String getLastRiskFeedback() {
+        return lastRiskFeedback;
     }
 
     public OverlayMode getOverlay() {
@@ -206,16 +217,22 @@ public final class GameController implements GameAnimator.BeatListener {
 
         syncMandatoryOverlaysIfReady();
 
+        if (overlay == OverlayMode.RISK_CONFIRM) {
+            return handleRiskConfirmKey(keyId);
+        }
+
         if (overlay == OverlayMode.REWARD) {
             return handleRewardKey(keyId);
         }
 
-        if ("E".equals(keyId) && !isEndMode() && !isMandatoryRewardActive()) {
+        if ("E".equals(keyId) && !isEndMode() && !isMandatoryRewardActive() && !isMandatoryRiskPromptActive()) {
             toggleOverlay(OverlayMode.SKILLS);
             return true;
         }
 
         switch (overlay) {
+            case RISK_CONFIRM:
+                return handleRiskConfirmKey(keyId);
             case REWARD:
                 return handleRewardKey(keyId);
             case VICTORY:
@@ -260,6 +277,48 @@ public final class GameController implements GameAnimator.BeatListener {
             default:
                 return handleExploreKey(keyId);
         }
+    }
+
+    private boolean handleRiskConfirmKey(String keyId) {
+        if ("ENTER".equals(keyId) || "SPACE".equals(keyId) || "Y".equals(keyId) || "1".equals(keyId)) {
+            return confirmRiskPrompt();
+        }
+        if ("ESCAPE".equals(keyId) || "0".equals(keyId) || "N".equals(keyId) || "2".equals(keyId)) {
+            return declineRiskPrompt();
+        }
+        return false;
+    }
+
+    /**
+     * Explicit Cursed Chest confirmation (keyboard Enter/Y or Confirm button).
+     * Pays the displayed cost ONCE via core Game and triggers the normal Red/Green/Blue chest burst.
+     */
+    public boolean confirmRiskPrompt() {
+        if (overlay != OverlayMode.RISK_CONFIRM || animator.isInputLocked()) {
+            return false;
+        }
+        ActionOutcome outcome = executeCoreAction("CONFIRM");
+        if (outcome != null && outcome.type == ActionOutcome.Type.CHEST_OPENED) {
+            lastRiskFeedback = "";
+            return true;
+        }
+        if (outcome != null && outcome.lastCoreMessage != null) {
+            lastRiskFeedback = outcome.lastCoreMessage;
+        }
+        return false;
+    }
+
+    /**
+     * Explicit Cursed Chest decline (keyboard Esc/N/0 or Decline button).
+     * Charges 0 HP/Mana, consumes 0 world turns, and leaves the chest optional.
+     */
+    public boolean declineRiskPrompt() {
+        if (overlay != OverlayMode.RISK_CONFIRM || animator.isInputLocked()) {
+            return false;
+        }
+        lastRiskFeedback = "";
+        executeCoreAction("DECLINE");
+        return true;
     }
 
     private boolean handleRewardKey(String keyId) {
@@ -465,7 +524,7 @@ public final class GameController implements GameAnimator.BeatListener {
     // ---- HUD / Overlay navigation methods (shared by keyboard & mouse) ----
 
     public void toggleOverlay(OverlayMode target) {
-        if (animator.isInputLocked() || isMandatoryRewardActive()) {
+        if (animator.isInputLocked() || isMandatoryRewardActive() || isMandatoryRiskPromptActive()) {
             return;
         }
         if (overlay == OverlayMode.VICTORY || overlay == OverlayMode.GAME_OVER) {
@@ -500,7 +559,7 @@ public final class GameController implements GameAnimator.BeatListener {
     }
 
     public void openSkills() {
-        if (animator.isInputLocked() || isEndMode() || isMandatoryRewardActive()) return;
+        if (animator.isInputLocked() || isEndMode() || isMandatoryRewardActive() || isMandatoryRiskPromptActive()) return;
         ensureCoreExploreBeforeSwitching();
         overlay = OverlayMode.SKILLS;
         selectedSkillId = null;
@@ -557,7 +616,7 @@ public final class GameController implements GameAnimator.BeatListener {
     }
 
     public void openInventory() {
-        if (animator.isInputLocked() || isEndMode() || isMandatoryRewardActive()) {
+        if (animator.isInputLocked() || isEndMode() || isMandatoryRewardActive() || isMandatoryRiskPromptActive()) {
             return;
         }
         ensureCoreExploreBeforeSwitching();
@@ -572,7 +631,7 @@ public final class GameController implements GameAnimator.BeatListener {
     }
 
     public void openMap() {
-        if (animator.isInputLocked() || isEndMode() || isMandatoryRewardActive()) {
+        if (animator.isInputLocked() || isEndMode() || isMandatoryRewardActive() || isMandatoryRiskPromptActive()) {
             return;
         }
         ensureCoreExploreBeforeSwitching();
@@ -583,7 +642,7 @@ public final class GameController implements GameAnimator.BeatListener {
     }
 
     public void openJournal() {
-        if (animator.isInputLocked() || isEndMode() || isMandatoryRewardActive()) {
+        if (animator.isInputLocked() || isEndMode() || isMandatoryRewardActive() || isMandatoryRiskPromptActive()) {
             return;
         }
         ensureCoreExploreBeforeSwitching();
@@ -592,7 +651,7 @@ public final class GameController implements GameAnimator.BeatListener {
     }
 
     public void openPause() {
-        if (animator.isInputLocked() || isEndMode() || isMandatoryRewardActive()) {
+        if (animator.isInputLocked() || isEndMode() || isMandatoryRewardActive() || isMandatoryRiskPromptActive()) {
             return;
         }
         ensureCoreExploreBeforeSwitching();
@@ -602,7 +661,8 @@ public final class GameController implements GameAnimator.BeatListener {
 
     public void closeOverlay() {
         if (overlay == OverlayMode.NONE || overlay == OverlayMode.VICTORY
-                || overlay == OverlayMode.GAME_OVER || overlay == OverlayMode.REWARD) {
+                || overlay == OverlayMode.GAME_OVER || overlay == OverlayMode.REWARD
+                || overlay == OverlayMode.RISK_CONFIRM) {
             return;
         }
         if (game.getMode() == GameMode.INVENTORY || game.getMode() == GameMode.MAP) {
@@ -754,9 +814,17 @@ public final class GameController implements GameAnimator.BeatListener {
             overlay = OverlayMode.NONE;
             rewardUiState.reset();
         }
+        if (overlay == OverlayMode.RISK_CONFIRM && !game.isRiskPromptActive()) {
+            overlay = OverlayMode.NONE;
+            lastRiskFeedback = "";
+        }
         if ((overlay == OverlayMode.INVENTORY || overlay == OverlayMode.SKILLS) && outcome.playerDefeated) {
             overlay = OverlayMode.NONE;
         }
+        if (outcome.type == ActionOutcome.Type.RISK_PROMPT_OPENED) {
+            lastRiskFeedback = "";
+        }
+        syncMandatoryOverlaysIfReady();
         recordOutcomeMessages(outcome);
         return outcome;
     }
@@ -831,6 +899,20 @@ public final class GameController implements GameAnimator.BeatListener {
                 feed.post(o.lastCoreMessage, kind, turn);
                 break;
             }
+
+            case RISK_DECLINED:
+                if (o.lastCoreMessage != null && o.lastCoreMessage.contains("No cost was charged")) {
+                    feed.post(o.lastCoreMessage, MessageFeed.Kind.WARNING, turn);
+                } else {
+                    feed.post("Declined Cursed Chest. No cost paid.", MessageFeed.Kind.INFO, turn);
+                }
+                break;
+
+            case NOOP:
+                if (o.lastCoreMessage != null && o.lastCoreMessage.contains("Elite Chest is sealed")) {
+                    feed.post(o.lastCoreMessage, MessageFeed.Kind.WARNING, turn);
+                }
+                break;
 
             case BUMPED_WALL:
                 feed.addToastOnly("A stone wall blocks your path.", MessageFeed.Kind.INFO, turn);
@@ -1020,6 +1102,14 @@ public final class GameController implements GameAnimator.BeatListener {
                 return;
             }
         }
+        if (game.isRiskPromptActive()) {
+            overlay = OverlayMode.RISK_CONFIRM;
+            rewardUiState.reset();
+            return;
+        } else if (overlay == OverlayMode.RISK_CONFIRM) {
+            overlay = OverlayMode.NONE;
+            lastRiskFeedback = "";
+        }
         if (game.getMode() == GameMode.REWARD && game.hasPendingRewards()) {
             overlay = OverlayMode.REWARD;
             rewardUiState.syncWithOffer(game.getActiveRewardOffer());
@@ -1075,17 +1165,22 @@ public final class GameController implements GameAnimator.BeatListener {
             String baseHint = player.getEquippedWeapon() != null
                     ? "[W] Attack with " + player.getEquippedWeapon().getName()
                     : "[W] Strike unarmed (ATK " + player.getAttack() + ")";
+            String roleTag = enemy.isDormant() ? " [ELITE - DORMANT]"
+                    : (enemy.isElite() ? " [ELITE]" : (enemy.isGuard() ? " [Guard]" : ""));
             String title = enemy.getName()
-                    + (enemy.isGuard() ? " [Guard]" : "")
-                    + " (" + enemy.getHp() + "/" + enemy.getMaxHp() + " HP)"
+                    + roleTag
+                    + " (" + enemy.getHp() + "/" + enemy.getMaxHp() + " HP, ATK " + enemy.getAttack() + ")"
                     + (enemy.isWindingUp() ? " - WINDING UP!" : "");
-            String action = enemy.isWindingUp()
-                    ? baseHint + " | Strike incoming!"
-                    : baseHint;
+            String action = enemy.isDormant()
+                    ? "[W] Attack to engage (optional risk - dormant until struck)"
+                    : (enemy.isWindingUp()
+                            ? baseHint + " | Strike incoming!"
+                            : (enemy.isElite() ? baseHint + " | Optional risk (higher EXP/WP)" : baseHint));
             return new ContextHint(
                     title,
                     action,
-                    enemy.isWindingUp() ? UiTheme.ACCENT_AMBER : UiTheme.ACCENT_RED
+                    enemy.isWindingUp() ? UiTheme.ACCENT_AMBER
+                            : (enemy.isElite() ? UiTheme.ELITE_GOLD : UiTheme.ACCENT_RED)
             );
         }
 
@@ -1121,10 +1216,35 @@ public final class GameController implements GameAnimator.BeatListener {
             );
         }
 
-        // World chest ahead: strictly neutral label/color while unopened (zero type leak).
+        // World chest ahead: strictly neutral for ordinary chests; RISK mark ONLY on cursed/elite (zero category/rarity leak).
         Chest chest = map.getChestAt(fx, fy);
         if (chest != null) {
             if (chest.isUnopened()) {
+                if (map.isChestGuardedByLivingElite(chest)) {
+                    Enemy guard = map.getEnemyById(chest.getGuardingEnemyId());
+                    String guardName = guard != null ? guard.getName() : "Elite Goblin";
+                    return new ContextHint(
+                            "Elite Chest [RISK]",
+                            "Guarded by " + guardName + " (defeat to unseal)",
+                            UiTheme.ELITE_GOLD
+                    );
+                }
+                if (chest.isCursed()) {
+                    CurseSpec curse = chest.getCurseSpec();
+                    String tag = curse.formatShortGuaranteeTag(game.getRewardConfig(), game.getRiskConfig());
+                    return new ContextHint(
+                            "Cursed Chest [RISK]",
+                            "[W] Review curse (" + curse.formatCostLabel() + " -> " + tag + ")",
+                            UiTheme.RISK_CURSE_ACCENT
+                    );
+                }
+                if (chest.isEliteGuarded()) {
+                    return new ContextHint(
+                            "Elite Chest [IMPROVED]",
+                            "[W] Open improved chest",
+                            UiTheme.ELITE_GOLD
+                    );
+                }
                 return new ContextHint(
                         "Treasure Chest",
                         "[W] Open chest",

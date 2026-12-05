@@ -36,14 +36,26 @@ public final class Presentation {
         public boolean windingUp = false;
         public boolean alerted = false;
         public boolean guard = false;
+        public boolean elite = false;
+        public boolean dormant = false;
 
         /** Legacy coordinate-only constructor retained for headless visual verifiers. */
         public EnemyVisual(int x, int y, String name, int hp, int maxHp) {
-            this(null, x, y, name, hp, maxHp, false, false, false);
+            this(null, x, y, name, hp, maxHp, false, false, false, false, false);
         }
 
         public EnemyVisual(String id, double x, double y, String name, int hp, int maxHp,
                            boolean windingUp, boolean alerted, boolean guard) {
+            this(id, x, y, name, hp, maxHp, windingUp, alerted, guard, false, false);
+        }
+
+        public EnemyVisual(String id, double x, double y, String name, int hp, int maxHp,
+                           boolean windingUp, boolean alerted, boolean guard, boolean elite) {
+            this(id, x, y, name, hp, maxHp, windingUp, alerted, guard, elite, false);
+        }
+
+        public EnemyVisual(String id, double x, double y, String name, int hp, int maxHp,
+                           boolean windingUp, boolean alerted, boolean guard, boolean elite, boolean dormant) {
             this.id = id;
             this.x = x;
             this.y = y;
@@ -53,6 +65,8 @@ public final class Presentation {
             this.windingUp = windingUp;
             this.alerted = alerted;
             this.guard = guard;
+            this.elite = elite;
+            this.dormant = dormant;
         }
     }
 

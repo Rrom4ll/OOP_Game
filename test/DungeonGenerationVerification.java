@@ -28,6 +28,7 @@ import dungeon.Renderer;
 import dungeon.RewardCard;
 import dungeon.RewardConfig;
 import dungeon.RewardOffer;
+import dungeon.RiskRewardConfig;
 import dungeon.SkillCatalog;
 import dungeon.StatusRewardCard;
 import dungeon.StatusStatType;
@@ -260,9 +261,18 @@ public final class DungeonGenerationVerification {
                 fallbackCount++;
             }
 
-            // Verify current item & enemy catalog purity (zero invented content)
+            // Verify current item & enemy catalog purity (zero invented species/items; optional Elite Goblin variant allowed)
+            RiskRewardConfig rc = RiskRewardConfig.DEFAULT;
             for (Enemy e : map.getEnemies()) {
-                if (!e.getName().startsWith("Goblin ") || e.getMaxHp() != 12 || e.getAttack() != 5) {
+                if (e.isElite()) {
+                    if (!e.getName().contains("Goblin")
+                            || e.getMaxHp() != rc.computeEliteHp(12)
+                            || e.getAttack() != rc.computeEliteAttack(5)
+                            || e.getExpReward() != rc.computeEliteExp(5)
+                            || e.getWpReward() != rc.computeEliteWp(1)) {
+                        throw new AssertionError("Unexpected elite enemy stats on seed " + seed + ": " + e.getName());
+                    }
+                } else if (!e.getName().startsWith("Goblin ") || e.getMaxHp() != 12 || e.getAttack() != 5) {
                     throw new AssertionError("Unexpected enemy type on seed " + seed + ": " + e.getName());
                 }
             }
@@ -530,6 +540,10 @@ public final class DungeonGenerationVerification {
         while (game.isRunning() && !game.isWon() && !game.isGameOver() && steps < maxCommands) {
             steps++;
             GameMode mode = game.getMode();
+            if (mode == GameMode.RISK_CONFIRM) {
+                game.handleCommand("DECLINE");
+                continue;
+            }
             if (mode == GameMode.REWARD) {
                 if (driveRewardChoice(game)) {
                     rewardsClaimed++;
@@ -738,7 +752,7 @@ public final class DungeonGenerationVerification {
         int bestDist = Integer.MAX_VALUE;
         int[] best = null;
         for (Chest c : map.getChests()) {
-            if (!c.isUnopened()) {
+            if (!c.isUnopened() || c.isCursed() || c.isEliteGuarded()) {
                 continue;
             }
             for (int i = 0; i < 4; i++) {
@@ -1071,11 +1085,12 @@ public final class DungeonGenerationVerification {
             sb.append("|D=").append(d.getRequiredKeyType()).append('@').append(d.getX()).append(',').append(d.getY());
         }
         for (Enemy e : map.getEnemies()) {
-            sb.append("|E=").append(e.getId()).append(':').append(e.isGuard() ? 'G' : 'P')
+            sb.append("|E=").append(e.getId()).append(':').append(e.isGuard() ? 'G' : (e.isElite() ? 'X' : 'P'))
                     .append('@').append(e.getX()).append(',').append(e.getY());
         }
         for (Chest c : map.getChests()) {
-            sb.append("|C=").append(c.getId()).append('@').append(c.getX()).append(',').append(c.getY());
+            sb.append("|C=").append(c.getId()).append(':').append(c.getRiskType().name())
+                    .append('@').append(c.getX()).append(',').append(c.getY());
         }
         for (int y = 0; y < map.getHeight(); y++) {
             for (int x = 0; x < map.getWidth(); x++) {

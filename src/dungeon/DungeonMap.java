@@ -231,7 +231,7 @@ public class DungeonMap {
             freshEnemies.add(new Enemy(
                     e.getId(), e.getHomeX(), e.getHomeY(), e.getName(),
                     e.getMaxHp(), e.getAttack(), e.getExpReward(), e.getWpReward(),
-                    e.getBehavior()
+                    e.getBehavior(), e.isElite()
             ));
         }
         List<Chest> freshChests = new ArrayList<>(chests.size());
@@ -377,6 +377,16 @@ public class DungeonMap {
         return Collections.unmodifiableList(enemies);
     }
 
+    public List<Enemy> getEliteEnemies() {
+        List<Enemy> elites = new ArrayList<>();
+        for (Enemy enemy : enemies) {
+            if (enemy.isElite()) {
+                elites.add(enemy);
+            }
+        }
+        return Collections.unmodifiableList(elites);
+    }
+
     /**
      * Authoritative collision check owned by {@link DungeonMap}:
      * enemies cannot walk into walls, out-of-bounds, closed doors, chests,
@@ -439,6 +449,37 @@ public class DungeonMap {
 
     public List<Chest> getChests() {
         return Collections.unmodifiableList(chests);
+    }
+
+    public List<Chest> getCursedChests() {
+        List<Chest> list = new ArrayList<>();
+        for (Chest chest : chests) {
+            if (chest.isCursed()) {
+                list.add(chest);
+            }
+        }
+        return Collections.unmodifiableList(list);
+    }
+
+    public List<Chest> getEliteGuardedChests() {
+        List<Chest> list = new ArrayList<>();
+        for (Chest chest : chests) {
+            if (chest.isEliteGuarded()) {
+                list.add(chest);
+            }
+        }
+        return Collections.unmodifiableList(list);
+    }
+
+    /**
+     * Returns true iff {@code chest} is an Elite-Guarded chest whose linked Elite enemy is still alive.
+     */
+    public boolean isChestGuardedByLivingElite(Chest chest) {
+        if (chest == null || !chest.isEliteGuarded() || chest.getGuardingEnemyId() == null) {
+            return false;
+        }
+        Enemy guard = getEnemyById(chest.getGuardingEnemyId());
+        return guard != null && guard.isAlive();
     }
 
     public int countUnopenedChests() {
@@ -548,6 +589,14 @@ public class DungeonMap {
         }
         Enemy enemy = getLivingEnemyAt(x, y);
         if (enemy != null) {
+            if (enemy.isDormant()) {
+                return enemy.getName() + " [ELITE - Attack to engage]";
+            }
+            if (enemy.isElite()) {
+                return enemy.isWindingUp()
+                        ? enemy.getName() + " [ELITE - WINDING UP!]"
+                        : enemy.getName() + " [ELITE]";
+            }
             if (enemy.isWindingUp()) {
                 return enemy.getName() + " [WINDING UP!]";
             }
@@ -562,6 +611,9 @@ public class DungeonMap {
         }
         Chest chest = getChestAt(x, y);
         if (chest != null) {
+            if (chest.isUnopened() && isChestGuardedByLivingElite(chest)) {
+                return "Elite Chest [GUARDED - RISK]";
+            }
             return chest.getDisplayName();
         }
         Item item = getFloorItemAt(x, y);

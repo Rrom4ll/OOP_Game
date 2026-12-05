@@ -23,6 +23,8 @@ final class ScenePalette {
     static final Color WINDUP_BADGE_BG = new Color(0x46, 0x16, 0x10, 232);
     static final Color WINDUP_TEXT = new Color(0xFF, 0xD0, 0x68);
     static final Color GUARD_TEXT = new Color(0xB8, 0xCE, 0xE8);
+    static final Color ELITE_BORDER = new Color(0xF8, 0xC6, 0x4A);
+    static final Color ELITE_TEXT = new Color(0xFF, 0xD8, 0x6E);
     static final Color LABEL_BG = new Color(10, 11, 17, 212);
     static final Color LABEL_TEXT = new Color(0xF2, 0xEC, 0xE1);
     static final Color LABEL_SUBTEXT = new Color(0xCC, 0xC4, 0xB8);
@@ -150,6 +152,9 @@ final class ScenePalette {
             case "goblin":
                 base = goblinBaseColor(mask);
                 break;
+            case "goblin_elite":
+                base = goblinEliteBaseColor(mask);
+                break;
             case "key_copper":
                 base = keyBaseColor(mask, 0xE6984C, 0xFFD98A, 0x995B2B);
                 break;
@@ -177,6 +182,12 @@ final class ScenePalette {
                 break;
             case "chest_closed":
                 base = chestClosedBaseColor(mask);
+                break;
+            case "chest_cursed_closed":
+                base = chestCursedClosedBaseColor(mask);
+                break;
+            case "chest_elite_closed":
+                base = chestEliteClosedBaseColor(mask);
                 break;
             case "chest_empty":
                 base = chestEmptyBaseColor(mask);
@@ -236,6 +247,23 @@ final class ScenePalette {
             case 'W': return 0xA8784C; // weapon haft
             case 'G': return 0xE8B454; // buckle / brass accent
             default:  return 0x98A88D;
+        }
+    }
+
+    /** Elite Goblin variant palette (existing Goblin species with gilded war-bronze & crimson trim). */
+    private static int goblinEliteBaseColor(char mask) {
+        switch (mask) {
+            case 'O': return 0xF0DFB8; // warm gilded bone silhouette edge
+            case 'B': return 0xA88A6A; // battle-scarred bronzed goblin skin
+            case 'S': return 0x6E4C3E; // deep crimson-brown shaded skin
+            case 'L': return 0x8E3430; // crimson war harness & belt
+            case 'E': return 0xFFD43B; // piercing bright gold eyes
+            case 'T': return 0xF7EFE0; // fangs & claws
+            case 'M': return 0xE4D8C0; // heavy honed war-cleaver blade
+            case 'H': return 0xFFF8D8; // bright specular glint
+            case 'W': return 0x7A4834; // dark haft
+            case 'G': return 0xFFCC44; // bright gold buckle & trim
+            default:  return 0xA88A6A;
         }
     }
 
@@ -319,6 +347,32 @@ final class ScenePalette {
             case 'G': return 0xD8AE58; // neutral brass lock plate
             case 'H': return 0xF4DF9E; // subtle neutral lock glint
             default:  return 0x9C6B42;
+        }
+    }
+
+    /** Neutral dark-iron & amber-seal palette shared identically by ALL unopened Cursed Chests (zero category leak). */
+    private static int chestCursedClosedBaseColor(char mask) {
+        switch (mask) {
+            case 'O': return 0xD8A25A; // neutral amber warning rim
+            case 'W': return 0x5A3C32; // charred dark wood plank
+            case 'S': return 0x3A2420; // deep shadowed wood
+            case 'M': return 0x7E7884; // dark iron binding
+            case 'G': return 0xF2A838; // amber risk seal lock plate
+            case 'H': return 0xFFE298; // amber seal glint
+            default:  return 0x5A3C32;
+        }
+    }
+
+    /** Neutral gilded-iron palette shared identically by ALL unopened Elite Vault Chests (zero category leak). */
+    private static int chestEliteClosedBaseColor(char mask) {
+        switch (mask) {
+            case 'O': return 0xE8C87A; // gilded rim
+            case 'W': return 0x765038; // reinforced dark oak
+            case 'S': return 0x4E3222; // shaded oak
+            case 'M': return 0xB8AE9A; // heavy forged strap
+            case 'G': return 0xF8CA4A; // bright gold vault lock
+            case 'H': return 0xFFF2BE; // vault lock glint
+            default:  return 0x765038;
         }
     }
 

@@ -1,5 +1,6 @@
 package dungeon.swing;
 
+import dungeon.CurseSpec;
 import dungeon.Game;
 import dungeon.Player;
 import dungeon.RewardCard;
@@ -63,7 +64,9 @@ public final class RewardOverlayRenderer {
         int pendingCount = game.getPendingRewardCount();
         String badgeText = pendingCount > 1
                 ? "QUEUE: " + pendingCount + " PENDING"
-                : "CHOOSE 1 OF " + (offer != null ? offer.getCardCount() : 3);
+                : (offer != null && offer.isImprovedQuality()
+                        ? "IMPROVED · " + CurseSpec.formatGuaranteeHeadlineStatic(game.getRewardConfig(), game.getRiskConfig())
+                        : "CHOOSE 1 OF " + (offer != null ? offer.getCardCount() : 3));
         g2.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
         FontMetrics bfm = g2.getFontMetrics();
         int badgeW = UiTheme.textWidth(bfm, badgeText) + 20;

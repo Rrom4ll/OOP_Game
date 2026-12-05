@@ -327,18 +327,20 @@ public final class GameAnimator {
                 if (!presentation.enemyVisuals.containsKey(ev.enemyId())) {
                     Enemy live = game.getMap().getEnemyById(ev.enemyId());
                     boolean guard = live != null && live.isGuard();
+                    boolean elite = live != null && live.isElite();
                     presentation.enemyVisuals.put(ev.enemyId(), new Presentation.EnemyVisual(
                             ev.enemyId(), ev.fromX(), ev.fromY(), ev.enemyName(),
-                            ev.enemyHp(), ev.enemyMaxHp(), false, true, guard));
+                            ev.enemyHp(), ev.enemyMaxHp(), false, true, guard, elite));
                 }
             } else if (ev.kind() == EnemyTurnEvent.Kind.STRUCK_PLAYER) {
                 pendingEnemyStrikes.addLast(ev);
                 if (!presentation.enemyVisuals.containsKey(ev.enemyId())) {
                     Enemy live = game.getMap().getEnemyById(ev.enemyId());
                     boolean guard = live != null && live.isGuard();
+                    boolean elite = live != null && live.isElite();
                     presentation.enemyVisuals.put(ev.enemyId(), new Presentation.EnemyVisual(
                             ev.enemyId(), ev.fromX(), ev.fromY(), ev.enemyName(),
-                            ev.enemyHp(), ev.enemyMaxHp(), true, true, guard));
+                            ev.enemyHp(), ev.enemyMaxHp(), true, true, guard, elite));
                 }
             }
         }
@@ -436,6 +438,12 @@ public final class GameAnimator {
                 burstColor = UiTheme.CHEST_STATUS_GREEN;
                 break;
         }
+        if (outcome.curseHpPaid > 0) {
+            hpDamageFlash = 1.0;
+            hpDeltaLabel = "-" + outcome.curseHpPaid + " HP";
+            hpDeltaColor = COLOR_DAMAGE;
+            hpDeltaAge = 0.0;
+        }
         String label = type.getLabel().toUpperCase();
         setFloatingText(label, burstColor, outcome.openedChestX, outcome.openedChestY);
         enterPhase(Phase.CHEST_OPEN, CHEST_OPEN_DURATION);
@@ -460,7 +468,8 @@ public final class GameAnimator {
                 outcome.enemyMaxHp,
                 outcome.enemyWasWindingUp,
                 true,
-                outcome.enemyWasGuard
+                outcome.enemyWasGuard,
+                outcome.enemyWasElite
         );
         targetVis.opacity = 1.0;
         targetVis.recoil = 0.0;
@@ -771,7 +780,8 @@ public final class GameAnimator {
                         activeEnemyStrike.enemyMaxHp(),
                         false,
                         true,
-                        live != null && live.isGuard()
+                        live != null && live.isGuard(),
+                        live != null && live.isElite()
                 );
                 presentation.enemyVisuals.put(activeEnemyStrike.enemyId(), striker);
             }

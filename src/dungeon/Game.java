@@ -16,6 +16,7 @@ public class Game {
 
     private final boolean replaySeedOnReset;
     private final RewardConfig rewardConfig;
+    private final RiskRewardConfig riskConfig;
     private final SkillRegistry skillRegistry;
     private final RewardGenerator rewardGenerator;
     private final EnemyAiConfig aiConfig;
@@ -44,6 +45,7 @@ public class Game {
     private final ArrayList<String> unlockedDoorOrder;
     private final ArrayList<String> defeatedEnemyCoords;
     private final ArrayDeque<PendingRewardRequest> pendingRewardQueue;
+    private RiskPrompt activeRiskPrompt;
     private RewardOffer activeRewardOffer;
     private Chest activeRewardChest;
     private RewardCard lastClaimedRewardCard;
@@ -143,10 +145,18 @@ public class Game {
                                           int startX, int startY, Direction startDirection,
                                           RewardConfig rewardConfig, SkillRegistry skillRegistry,
                                           EnemyAiConfig aiConfig) {
+        return createTestScenario(seed, scenarioMap, startX, startY, startDirection,
+                rewardConfig, RiskRewardConfig.DEFAULT, skillRegistry, aiConfig);
+    }
+
+    public static Game createTestScenario(long seed, DungeonMap scenarioMap,
+                                          int startX, int startY, Direction startDirection,
+                                          RewardConfig rewardConfig, RiskRewardConfig riskConfig,
+                                          SkillRegistry skillRegistry, EnemyAiConfig aiConfig) {
         if (scenarioMap == null) {
             throw new IllegalArgumentException("scenarioMap cannot be null");
         }
-        return new Game(seed, true, rewardConfig, skillRegistry, aiConfig,
+        return new Game(seed, true, rewardConfig, riskConfig, skillRegistry, aiConfig,
                 null, scenarioMap, true,
                 startX, startY, startDirection != null ? startDirection : Direction.NORTH);
     }
@@ -155,14 +165,25 @@ public class Game {
                  SkillRegistry skillRegistry, EnemyAiConfig aiConfig,
                  DungeonMapFactory mapFactory, DungeonMap scenarioMap,
                  boolean overrideStartCoords, int startX, int startY, Direction startDirection) {
+        this(initialSeed, replaySeedOnReset, rewardConfig, RiskRewardConfig.DEFAULT,
+                skillRegistry, aiConfig, mapFactory, scenarioMap,
+                overrideStartCoords, startX, startY, startDirection);
+    }
+
+    private Game(long initialSeed, boolean replaySeedOnReset, RewardConfig rewardConfig,
+                 RiskRewardConfig riskConfig,
+                 SkillRegistry skillRegistry, EnemyAiConfig aiConfig,
+                 DungeonMapFactory mapFactory, DungeonMap scenarioMap,
+                 boolean overrideStartCoords, int startX, int startY, Direction startDirection) {
         this.replaySeedOnReset = replaySeedOnReset;
         this.rewardConfig = rewardConfig != null ? rewardConfig : RewardConfig.DEFAULT;
+        this.riskConfig = riskConfig != null ? riskConfig : RiskRewardConfig.DEFAULT;
         this.skillRegistry = skillRegistry != null ? skillRegistry : SkillCatalog.DEFAULT_REGISTRY;
         this.rewardGenerator = new RewardGenerator(this.rewardConfig, this.skillRegistry);
         this.aiConfig = aiConfig != null ? aiConfig : EnemyAiConfig.DEFAULT;
         this.enemyScheduler = new EnemyTurnScheduler(this.aiConfig);
         this.mapFactory = mapFactory != null ? mapFactory
-                : new ProceduralDungeonGenerator(DungeonGenerationConfig.DEFAULT, this.aiConfig);
+                : new ProceduralDungeonGenerator(DungeonGenerationConfig.DEFAULT, this.aiConfig, this.riskConfig);
         this.initialScenarioMap = scenarioMap;
         this.pristineScenarioSnapshot = scenarioMap != null ? scenarioMap.copyFresh() : null;
         this.consumedInitialScenarioMap = false;
@@ -234,6 +255,7 @@ public class Game {
         this.unlockedDoorOrder.clear();
         this.defeatedEnemyCoords.clear();
         this.pendingRewardQueue.clear();
+        this.activeRiskPrompt = null;
         this.activeRewardOffer = null;
         this.activeRewardChest = null;
         this.lastClaimedRewardCard = null;
@@ -249,6 +271,18 @@ public class Game {
 
     public RewardConfig getRewardConfig() {
         return rewardConfig;
+    }
+
+    public RiskRewardConfig getRiskConfig() {
+        return riskConfig;
+    }
+
+    public RiskPrompt getActiveRiskPrompt() {
+        return activeRiskPrompt;
+    }
+
+    public boolean isRiskPromptActive() {
+        return mode == GameMode.RISK_CONFIRM && activeRiskPrompt != null;
     }
 
     public SkillRegistry getSkillRegistry() {
@@ -312,7 +346,7 @@ public class Game {
         int px = player.getX();
         int py = player.getY();
         for (Enemy enemy : map.getEnemies()) {
-            if (!enemy.isAlive()) {
+            if (!enemy.isAlive() || enemy.isDormant()) {
                 continue;
             }
             if (EnemyPathfinder.manhattan(enemy.getX(), enemy.getY(), px, py) == 1) {
@@ -378,6 +412,7 @@ public class Game {
     }
 
     private void clearPendingRewards() {
+        activeRiskPrompt = null;
         activeRewardOffer = null;
         activeRewardChest = null;
         pendingDeferredChestEnemyPhase = false;
@@ -530,6 +565,9 @@ public class Game {
             case VICTORY:
             case GAME_OVER:
                 handleEndScreenCommand(cmd);
+                break;
+            case RISK_CONFIRM:
+                handleRiskConfirmCommand(cmd);
                 break;
             case REWARD:
                 handleRewardCommand(cmd);
@@ -960,6 +998,89 @@ public class Game {
         interactChest(chest);
     }
 
+    private void handleRiskConfirmCommand(String cmd) {
+        if ("Q".equals(cmd)) {
+            running = false;
+            return;
+        }
+        if (!player.isAlive()) {
+            clearPendingRewards();
+            mode = GameMode.GAME_OVER;
+            addLog("You have fallen in the Sunken Ward. Press R to restart or Q to quit.");
+            return;
+        }
+        if (activeRiskPrompt == null || !activeRiskPrompt.getChest().isUnopened()) {
+            activeRiskPrompt = null;
+            mode = GameMode.EXPLORE;
+            return;
+        }
+        if ("DECLINE".equals(cmd) || "NO".equals(cmd) || "N".equals(cmd)
+                || "CANCEL".equals(cmd) || "0".equals(cmd) || "ESC".equals(cmd) || "ESCAPE".equals(cmd)) {
+            activeRiskPrompt = null;
+            mode = GameMode.EXPLORE;
+            addLog("Declined Cursed Chest. No cost paid; chest remains optional.");
+            return;
+        }
+        if ("CONFIRM".equals(cmd) || "YES".equals(cmd) || "Y".equals(cmd)
+                || "ENTER".equals(cmd) || "ACCEPT".equals(cmd)) {
+            confirmActiveRiskPrompt();
+            return;
+        }
+        addLog("Cursed Chest confirmation pending. Enter CONFIRM (Y) to pay "
+                + activeRiskPrompt.getCurse().formatCostLabel() + " & open, or DECLINE (N / 0) to step back.");
+    }
+
+    private void confirmActiveRiskPrompt() {
+        if (!player.isAlive()) {
+            clearPendingRewards();
+            mode = GameMode.GAME_OVER;
+            return;
+        }
+        if (activeRiskPrompt == null) {
+            mode = GameMode.EXPLORE;
+            return;
+        }
+        Chest chest = activeRiskPrompt.getChest();
+        CurseSpec curse = activeRiskPrompt.getCurse();
+        if (!chest.isUnopened() || chest.isCursePaid()) {
+            activeRiskPrompt = null;
+            mode = GameMode.EXPLORE;
+            addLog("This Cursed Chest has already been resolved.");
+            return;
+        }
+        if (!curse.canAfford(player)) {
+            addLog(curse.getCannotAffordReason(player) + " Enter DECLINE to step back.");
+            return;
+        }
+        // Pre-flight atomic eligibility check: NEVER charge HP/Mana, mark curse paid, or advance
+        // worldTurn if the chest's hidden pool has no usable reward definitions (e.g. empty registry).
+        if (!chest.hasEligibleOffer(player, rewardGenerator)) {
+            activeRiskPrompt = null;
+            mode = GameMode.EXPLORE;
+            addLog("This Cursed Chest holds no usable rewards right now. No cost was charged.");
+            return;
+        }
+        // Atomic once-only curse charge guard: impossible to double-charge or bypass death.
+        if (!chest.markCursePaid()) {
+            activeRiskPrompt = null;
+            mode = GameMode.EXPLORE;
+            return;
+        }
+        if (curse.getCostType() == CurseCostType.HP) {
+            player.takeDamage(curse.getCostAmount());
+        } else {
+            player.spendMana(curse.getCostAmount());
+        }
+        activeRiskPrompt = null;
+        if (!player.isAlive()) {
+            clearPendingRewards();
+            mode = GameMode.GAME_OVER;
+            addLog("You have fallen in the Sunken Ward. Press R to restart or Q to quit.");
+            return;
+        }
+        openChestIntoReward(chest, curse);
+    }
+
     private void interactChest(Chest chest) {
         if (chest == null || !player.isAlive() || mode == GameMode.GAME_OVER) {
             return;
@@ -972,10 +1093,31 @@ public class Game {
             mode = GameMode.REWARD;
             return;
         }
+        if (map.isChestGuardedByLivingElite(chest)) {
+            Enemy guard = map.getEnemyById(chest.getGuardingEnemyId());
+            String guardName = guard != null ? guard.getName() : "Elite Goblin";
+            addLog("This Elite Chest is sealed while " + guardName
+                    + " lives. Defeat it to unseal this optional improved reward.");
+            return;
+        }
+        if (chest.isCursed() && !chest.isCursePaid()) {
+            CurseSpec curse = chest.getCurseSpec();
+            activeRiskPrompt = new RiskPrompt(chest, curse, rewardConfig, riskConfig);
+            mode = GameMode.RISK_CONFIRM;
+            addLog("CURSED CHEST [RISK]: Pay " + curse.formatCostLabel() + " ("
+                    + curse.getCostType().getSealName() + "). "
+                    + activeRiskPrompt.getGuaranteeLine() + " CONFIRM (Y) or DECLINE (N).");
+            return;
+        }
+        openChestIntoReward(chest, null);
+    }
+
+    private void openChestIntoReward(Chest chest, CurseSpec paidCurse) {
         long chestOfferSeed = seed ^ (((long) chest.getId().hashCode()) * 0x9E3779B97F4A7C15L);
-        RewardOffer offer = chest.open(player, rewardGenerator, new Random(chestOfferSeed));
+        RewardOffer offer = chest.open(player, rewardGenerator, new Random(chestOfferSeed), riskConfig);
         if (offer == null) {
             addLog("The chest holds no usable rewards right now.");
+            mode = GameMode.EXPLORE;
             return;
         }
         // Opening a chest pays 1 world turn; its enemy phase is deferred until the reward card is claimed.
@@ -985,7 +1127,15 @@ public class Game {
         activeRewardOffer = offer;
         mode = GameMode.REWARD;
         ChestType revealed = chest.getRevealedType();
-        addLog("Opened " + revealed.getLabel() + "! Reveal all " + offer.getCardCount() + " cards and choose 1.");
+        if (paidCurse != null) {
+            addLog("Paid " + paidCurse.formatCostLabel() + " and opened Cursed " + revealed.getLabel()
+                    + " [IMPROVED]! Reveal all " + offer.getCardCount() + " cards and choose 1.");
+        } else if (chest.getQualityTier().isImproved()) {
+            addLog("Opened " + revealed.getLabel() + " [IMPROVED]! Reveal all "
+                    + offer.getCardCount() + " cards and choose 1.");
+        } else {
+            addLog("Opened " + revealed.getLabel() + "! Reveal all " + offer.getCardCount() + " cards and choose 1.");
+        }
     }
 
     /**
@@ -999,6 +1149,9 @@ public class Game {
         }
         resolvingWorldTurn = true;
         try {
+            if (enemy.isDormant()) {
+                enemy.engage();
+            }
             int skillBonus = player.consumePendingAttackBonus();
             int playerAtk = player.getAttack() + skillBonus;
             int actualDealt = enemy.takeDamage(playerAtk);
@@ -1076,6 +1229,7 @@ public class Game {
         sb.append("  \"running\": ").append(running).append(",\n");
         sb.append("  \"commands\": ").append(commandCount).append(",\n");
         sb.append("  \"worldTurn\": ").append(worldTurn).append(",\n");
+        sb.append("  \"riskPromptActive\": ").append(isRiskPromptActive()).append(",\n");
         sb.append("  \"pendingRewards\": ").append(getPendingRewardCount()).append(",\n");
         sb.append("  \"position\": [").append(player.getX()).append(", ").append(player.getY()).append("],\n");
         sb.append("  \"direction\": ").append(player.getDirection().getId()).append(",\n");
@@ -1164,7 +1318,9 @@ public class Game {
                 sb.append("{\"id\": \"").append(escapeJson(e.getId()))
                         .append("\", \"name\": \"").append(escapeJson(e.getName()))
                         .append("\", \"role\": \"").append(escapeJson(e.getRoleName()))
-                        .append("\", \"intent\": \"").append(e.getIntent().name())
+                        .append("\", \"elite\": ").append(e.isElite())
+                        .append(", \"dormant\": ").append(e.isDormant())
+                        .append(", \"intent\": \"").append(e.getIntent().name())
                         .append("\", \"windingUp\": ").append(e.isWindingUp())
                         .append(", \"x\": ").append(e.getX())
                         .append(", \"y\": ").append(e.getY())
@@ -1186,6 +1342,8 @@ public class Game {
                     .append("\", \"x\": ").append(c.getX())
                     .append(", \"y\": ").append(c.getY())
                     .append(", \"state\": \"").append(c.getState().name())
+                    .append("\", \"riskType\": \"").append(c.getRiskType().name())
+                    .append("\", \"qualityTier\": \"").append(c.getQualityTier().name())
                     .append("\", \"revealedType\": ");
             if (c.getRevealedType() == null) sb.append("null}");
             else sb.append("\"").append(c.getRevealedType().name()).append("\"}");

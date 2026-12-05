@@ -48,7 +48,7 @@ import java.util.List;
  *  - Static world caching and same-color horizontal glyph run batching
  */
 public final class SceneRenderer {
-    private record EnemyGlyphKey(AsciiArt.Sprite art, Font font, int cellW, int cellH,
+    private record EnemyGlyphKey(AsciiArt.Sprite art, String variant, Font font, int cellW, int cellH,
                                  int ascent, int fog, int flash) {}
     private final Map<EnemyGlyphKey, BufferedImage> enemyGlyphCache =
             new LinkedHashMap<>(16, 0.75f, true) {
@@ -878,7 +878,7 @@ public final class SceneRenderer {
         for (Presentation.EnemyVisual ev : p.enemyVisuals.values()) {
             if (ev != null && ev.opacity > 0.01) {
                 addEnemySprite(ev.x, ev.y, ev.name, ev.hp, ev.maxHp,
-                        ev.opacity, ev.recoil, ev.lunge, ev.windingUp, ev.guard,
+                        ev.opacity, ev.recoil, ev.lunge, ev.windingUp, ev.guard, ev.elite, ev.dormant,
                         camX, camY, camDx, camDy, projCols, p.timeSeconds);
             }
         }
@@ -887,7 +887,7 @@ public final class SceneRenderer {
             addEnemySprite(combatEnemy.x, combatEnemy.y, combatEnemy.name,
                     combatEnemy.hp, combatEnemy.maxHp,
                     combatEnemy.opacity, combatEnemy.recoil, combatEnemy.lunge,
-                    combatEnemy.windingUp, combatEnemy.guard,
+                    combatEnemy.windingUp, combatEnemy.guard, combatEnemy.elite, combatEnemy.dormant,
                     camX, camY, camDx, camDy, projCols, p.timeSeconds);
         }
 
@@ -907,7 +907,7 @@ public final class SceneRenderer {
                 continue;
             }
             addEnemySprite(e.getX(), e.getY(), e.getName(), e.getHp(), e.getMaxHp(),
-                    1.0, 0.0, 0.0, e.isWindingUp(), e.isGuard(),
+                    1.0, 0.0, 0.0, e.isWindingUp(), e.isGuard(), e.isElite(), e.isDormant(),
                     camX, camY, camDx, camDy, projCols, p.timeSeconds);
         }
 
@@ -953,7 +953,7 @@ public final class SceneRenderer {
 
     private void addEnemySprite(double wx, double wy, String name, int hp, int maxHp,
                                 double opacity, double recoil, double lunge,
-                                boolean windingUp, boolean guard,
+                                boolean windingUp, boolean guard, boolean elite, boolean dormant,
                                 double camX, double camY, double camDx, double camDy,
                                 double projCols, double timeSeconds) {
         double dx = wx + 0.5 - camX;
@@ -978,7 +978,7 @@ public final class SceneRenderer {
         double idleBob = (opacity > 0.95 && clampedRecoil < 0.05 && clampedLunge < 0.05 && !windingUp)
                 ? Math.sin(timeSeconds * 2.4 + wx * 1.3 + wy * 0.7) * 0.012
                 : 0.0;
-        double heightFrac = 0.70 + idleBob + clampedLunge * 0.03 + (windingUp ? 0.02 : 0.0);
+        double heightFrac = (elite ? 0.75 : 0.70) + idleBob + clampedLunge * 0.03 + (windingUp ? 0.02 : 0.0);
 
         // Single unified 48x31 canonical goblin pose set across all depths (zero LOD switching jumps)
         AsciiArt.Sprite art;
@@ -995,7 +995,7 @@ public final class SceneRenderer {
 
         WorldSprite ws = new WorldSprite();
         ws.sprite = art;
-        ws.variant = "goblin";
+        ws.variant = elite ? "goblin_elite" : "goblin";
         ws.clipZ = baseZ;
         ws.drawZ = drawZ;
         ws.screenCol = screenCol;
@@ -1003,7 +1003,7 @@ public final class SceneRenderer {
         ws.liftFraction = clampedRecoil * 0.02;
         ws.opacity = Math.max(0.0, Math.min(1.0, opacity));
         ws.hitFlash = clampedRecoil > 0.01 ? clampedRecoil : (windingUp ? 0.22 : 0.0);
-        ws.shimmer = windingUp ? 0.9 : 0.0;
+        ws.shimmer = windingUp ? 0.9 : (elite ? 0.35 : 0.0);
         ws.isEnemy = true;
         ws.snapNearNative = false;
         ws.label = name;
@@ -1011,6 +1011,8 @@ public final class SceneRenderer {
         ws.maxHp = maxHp;
         ws.windingUp = windingUp;
         ws.guard = guard;
+        ws.elite = elite;
+        ws.dormant = dormant;
         visibleSprites.add(ws);
     }
 
@@ -1120,9 +1122,11 @@ public final class SceneRenderer {
                     break;
             }
         } else if (chest.isUnopened()) {
-            // Strictly identical closed chest art & neutral palette for ALL chest types.
+            // Strictly identical closed chest art & neutral palette per risk tier across ALL 3 secret categories (zero leak).
             ws.sprite = AsciiArt.CHEST_CLOSED;
-            ws.variant = "chest_closed";
+            ws.variant = chest.isCursed()
+                    ? "chest_cursed_closed"
+                    : (chest.isEliteGuarded() ? "chest_elite_closed" : "chest_closed");
             ws.heightFraction = 0.42;
             ws.shimmer = 0.25 + 0.20 * Math.sin(timeSeconds * 2.0 + chest.getX() * 1.3 + chest.getY() * 0.9);
         } else {
@@ -1297,7 +1301,7 @@ public final class SceneRenderer {
         if (ws.clipZ <= 7.8 && count >= Math.max(3, (last - first + 1) / 5)) {
             int center = originX + (min + max + 1) * cachedCellW / 2;
             enemyLabels.add(new EnemyLabel(ws.label, ws.hp, ws.maxHp, center, (int) Math.round(top),
-                    ws.opacity, ws.windingUp, ws.guard));
+                    ws.opacity, ws.windingUp, ws.guard, ws.elite, ws.dormant));
         }
     }
 
@@ -1305,7 +1309,7 @@ public final class SceneRenderer {
     private BufferedImage enemyGlyphImage(WorldSprite ws) {
         AsciiArt.Sprite art = ws.sprite;
         int fog = (int) Math.round(ws.drawZ * 8), flash = (int) Math.round(ws.hitFlash * 16);
-        EnemyGlyphKey key = new EnemyGlyphKey(art, cachedGlyphFont, cachedCellW, cachedCellH, cachedAscent, fog, flash);
+        EnemyGlyphKey key = new EnemyGlyphKey(art, ws.variant, cachedGlyphFont, cachedCellW, cachedCellH, cachedAscent, fog, flash);
         BufferedImage cached = enemyGlyphCache.get(key);
         if (cached != null) return cached;
         BufferedImage texture = new BufferedImage(art.width * cachedCellW, art.height * cachedCellH, BufferedImage.TYPE_INT_ARGB);
@@ -1470,7 +1474,7 @@ public final class SceneRenderer {
             int centerPx = originX + ((minVisCol + maxVisCol) * cellW) / 2;
             int topPx = originY + top * cellH;
             enemyLabels.add(new EnemyLabel(ws.label, ws.hp, ws.maxHp, centerPx, topPx,
-                    ws.opacity, ws.windingUp, ws.guard));
+                    ws.opacity, ws.windingUp, ws.guard, ws.elite, ws.dormant));
         }
     }
 
@@ -1667,7 +1671,9 @@ public final class SceneRenderer {
             }
 
             String baseName = el.name == null ? "Enemy" : el.name;
-            String nameStr = el.guard ? (baseName + " [Guard]") : baseName;
+            String nameStr = el.dormant ? (baseName + " [ELITE - ATTACK TO ENGAGE]")
+                    : (el.elite ? (baseName + " [ELITE]")
+                            : (el.guard ? (baseName + " [Guard]") : baseName));
             String hpStr = Math.max(0, el.hp) + "/" + Math.max(1, el.maxHp);
             int nameW = UiTheme.textWidth(fm, nameStr);
             int hpW = UiTheme.textWidth(fm, hpStr);
@@ -1704,11 +1710,13 @@ public final class SceneRenderer {
 
             g2.setColor(ScenePalette.LABEL_BG);
             g2.fillRect(bx, by, boxW, boxH);
-            g2.setColor(el.windingUp ? ScenePalette.WINDUP_BORDER : ScenePalette.HP_BORDER);
+            g2.setColor(el.windingUp ? ScenePalette.WINDUP_BORDER
+                    : (el.elite ? ScenePalette.ELITE_BORDER : ScenePalette.HP_BORDER));
             g2.drawRect(bx, by, boxW - 1, boxH - 1);
 
             int textY = by + 5 + fm.getAscent();
-            g2.setColor(el.guard ? ScenePalette.GUARD_TEXT : ScenePalette.LABEL_TEXT);
+            g2.setColor(el.elite ? ScenePalette.ELITE_TEXT
+                    : (el.guard ? ScenePalette.GUARD_TEXT : ScenePalette.LABEL_TEXT));
             UiTheme.drawText(g2, nameStr, bx + padX, textY);
             g2.setColor(ScenePalette.LABEL_SUBTEXT);
             UiTheme.drawText(g2, hpStr, bx + boxW - padX - hpW, textY);
@@ -1957,6 +1965,8 @@ public final class SceneRenderer {
         int maxHp;
         boolean windingUp;
         boolean guard;
+        boolean elite;
+        boolean dormant;
         ChestType burstType;
         double burstProgress;
     }
@@ -1970,9 +1980,11 @@ public final class SceneRenderer {
         final double opacity;
         final boolean windingUp;
         final boolean guard;
+        final boolean elite;
+        final boolean dormant;
 
         EnemyLabel(String name, int hp, int maxHp, int centerPx, int topPx, double opacity,
-                   boolean windingUp, boolean guard) {
+                   boolean windingUp, boolean guard, boolean elite, boolean dormant) {
             this.name = name;
             this.hp = hp;
             this.maxHp = maxHp;
@@ -1981,6 +1993,8 @@ public final class SceneRenderer {
             this.opacity = opacity;
             this.windingUp = windingUp;
             this.guard = guard;
+            this.elite = elite;
+            this.dormant = dormant;
         }
     }
 }

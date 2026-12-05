@@ -164,6 +164,8 @@ public final class GamePanel extends JPanel {
         bindLetterKey(im, am, KeyEvent.VK_M, "M");
         bindLetterKey(im, am, KeyEvent.VK_R, "R");
         bindLetterKey(im, am, KeyEvent.VK_Q, "Q");
+        bindLetterKey(im, am, KeyEvent.VK_Y, "Y");
+        bindLetterKey(im, am, KeyEvent.VK_N, "N");
 
         for (int d = 0; d <= 9; d++) {
             String keyId = Integer.toString(d);
@@ -341,7 +343,8 @@ public final class GamePanel extends JPanel {
                 overlayRenderer.paintOverlay(g2, w, h, controller, hoverPoint, hitRegions);
                 boolean topLinksActive = (activeOverlay != OverlayMode.VICTORY
                         && activeOverlay != OverlayMode.GAME_OVER
-                        && activeOverlay != OverlayMode.REWARD);
+                        && activeOverlay != OverlayMode.REWARD
+                        && activeOverlay != OverlayMode.RISK_CONFIRM);
                 paintTopBar(g2, w, topLinksActive);
             } else {
                 paintTopBar(g2, w, true);

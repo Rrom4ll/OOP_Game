@@ -22,6 +22,7 @@ public final class ProceduralDungeonGenerator implements DungeonMapFactory {
     private static final long TOPOLOGY_STREAM_SALT = 0x1A2B3C4D5E6F7701L;
     private static final long PLACEMENT_STREAM_SALT = 0x2B3C4D5E6F778802L;
     private static final long CHEST_TYPE_STREAM_SALT = 0x3C4D5E6F77889903L;
+    private static final long RISK_STREAM_SALT = 0x6F708192A3B4CC06L;
 
     private static final String[] ZONE_LABELS = {
             "ENTRY WARD",
@@ -35,22 +36,35 @@ public final class ProceduralDungeonGenerator implements DungeonMapFactory {
 
     private final DungeonGenerationConfig config;
     private final EnemyAiConfig aiConfig;
+    private final RiskRewardConfig riskConfig;
 
     public ProceduralDungeonGenerator() {
-        this(DungeonGenerationConfig.DEFAULT, EnemyAiConfig.DEFAULT);
+        this(DungeonGenerationConfig.DEFAULT, EnemyAiConfig.DEFAULT, RiskRewardConfig.DEFAULT);
     }
 
     public ProceduralDungeonGenerator(DungeonGenerationConfig config) {
-        this(config, EnemyAiConfig.DEFAULT);
+        this(config, EnemyAiConfig.DEFAULT, RiskRewardConfig.DEFAULT);
     }
 
     public ProceduralDungeonGenerator(DungeonGenerationConfig config, EnemyAiConfig aiConfig) {
+        this(config, aiConfig, RiskRewardConfig.DEFAULT);
+    }
+
+    public ProceduralDungeonGenerator(
+            DungeonGenerationConfig config,
+            EnemyAiConfig aiConfig,
+            RiskRewardConfig riskConfig) {
         this.config = config != null ? config : DungeonGenerationConfig.DEFAULT;
         this.aiConfig = aiConfig != null ? aiConfig : EnemyAiConfig.DEFAULT;
+        this.riskConfig = riskConfig != null ? riskConfig : RiskRewardConfig.DEFAULT;
     }
 
     public DungeonGenerationConfig getConfig() {
         return config;
+    }
+
+    public RiskRewardConfig getRiskConfig() {
+        return riskConfig;
     }
 
     @Override
@@ -64,9 +78,10 @@ public final class ProceduralDungeonGenerator implements DungeonMapFactory {
             Random topologyRng = deriveRng(seed, TOPOLOGY_STREAM_SALT, attempt + 1);
             Random placementRng = deriveRng(seed, PLACEMENT_STREAM_SALT, attempt + 1);
             Random chestTypeRng = deriveRng(seed, CHEST_TYPE_STREAM_SALT, 0);
+            Random riskRng = deriveRng(seed, RISK_STREAM_SALT, attempt + 1);
 
             DungeonMap candidate = attemptGenerate(
-                    seed, chosenPreset, topologyRng, placementRng, chestTypeRng, rCfg, attempt + 1);
+                    seed, chosenPreset, topologyRng, placementRng, chestTypeRng, riskRng, rCfg, attempt + 1);
             if (candidate != null) {
                 DungeonValidationResult result = DungeonValidator.validate(candidate, aiConfig, config);
                 if (result.isValid()) {
@@ -77,7 +92,8 @@ public final class ProceduralDungeonGenerator implements DungeonMapFactory {
 
         // Bounded retries exhausted: build deterministic validated playable fallback of the exact chosen size.
         Random fallbackChestRng = deriveRng(seed, CHEST_TYPE_STREAM_SALT, 0);
-        DungeonMap fallback = buildValidatedFallback(seed, chosenPreset, fallbackChestRng, rCfg, maxRetries);
+        Random fallbackRiskRng = deriveRng(seed, RISK_STREAM_SALT, 0);
+        DungeonMap fallback = buildValidatedFallback(seed, chosenPreset, fallbackChestRng, fallbackRiskRng, rCfg, maxRetries);
         DungeonValidationResult fallbackResult = DungeonValidator.validate(fallback, aiConfig, config);
         if (!fallbackResult.isValid()) {
             throw new IllegalStateException("Validated fallback map failed invariants: " + fallbackResult.formatSummary());
@@ -107,6 +123,7 @@ public final class ProceduralDungeonGenerator implements DungeonMapFactory {
             Random topoRng,
             Random placeRng,
             Random chestRng,
+            Random riskRng,
             RewardConfig rewardConfig,
             int attemptNumber) {
         int w = preset.getWidth();
@@ -330,7 +347,8 @@ public final class ProceduralDungeonGenerator implements DungeonMapFactory {
             }
         }
 
-        // 12. Place Enemies: 2 dynamic Guards (Silver & Iron doors) + scaled Pursuers
+        // 12. Optional Risk/Reward Placement (independent riskRng stream, strictly off critical path)
+        //     and Enemies: 2 dynamic Guards (Silver & Iron doors) + optional Elite Goblin + scaled Pursuers
         int targetEnemies = computeScaledCount(
                 preset.getMinEnemies(), preset.getMaxEnemies(), traversable, preset, placeRng);
         int targetPursuers = Math.max(2, targetEnemies - 2);
@@ -339,18 +357,66 @@ public final class ProceduralDungeonGenerator implements DungeonMapFactory {
         List<int[]> enemyPositions = new ArrayList<>();
         int enemyNum = 1;
 
-        // Place Pursuers first across Z0, Z1, Z2 (and optionally Z3 on LARGE)
-        int[] pursuerMinPerZone = {0, 1, 1, 0};
-        int[] pursuerMaxPerZone = preset == DungeonSizePreset.LARGE
-                ? new int[]{2, 3, 3, 1}
-                : (preset == DungeonSizePreset.MEDIUM ? new int[]{2, 2, 2, 0} : new int[]{1, 2, 2, 0});
-        int[] pursuerTargets = distributeCountsAcrossZones(targetPursuers, pursuerMinPerZone, pursuerMaxPerZone, placeRng);
-
-        // Register guards in enemyPositions list first so pursuers keep spacing from guards too
+        // Register guards in enemyPositions list first so pursuers and elites keep spacing from guards too
         enemyPositions.add(new int[]{silverGuardX, silverGuardY});
         enemyPositions.add(new int[]{ironGuardX, ironGuardY});
 
         int safeDist = Math.max(config.getSafeSpawnEnemyDistance(), aiConfig.getDetectionRange() + 1);
+
+        Set<Long> criticalPathTiles = computeCriticalPathTiles(
+                walls, chestGrid, doors, startX, startY,
+                swordPos, armorPos, copperKeyPos, anchors[0],
+                silverKeyPos, anchors[1], ironKeyPos, anchors[2],
+                stairsX, stairsY);
+
+        int eliteChestIndex = -1;
+        boolean placedElite = false;
+        if (riskConfig.isEnableEliteRooms() && chests.size() >= 2) {
+            EliteAlcoveChoice eliteChoice = pickOptionalEliteAlcove(
+                    walls, zones, chestGrid, chests, reserved, criticalPathTiles,
+                    startX, startY, safeDist, anchors, copperKeyPos, silverKeyPos, ironKeyPos,
+                    stairsX, stairsY, enemyPositions, riskRng);
+            if (eliteChoice != null) {
+                eliteChestIndex = eliteChoice.chestIndex();
+                int ex = eliteChoice.eliteX();
+                int ey = eliteChoice.eliteY();
+                int ez = eliteChoice.zoneIndex();
+                String eliteId = "goblin_elite_1";
+                Chest baseChest = chests.get(eliteChestIndex);
+                chests.set(eliteChestIndex, baseChest.withEliteGuard(eliteId));
+                reserved.add(pack(ex, ey));
+                enemyPositions.add(new int[]{ex, ey});
+                enemies.add(Enemy.createEliteGoblin(eliteId, ex, ey, "Elite Goblin", riskConfig));
+                placedElite = true;
+                markRiskAlcoveZoneLabels(zoneNames, walls, zones[ez], criticalPathTiles,
+                        ex, ey, baseChest.getX(), baseChest.getY(), ZONE_LABELS[ez] + " / ELITE ALCOVE [RISK]");
+            }
+        }
+
+        if (riskConfig.isEnableCursedChests() && chests.size() >= 2) {
+            List<Integer> cursedCandidates = new ArrayList<>();
+            for (int i = 0; i < chests.size(); i++) {
+                if (i != eliteChestIndex) {
+                    cursedCandidates.add(i);
+                }
+            }
+            // Preserve at least 1 ordinary (non-risk) chest on every map
+            if (cursedCandidates.size() >= 2 || (eliteChestIndex < 0 && cursedCandidates.size() >= 2)) {
+                int chosenIdx = cursedCandidates.get(riskRng.nextInt(cursedCandidates.size()));
+                CurseSpec spec = riskConfig.rollCurseSpec(riskRng);
+                chests.set(chosenIdx, chests.get(chosenIdx).withCurse(spec));
+            }
+        }
+
+        int remainingPursuers = placedElite ? Math.max(1, targetPursuers - 1) : targetPursuers;
+
+        // Place Pursuers across Z0, Z1, Z2 (and optionally Z3 on LARGE)
+        int[] pursuerMinPerZone = placedElite ? new int[]{0, 0, 1, 0} : new int[]{0, 1, 1, 0};
+        int[] pursuerMaxPerZone = preset == DungeonSizePreset.LARGE
+                ? new int[]{2, 3, 3, 1}
+                : (preset == DungeonSizePreset.MEDIUM ? new int[]{2, 2, 2, 0} : new int[]{1, 2, 2, 0});
+        int[] pursuerTargets = distributeCountsAcrossZones(remainingPursuers, pursuerMinPerZone, pursuerMaxPerZone, placeRng);
+
         for (int z = 0; z < 4; z++) {
             for (int p = 0; p < pursuerTargets[z]; p++) {
                 int[] pos = pickSafePursuerTile(
@@ -425,6 +491,227 @@ public final class ProceduralDungeonGenerator implements DungeonMapFactory {
     }
 
     private record DoorAnchor(int doorX, int doorY, int nearX, int nearY, int farX, int farY) {}
+
+    private record EliteAlcoveChoice(int chestIndex, int eliteX, int eliteY, int zoneIndex) {}
+
+    private Set<Long> computeCriticalPathTiles(
+            boolean[][] walls,
+            boolean[][] chestGrid,
+            List<Door> doors,
+            int startX, int startY,
+            int[] swordPos, int[] armorPos,
+            int[] copperKeyPos, DoorAnchor copperAnchor,
+            int[] silverKeyPos, DoorAnchor silverAnchor,
+            int[] ironKeyPos, DoorAnchor ironAnchor,
+            int stairsX, int stairsY) {
+        Set<Long> tiles = new HashSet<>();
+        tiles.add(pack(startX, startY));
+        tiles.add(pack(stairsX, stairsY));
+        tiles.add(pack(swordPos[0], swordPos[1]));
+        tiles.add(pack(armorPos[0], armorPos[1]));
+        tiles.add(pack(copperKeyPos[0], copperKeyPos[1]));
+        tiles.add(pack(silverKeyPos[0], silverKeyPos[1]));
+        tiles.add(pack(ironKeyPos[0], ironKeyPos[1]));
+        for (DoorAnchor a : new DoorAnchor[]{copperAnchor, silverAnchor, ironAnchor}) {
+            tiles.add(pack(a.doorX, a.doorY));
+            tiles.add(pack(a.nearX, a.nearY));
+            tiles.add(pack(a.farX, a.farY));
+        }
+
+        addShortestPath(tiles, walls, chestGrid, doors, Set.of(), startX, startY, swordPos[0], swordPos[1]);
+        addShortestPath(tiles, walls, chestGrid, doors, Set.of(), startX, startY, armorPos[0], armorPos[1]);
+        addShortestPath(tiles, walls, chestGrid, doors, Set.of(), startX, startY, copperKeyPos[0], copperKeyPos[1]);
+        addShortestPath(tiles, walls, chestGrid, doors, Set.of(), copperKeyPos[0], copperKeyPos[1], copperAnchor.nearX, copperAnchor.nearY);
+
+        Set<String> s1 = Set.of("copper");
+        addShortestPath(tiles, walls, chestGrid, doors, s1, copperAnchor.farX, copperAnchor.farY, silverKeyPos[0], silverKeyPos[1]);
+        addShortestPath(tiles, walls, chestGrid, doors, s1, silverKeyPos[0], silverKeyPos[1], silverAnchor.nearX, silverAnchor.nearY);
+
+        Set<String> s2 = Set.of("copper", "silver");
+        addShortestPath(tiles, walls, chestGrid, doors, s2, silverAnchor.farX, silverAnchor.farY, ironKeyPos[0], ironKeyPos[1]);
+        addShortestPath(tiles, walls, chestGrid, doors, s2, ironKeyPos[0], ironKeyPos[1], ironAnchor.nearX, ironAnchor.nearY);
+
+        Set<String> s3 = Set.of("copper", "silver", "iron");
+        addShortestPath(tiles, walls, chestGrid, doors, s3, ironAnchor.farX, ironAnchor.farY, stairsX, stairsY);
+        return tiles;
+    }
+
+    private void addShortestPath(
+            Set<Long> out,
+            boolean[][] walls,
+            boolean[][] chestGrid,
+            List<Door> doors,
+            Set<String> openDoors,
+            int sx, int sy, int tx, int ty) {
+        int h = walls.length;
+        int w = walls[0].length;
+        int[][] parentX = new int[h][w];
+        int[][] parentY = new int[h][w];
+        boolean[][] vis = new boolean[h][w];
+        for (int y = 0; y < h; y++) {
+            Arrays.fill(parentX[y], -1);
+            Arrays.fill(parentY[y], -1);
+        }
+        ArrayDeque<int[]> q = new ArrayDeque<>();
+        vis[sy][sx] = true;
+        q.addLast(new int[]{sx, sy});
+        boolean found = (sx == tx && sy == ty);
+        while (!q.isEmpty() && !found) {
+            int[] cur = q.pollFirst();
+            for (int i = 0; i < 4; i++) {
+                int nx = cur[0] + DX[i];
+                int ny = cur[1] + DY[i];
+                if (nx < 0 || nx >= w || ny < 0 || ny >= h || vis[ny][nx] || walls[ny][nx] || chestGrid[ny][nx]) {
+                    continue;
+                }
+                if (isDoorBlocked(doors, openDoors, nx, ny)) {
+                    continue;
+                }
+                vis[ny][nx] = true;
+                parentX[ny][nx] = cur[0];
+                parentY[ny][nx] = cur[1];
+                if (nx == tx && ny == ty) {
+                    found = true;
+                    break;
+                }
+                q.addLast(new int[]{nx, ny});
+            }
+        }
+        if (!found) {
+            return;
+        }
+        int cx = tx;
+        int cy = ty;
+        while (cx >= 0 && cy >= 0) {
+            out.add(pack(cx, cy));
+            if (cx == sx && cy == sy) {
+                break;
+            }
+            int px = parentX[cy][cx];
+            int py = parentY[cy][cx];
+            cx = px;
+            cy = py;
+        }
+    }
+
+    private static boolean isDoorBlocked(List<Door> doors, Set<String> openDoors, int x, int y) {
+        for (Door d : doors) {
+            if (d.getX() == x && d.getY() == y) {
+                String kt = d.getRequiredKeyType() == null ? "" : d.getRequiredKeyType().toLowerCase();
+                return !openDoors.contains(kt);
+            }
+        }
+        return false;
+    }
+
+    private EliteAlcoveChoice pickOptionalEliteAlcove(
+            boolean[][] walls,
+            ZoneBox[] zones,
+            boolean[][] chestGrid,
+            List<Chest> chests,
+            Set<Long> reserved,
+            Set<Long> criticalPathTiles,
+            int startX, int startY, int safeDist,
+            DoorAnchor[] anchors,
+            int[] copperKey, int[] silverKey, int[] ironKey,
+            int stairsX, int stairsY,
+            List<int[]> existingEnemies,
+            Random riskRng) {
+        List<EliteAlcoveChoice> preferred = new ArrayList<>();
+        List<EliteAlcoveChoice> fallback = new ArrayList<>();
+
+        for (int ci = 0; ci < chests.size(); ci++) {
+            Chest c = chests.get(ci);
+            int z = findZoneIndex(zones, c.getX(), c.getY());
+            if (z < 0) {
+                continue;
+            }
+            for (int d = 0; d < 4; d++) {
+                int ex = c.getX() + DX[d];
+                int ey = c.getY() + DY[d];
+                if (!zones[z].contains(ex, ey) || walls[ey][ex] || chestGrid[ey][ex]) {
+                    continue;
+                }
+                long key = pack(ex, ey);
+                if (reserved.contains(key) || criticalPathTiles.contains(key)) {
+                    continue;
+                }
+                int distStart = EnemyPathfinder.manhattan(startX, startY, ex, ey);
+                if (distStart < safeDist || (z == 0 && distStart <= aiConfig.getDetectionRange() + 1)) {
+                    continue;
+                }
+                if (EnemyPathfinder.manhattan(ex, ey, stairsX, stairsY) <= 1
+                        || EnemyPathfinder.manhattan(ex, ey, copperKey[0], copperKey[1]) <= 1
+                        || EnemyPathfinder.manhattan(ex, ey, silverKey[0], silverKey[1]) <= 1
+                        || EnemyPathfinder.manhattan(ex, ey, ironKey[0], ironKey[1]) <= 1) {
+                    continue;
+                }
+                boolean nearDoor = false;
+                for (DoorAnchor a : anchors) {
+                    if (EnemyPathfinder.manhattan(ex, ey, a.doorX, a.doorY) <= 2) {
+                        nearDoor = true;
+                        break;
+                    }
+                }
+                if (nearDoor) {
+                    continue;
+                }
+                boolean tooCloseToOther = false;
+                for (int[] other : existingEnemies) {
+                    if (EnemyPathfinder.manhattan(ex, ey, other[0], other[1]) < 2) {
+                        tooCloseToOther = true;
+                        break;
+                    }
+                }
+                if (tooCloseToOther) {
+                    continue;
+                }
+                // Crucial optionality guarantee: marking (ex, ey) impassable MUST keep the zone 100% connected
+                chestGrid[ey][ex] = true;
+                boolean staysConnected = isZoneConnectedAvoidingChests(walls, chestGrid, zones[z]);
+                chestGrid[ey][ex] = false;
+                if (!staysConnected) {
+                    continue;
+                }
+
+                EliteAlcoveChoice choice = new EliteAlcoveChoice(ci, ex, ey, z);
+                if (z == 1 || z == 2) {
+                    preferred.add(choice);
+                } else {
+                    fallback.add(choice);
+                }
+            }
+        }
+        List<EliteAlcoveChoice> pool = !preferred.isEmpty() ? preferred : fallback;
+        return pool.isEmpty() ? null : pool.get(riskRng.nextInt(pool.size()));
+    }
+
+    private static int findZoneIndex(ZoneBox[] zones, int x, int y) {
+        for (int z = 0; z < zones.length; z++) {
+            if (zones[z].contains(x, y)) {
+                return z;
+            }
+        }
+        return -1;
+    }
+
+    private static void markRiskAlcoveZoneLabels(
+            String[][] zoneNames,
+            boolean[][] walls,
+            ZoneBox box,
+            Set<Long> criticalPathTiles,
+            int eliteX, int eliteY, int chestX, int chestY,
+            String riskLabel) {
+        zoneNames[eliteY][eliteX] = riskLabel;
+        zoneNames[chestY][chestX] = riskLabel;
+        for (int i = 0; i < 4; i++) {
+            int nx = eliteX + DX[i];
+            int ny = eliteY + DY[i];
+            if (box.contains(nx, ny) && !walls[ny][nx] && !criticalPathTiles.contains(pack(nx, ny))) {
+                zoneNames[ny][nx] = riskLabel;
+            }
+        }
+    }
 
     private ZoneBox[] partitionZones(int w, int h, Random rng) {
         int family = rng.nextInt(3);
@@ -1127,6 +1414,7 @@ public final class ProceduralDungeonGenerator implements DungeonMapFactory {
             long seed,
             DungeonSizePreset preset,
             Random chestRng,
+            Random riskRng,
             RewardConfig rewardConfig,
             int attemptsUsed) {
         int w = preset.getWidth();
@@ -1215,15 +1503,24 @@ public final class ProceduralDungeonGenerator implements DungeonMapFactory {
             floorItems[z3.y1 - 1][z3.x0 + 1] = new Potion("Healing Potion", '!', 10);
         }
 
-        // Dynamic Guards anchored to Silver and Iron doors + scaled Pursuers
+        // Dynamic Guards anchored to Silver and Iron doors + optional Elite Goblin + scaled Pursuers
         List<Enemy> enemies = new ArrayList<>();
         int eNum = 1;
         enemies.add(new Enemy("goblin_" + eNum, z1.x0 + 2, z1.y0 + 2,
                 "Goblin " + eNum, 12, 5, 5, 1, PursuerBehavior.INSTANCE));
         eNum++;
-        enemies.add(new Enemy("goblin_" + eNum, z2.x1 - 2, z2.y0 + 1,
-                "Goblin " + eNum, 12, 5, 5, 1, PursuerBehavior.INSTANCE));
-        eNum++;
+        int eliteX = z2.x0 + 1;
+        int eliteY = z2.y1 - 2;
+        boolean fallbackHasElite = riskConfig.isEnableEliteRooms();
+        if (fallbackHasElite) {
+            enemies.add(Enemy.createEliteGoblin("goblin_elite_1", eliteX, eliteY, "Elite Goblin", riskConfig));
+            zoneNames[eliteY][eliteX] = "SILVER WARD / ELITE ALCOVE [RISK]";
+            zoneNames[z2.y1 - 1][z2.x0 + 1] = "SILVER WARD / ELITE ALCOVE [RISK]";
+        } else {
+            enemies.add(new Enemy("goblin_" + eNum, z2.x1 - 2, z2.y0 + 1,
+                    "Goblin " + eNum, 12, 5, 5, 1, PursuerBehavior.INSTANCE));
+            eNum++;
+        }
         if (preset.getMinEnemies() >= 6) {
             enemies.add(new Enemy("goblin_" + eNum, z0.x1 - 1, z0.y1 - 2,
                     "Goblin " + eNum, 12, 5, 5, 1, PursuerBehavior.INSTANCE));
@@ -1246,11 +1543,13 @@ public final class ProceduralDungeonGenerator implements DungeonMapFactory {
         enemies.add(new Enemy("goblin_guard_iron", ironX, ironY + 1,
                 "Goblin " + eNum, 12, 5, 5, 1, GuardBehavior.INSTANCE));
 
-        // Non-blocking world chests placed in open quadrant corners
+        // Non-blocking world chests placed in open quadrant corners (1 ordinary + 1 optional cursed + 1 optional elite)
         List<Chest> chests = new ArrayList<>();
         chests.add(new Chest("chest_fb_1", z0.x0 + 1, z0.y0 + 1, rewardConfig.rollChestType(chestRng)));
-        chests.add(new Chest("chest_fb_2", z1.x1 - 1, z1.y0 + 1, rewardConfig.rollChestType(chestRng)));
-        chests.add(new Chest("chest_fb_3", z2.x0 + 1, z2.y1 - 1, rewardConfig.rollChestType(chestRng)));
+        Chest fb2 = new Chest("chest_fb_2", z1.x1 - 1, z1.y0 + 1, rewardConfig.rollChestType(chestRng));
+        chests.add(riskConfig.isEnableCursedChests() ? fb2.withCurse(riskConfig.rollCurseSpec(riskRng)) : fb2);
+        Chest fb3 = new Chest("chest_fb_3", z2.x0 + 1, z2.y1 - 1, rewardConfig.rollChestType(chestRng));
+        chests.add(fallbackHasElite ? fb3.withEliteGuard("goblin_elite_1") : fb3);
         if (preset.getMinChests() >= 4) {
             chests.add(new Chest("chest_fb_4", z3.x0 + 1, z3.y0 + 1, rewardConfig.rollChestType(chestRng)));
         }

@@ -21,10 +21,12 @@ public class Enemy {
     private final int expReward;
     private final int wpReward;
     private final EnemyBehavior behavior;
+    private final boolean elite;
     private boolean rewardGranted;
 
     // Per-enemy mutable AI state (never shared inside strategy instances)
     private EnemyIntent intent;
+    private boolean engaged;
     private boolean alerted;
     private boolean hasLastSeen;
     private int lastSeenX;
@@ -43,6 +45,11 @@ public class Enemy {
 
     public Enemy(String id, int x, int y, String name, int maxHp, int attack, int expReward,
                  int wpReward, EnemyBehavior behavior) {
+        this(id, x, y, name, maxHp, attack, expReward, wpReward, behavior, false);
+    }
+
+    public Enemy(String id, int x, int y, String name, int maxHp, int attack, int expReward,
+                 int wpReward, EnemyBehavior behavior, boolean elite) {
         this.id = (id != null && !id.isBlank()) ? id : defaultIdFor(name, x, y);
         this.homeX = x;
         this.homeY = y;
@@ -55,8 +62,30 @@ public class Enemy {
         this.expReward = expReward;
         this.wpReward = Math.max(0, wpReward);
         this.behavior = behavior != null ? behavior : PursuerBehavior.INSTANCE;
+        this.elite = elite;
         this.rewardGranted = false;
         resetAiState();
+    }
+
+    /**
+     * Factory for an optional Elite variant of the existing Goblin species (12 HP, 5 ATK, 5 EXP, 1 WP)
+     * scaled by configurable multipliers in {@link RiskRewardConfig}. Never introduces a new species.
+     */
+    public static Enemy createEliteGoblin(String id, int x, int y, String name, RiskRewardConfig config) {
+        RiskRewardConfig cfg = config != null ? config : RiskRewardConfig.DEFAULT;
+        String resolvedName = (name != null && !name.isBlank()) ? name : "Elite Goblin";
+        return new Enemy(
+                id,
+                x,
+                y,
+                resolvedName,
+                cfg.computeEliteHp(12),
+                cfg.computeEliteAttack(5),
+                cfg.computeEliteExp(5),
+                cfg.computeEliteWp(1),
+                PursuerBehavior.INSTANCE,
+                true
+        );
     }
 
     private static String defaultIdFor(String name, int x, int y) {
@@ -122,7 +151,28 @@ public class Enemy {
     }
 
     public String getRoleName() {
-        return behavior.getRoleName();
+        return elite ? ("Elite " + behavior.getRoleName()) : behavior.getRoleName();
+    }
+
+    public boolean isElite() {
+        return elite;
+    }
+
+    /**
+     * Optional Elite enemies start dormant until the player voluntarily attacks them,
+     * guaranteeing a visible opt-in risk choice before commitment without weakening
+     * ordinary Goblin pursuit or stationary door Guards.
+     */
+    public boolean isDormant() {
+        return isAlive() && elite && !engaged;
+    }
+
+    public boolean isEngaged() {
+        return engaged;
+    }
+
+    void engage() {
+        this.engaged = true;
     }
 
     public boolean isGuard() {
@@ -220,6 +270,7 @@ public class Enemy {
     /** Clears all transient AI timers and tracking state (used on run start/reset). */
     public final void resetAiState() {
         this.intent = EnemyIntent.IDLE;
+        this.engaged = !this.elite;
         this.alerted = false;
         this.hasLastSeen = false;
         this.lastSeenX = -1;

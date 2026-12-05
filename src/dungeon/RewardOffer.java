@@ -16,6 +16,7 @@ public final class RewardOffer {
     private final RewardSource source;
     private final int sourceLevel;
     private final String title;
+    private final RewardQualityTier qualityTier;
     private final List<RewardCard> cards;
     private final boolean[] revealed;
     private int selectedIndex = -1;
@@ -24,6 +25,15 @@ public final class RewardOffer {
     private String claimSummary = "";
 
     public RewardOffer(RewardSource source, int sourceLevel, String title, List<RewardCard> cards) {
+        this(source, sourceLevel, title, cards, RewardQualityTier.STANDARD);
+    }
+
+    public RewardOffer(
+            RewardSource source,
+            int sourceLevel,
+            String title,
+            List<RewardCard> cards,
+            RewardQualityTier qualityTier) {
         if (source == null) {
             throw new IllegalArgumentException("source must not be null");
         }
@@ -33,6 +43,7 @@ public final class RewardOffer {
         this.source = source;
         this.sourceLevel = sourceLevel;
         this.title = (title == null || title.isEmpty()) ? source.getLabel().toUpperCase() + " REWARD" : title;
+        this.qualityTier = qualityTier != null ? qualityTier : RewardQualityTier.STANDARD;
         this.cards = Collections.unmodifiableList(new ArrayList<>(cards));
         this.revealed = new boolean[this.cards.size()];
     }
@@ -47,6 +58,14 @@ public final class RewardOffer {
 
     public String getTitle() {
         return title;
+    }
+
+    public RewardQualityTier getQualityTier() {
+        return qualityTier;
+    }
+
+    public boolean isImprovedQuality() {
+        return qualityTier == RewardQualityTier.IMPROVED;
     }
 
     public int getCardCount() {

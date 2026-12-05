@@ -39,6 +39,8 @@ public final class ActionOutcome {
         DOOR_UNLOCKED,
         DOOR_LOCKED,
         CHEST_OPENED,
+        RISK_PROMPT_OPENED,
+        RISK_DECLINED,
         BUMPED_WALL,
         INVENTORY_ACTION,
         SKILL_ACTION,
@@ -79,6 +81,8 @@ public final class ActionOutcome {
     public final ChestType openedChestType;
     public final int openedChestX, openedChestY;
     public final String openedChestName;
+    public final int curseHpPaid;
+    public final int curseManaPaid;
 
     private record ResourceChange(
             int beforeWorldTurn, int afterWorldTurn,
@@ -86,7 +90,8 @@ public final class ActionOutcome {
             int beforeWp, int afterWp, int beforeBonus, int afterBonus,
             Skill skill, boolean learned, boolean activated, RewardCard claimedReward,
             ChestType openedChestType, int openedChestX, int openedChestY, String openedChestName,
-            String enemyId, boolean enemyWasWindingUp, boolean enemyWasGuard,
+            int curseHpPaid, int curseManaPaid,
+            String enemyId, boolean enemyWasWindingUp, boolean enemyWasGuard, boolean enemyWasElite,
             List<EnemyTurnEvent> enemyEvents) {}
 
     // Movement / Pickup / Victory
@@ -102,6 +107,7 @@ public final class ActionOutcome {
     public final int enemyBeforeHp, enemyAfterHp, enemyMaxHp;
     public final boolean enemyWasWindingUp;
     public final boolean enemyWasGuard;
+    public final boolean enemyWasElite;
     public final int enemyDamageDealt;
     public final boolean enemyDefeated;
     public final int playerDamageTaken;
@@ -199,6 +205,7 @@ public final class ActionOutcome {
         this.enemyMaxHp = enemyMaxHp;
         this.enemyWasWindingUp = resources.enemyWasWindingUp();
         this.enemyWasGuard = resources.enemyWasGuard();
+        this.enemyWasElite = resources.enemyWasElite();
         this.enemyDamageDealt = enemyDamageDealt;
         this.enemyDefeated = enemyDefeated;
         this.enemyEvents = resources.enemyEvents() != null
@@ -255,6 +262,8 @@ public final class ActionOutcome {
         this.openedChestX = resources.openedChestX();
         this.openedChestY = resources.openedChestY();
         this.openedChestName = resources.openedChestName();
+        this.curseHpPaid = resources.curseHpPaid();
+        this.curseManaPaid = resources.curseManaPaid();
     }
 
     public boolean hasEnemyVisualEvents() {
@@ -309,6 +318,7 @@ public final class ActionOutcome {
         String enemyName = aheadEnemy != null ? aheadEnemy.getName() : null;
         boolean enemyWasWindingUp = aheadEnemy != null && aheadEnemy.isWindingUp();
         boolean enemyWasGuard = aheadEnemy != null && aheadEnemy.isGuard();
+        boolean enemyWasElite = aheadEnemy != null && aheadEnemy.isElite();
 
         Door aheadDoor = (beforeMode == GameMode.EXPLORE)
                 ? beforeMap.getDoorAt(aheadX, aheadY)
@@ -318,6 +328,9 @@ public final class ActionOutcome {
         Chest aheadChest = (beforeMode == GameMode.EXPLORE && beforeAlive)
                 ? beforeMap.getChestAt(aheadX, aheadY)
                 : null;
+        if (aheadChest == null && beforeMode == GameMode.RISK_CONFIRM && game.getActiveRiskPrompt() != null) {
+            aheadChest = game.getActiveRiskPrompt().getChest();
+        }
         boolean chestWasUnopened = aheadChest != null && aheadChest.isUnopened();
 
         boolean aheadWall = !beforeMap.inBounds(aheadX, aheadY) || beforeMap.isWall(aheadX, aheadY);
@@ -374,9 +387,14 @@ public final class ActionOutcome {
                 && beforeOffer.isClaimed() && beforeOffer.getClaimedIndex() >= 0)
                 ? beforeOffer.getRevealedCard(beforeOffer.getClaimedIndex())
                 : null;
-        boolean chestJustOpened = beforeMode == GameMode.EXPLORE
-                && ("W".equals(normalized) || "OPEN".equals(normalized))
+        boolean chestJustOpened = ((beforeMode == GameMode.EXPLORE
+                && ("W".equals(normalized) || "OPEN".equals(normalized)))
+                || (beforeMode == GameMode.RISK_CONFIRM && afterMode == GameMode.REWARD))
                 && aheadChest != null && chestWasUnopened && !aheadChest.isUnopened();
+        int curseHpPaid = (beforeMode == GameMode.RISK_CONFIRM && chestJustOpened)
+                ? Math.max(0, beforeHp - afterHp) : 0;
+        int curseManaPaid = (beforeMode == GameMode.RISK_CONFIRM && chestJustOpened)
+                ? Math.max(0, beforeMana - afterPlayer.getMana()) : 0;
 
         ResourceChange resources = new ResourceChange(
                 beforeWorldTurn, afterWorldTurn,
@@ -389,10 +407,12 @@ public final class ActionOutcome {
                 requestedSkill != null && beforeBonus == 0 && afterPlayer.getPendingAttackBonus() > 0,
                 claimedReward,
                 chestJustOpened ? aheadChest.getRevealedType() : null,
-                chestJustOpened ? aheadX : -1,
-                chestJustOpened ? aheadY : -1,
+                chestJustOpened ? aheadChest.getX() : -1,
+                chestJustOpened ? aheadChest.getY() : -1,
                 chestJustOpened ? aheadChest.getDisplayName() : null,
-                enemyId, enemyWasWindingUp, enemyWasGuard,
+                curseHpPaid,
+                curseManaPaid,
+                enemyId, enemyWasWindingUp, enemyWasGuard, enemyWasElite,
                 turnEvents);
 
         if (!stillRunning) {
@@ -530,10 +550,42 @@ public final class ActionOutcome {
                     lastMsg, resources);
         }
 
-        // Chest opened
+        // Chest opened (direct ordinary/elite chest OR confirmed cursed chest)
         if (chestJustOpened) {
             return new ActionOutcome(
                     normalized, Type.CHEST_OPENED, true,
+                    beforeX, beforeY, afterX, afterY,
+                    beforeDir, afterDir, beforeMode, afterMode,
+                    beforeHp, afterHp, beforeMaxHp, afterMaxHp,
+                    beforeExp, afterExp, beforeLevel, afterLevel,
+                    beforeAttack, afterAttack, beforeDefense, afterDefense,
+                    null, false, false,
+                    false, null, -1, -1, 0, 0, 0, 0, false, curseHpPaid, 0, 0, false, playerDead,
+                    null, null, -1, -1,
+                    null, 0, false, false, false, false, false,
+                    lastMsg, resources);
+        }
+
+        // Risk confirmation prompt opened (Cursed Chest inspected BEFORE paying)
+        if (beforeMode == GameMode.EXPLORE && afterMode == GameMode.RISK_CONFIRM) {
+            return new ActionOutcome(
+                    normalized, Type.RISK_PROMPT_OPENED, true,
+                    beforeX, beforeY, afterX, afterY,
+                    beforeDir, afterDir, beforeMode, afterMode,
+                    beforeHp, afterHp, beforeMaxHp, afterMaxHp,
+                    beforeExp, afterExp, beforeLevel, afterLevel,
+                    beforeAttack, afterAttack, beforeDefense, afterDefense,
+                    null, false, false,
+                    false, null, -1, -1, 0, 0, 0, 0, false, 0, 0, 0, false, false,
+                    null, null, -1, -1,
+                    null, 0, false, false, false, false, false,
+                    lastMsg, resources);
+        }
+
+        // Risk confirmation declined (0 cost, 0 turns, chest stays optional)
+        if (beforeMode == GameMode.RISK_CONFIRM && afterMode == GameMode.EXPLORE) {
+            return new ActionOutcome(
+                    normalized, Type.RISK_DECLINED, true,
                     beforeX, beforeY, afterX, afterY,
                     beforeDir, afterDir, beforeMode, afterMode,
                     beforeHp, afterHp, beforeMaxHp, afterMaxHp,

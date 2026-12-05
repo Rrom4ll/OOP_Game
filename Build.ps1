@@ -344,6 +344,14 @@ if (-not $SkipTests -and (Test-Path -LiteralPath $testDir)) {
                 exit $LASTEXITCODE
             }
         }
+        if (Test-Path -LiteralPath (Join-Path $testClassesDir 'RiskRewardVerification.class')) {
+            Write-Host "[TEST] Running RiskRewardVerification (headless)..."
+            & $bundledJava @testJavaArgs RiskRewardVerification (Join-Path $rootDir 'build\risk-reward-previews')
+            if ($LASTEXITCODE -ne 0) {
+                Write-Error "RiskRewardVerification failed with exit code $LASTEXITCODE"
+                exit $LASTEXITCODE
+            }
+        }
     }
 }
 

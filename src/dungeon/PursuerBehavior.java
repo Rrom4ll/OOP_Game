@@ -31,6 +31,15 @@ public final class PursuerBehavior implements EnemyBehavior {
         if (enemy == null || !enemy.isAlive() || !ctx.getPlayer().isAlive()) {
             return null;
         }
+        // Optional Elite enemies remain strictly dormant until voluntarily attacked by the player.
+        if (enemy.isDormant()) {
+            if (ctx.isProvoked(enemy)) {
+                enemy.engage();
+            } else {
+                enemy.setIntent(EnemyIntent.IDLE);
+                return null;
+            }
+        }
         EnemyAiConfig cfg = ctx.getConfig();
         Player player = ctx.getPlayer();
         DungeonMap map = ctx.getMap();

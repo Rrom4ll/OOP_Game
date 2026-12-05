@@ -27,6 +27,9 @@ public class Renderer {
         }
 
         switch (game.getMode()) {
+            case RISK_CONFIRM:
+                renderRiskConfirmViewport(game, viewport, sw, sh);
+                break;
             case REWARD:
                 renderRewardViewport(game, viewport, sw, sh);
                 break;
@@ -383,6 +386,34 @@ public class Renderer {
         list.add(new Billboard(kind, z, sx));
     }
 
+    private void renderRiskConfirmViewport(Game game, char[][] buf, int sw, int sh) {
+        RiskPrompt prompt = game.getActiveRiskPrompt();
+        Player player = game.getPlayer();
+        int col = Math.max(2, (sw - Math.min(sw - 4, 72)) / 2);
+        int row = 2;
+
+        String title = prompt != null ? prompt.getTitle() : "CURSED CHEST [RISK]";
+        writeText(buf, row++, col, "=== " + title + " ===");
+        row++;
+        if (prompt == null) {
+            writeText(buf, row++, col, "(No active risk choice.)");
+            return;
+        }
+        writeText(buf, row++, col, prompt.getCostLine());
+        writeText(buf, row++, col, "Effect: " + prompt.getResourcePreview(player));
+        row++;
+        writeText(buf, row++, col, prompt.getGuaranteeLine());
+        writeText(buf, row++, col, prompt.getCategoryPrivacyLine());
+        row++;
+        if (prompt.canAfford(player)) {
+            writeText(buf, row++, col, "Status: Affordable - confirm to pay ONCE and open.");
+        } else {
+            writeText(buf, row++, col, "BLOCKED: " + prompt.getCannotAffordReason(player));
+        }
+        int footerRow = Math.min(sh - 3, row + 2);
+        writeText(buf, footerRow, col, "CONFIRM (Y) to pay & open  |  DECLINE (N / 0) to step back (0 cost, 0 turns)");
+    }
+
     private void renderRewardViewport(Game game, char[][] buf, int sw, int sh) {
         RewardOffer offer = game.getActiveRewardOffer();
         Player player = game.getPlayer();
@@ -528,7 +559,7 @@ public class Renderer {
                     Item item = map.getFloorItemAt(x, y);
                     char sym;
                     if (enemy != null) {
-                        sym = 'g';
+                        sym = enemy.isElite() ? 'G' : 'g';
                     } else if (door != null) {
                         sym = door.isOpen() ? '/' : door.getSymbol();
                     } else if (chest != null) {
@@ -663,7 +694,11 @@ public class Renderer {
         if (!compact) {
             lines.add("");
         }
-        if (game.getMode() == GameMode.REWARD) {
+        if (game.getMode() == GameMode.RISK_CONFIRM) {
+            lines.add("CONFIRM/Y: Pay&Open");
+            lines.add("DECLINE/N: Step Back");
+            lines.add("Q: Quit");
+        } else if (game.getMode() == GameMode.REWARD) {
             lines.add("1-3: Reveal/Select");
             lines.add("ENTER: Confirm");
             lines.add("Q: Quit");
@@ -733,6 +768,8 @@ public class Renderer {
             contextHint = "VICTORY: Floor 1 complete. Press R to restart or Q to quit.";
         } else if (game.getMode() == GameMode.GAME_OVER) {
             contextHint = "GAME OVER: You were defeated. Press R to restart or Q to quit.";
+        } else if (game.getMode() == GameMode.RISK_CONFIRM) {
+            contextHint = "RISK CHOICE: Review exact cost & guarantee. CONFIRM (Y) to pay & open, DECLINE (N/0) to walk away.";
         } else if (game.getMode() == GameMode.REWARD) {
             contextHint = "REWARD: Reveal all 3 cards (1-3), select one, then enter CONFIRM or ENTER.";
         } else if (game.getMode() == GameMode.INVENTORY) {
@@ -744,16 +781,32 @@ public class Renderer {
             Door door = map.getDoorAt(fx, fy);
             Chest chest = map.getChestAt(fx, fy);
             if (enemy != null) {
-                String windupNote = enemy.isWindingUp() ? " WINDING UP TO STRIKE!" : "";
-                contextHint = enemy.getName() + " blocks the tile ahead (HP " + enemy.getHp() + "/" + enemy.getMaxHp()
-                        + ")." + windupNote + " W attacks once; you stay in place.";
+                if (enemy.isDormant()) {
+                    contextHint = enemy.getName() + " [ELITE - DORMANT] (HP " + enemy.getHp() + "/" + enemy.getMaxHp()
+                            + ", ATK " + enemy.getAttack() + "). Optional risk: Attack [W] to engage or walk away.";
+                } else {
+                    String eliteNote = enemy.isElite() ? " [ELITE]" : "";
+                    String windupNote = enemy.isWindingUp() ? " WINDING UP TO STRIKE!" : "";
+                    contextHint = enemy.getName() + eliteNote + " blocks the tile ahead (HP " + enemy.getHp() + "/" + enemy.getMaxHp()
+                            + ", ATK " + enemy.getAttack() + ")." + windupNote + " W attacks once; you stay in place.";
+                }
             } else if (door != null && !door.isOpen()) {
                 contextHint = door.getName() + " is locked (needs " + door.getRequiredKeyType()
                         + " key). Unlocking consumes the key and keeps you in place.";
             } else if (chest != null) {
-                contextHint = chest.isUnopened()
-                        ? "Treasure Chest ahead. Press W (or OPEN) to open it."
-                        : "Empty Chest ahead.";
+                if (!chest.isUnopened()) {
+                    contextHint = "Empty Chest ahead.";
+                } else if (map.isChestGuardedByLivingElite(chest)) {
+                    contextHint = "Elite Chest [RISK] ahead (sealed until guarding Elite Goblin is defeated).";
+                } else if (chest.isCursed()) {
+                    String tag = chest.getCurseSpec().formatShortGuaranteeTag(game.getRewardConfig(), game.getRiskConfig());
+                    contextHint = "Cursed Chest [RISK] ahead (" + chest.getCurseSpec().formatCostLabel()
+                            + " -> " + tag + "). Press W (or OPEN) to review terms.";
+                } else if (chest.isEliteGuarded()) {
+                    contextHint = "Elite Chest [IMPROVED] ahead. Press W (or OPEN) to open it.";
+                } else {
+                    contextHint = "Treasure Chest ahead. Press W (or OPEN) to open it.";
+                }
             } else if (map.isStairs(fx, fy)) {
                 contextHint = "Stairs down. You cannot return.";
             } else {

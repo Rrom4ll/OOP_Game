@@ -81,6 +81,11 @@ public final class UiTheme {
     public static final Color CHEST_STATUS_GREEN = new Color(68, 218, 122);
     public static final Color CHEST_SKILL_BLUE = new Color(72, 168, 248);
 
+    // Optional risk/reward accents (distinct from Equipment Red / Status Green / Skill Blue & rarity borders)
+    public static final Color RISK_CURSE_ACCENT = new Color(242, 168, 56);
+    public static final Color RISK_CURSE_BG = new Color(34, 24, 18);
+    public static final Color ELITE_GOLD = new Color(248, 202, 74);
+
     private static final Font BASE_PIXEL_FONT;
     private static final boolean BUNDLED_PIXEL_LOADED;
 
