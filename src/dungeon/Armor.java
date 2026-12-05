@@ -12,7 +12,11 @@ public class Armor extends Item {
         this(name, symbol, defenseBonus, rarity, 0, 1);
     }
     public Armor(String name, char symbol, int defenseBonus, RewardRarity rarity, int manaCostModifier, int itemLevel) {
-        super(name, symbol, "armor", rarity);
+        this(name, symbol, defenseBonus, rarity, manaCostModifier, itemLevel,
+                manaCostModifier < 0 ? "equip_cloth" : manaCostModifier > 0 ? "equip_plate" : "equip_leather_armor");
+    }
+    public Armor(String name, char symbol, int defenseBonus, RewardRarity rarity, int manaCostModifier, int itemLevel, String artId) {
+        super(name, symbol, "armor", rarity, artId);
         this.defenseBonus = defenseBonus;
         this.manaCostModifier = manaCostModifier;
         this.itemLevel = itemLevel;

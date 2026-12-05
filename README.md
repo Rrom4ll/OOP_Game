@@ -1,6 +1,6 @@
 # OOP_Game — The Sunken Ward (Endless Swing v2)
 
-เกม Java OOP มุมมอง First-Person ASCII เปิดใน Java Swing กดเดิน/หันได้ทันทีโดยไม่ต้อง Enter สุ่มผังและขนาดทุกชั้น ลงต่อเรื่อย ๆ จนตาย เน้นการเลือกบิลด์ระหว่างรอบ
+เกม Java OOP มุมมอง First-Person ASCII เปิดใน Java Swing กดเดิน/หันได้ทันทีโดยไม่ต้อง Enter สุ่มผังทุกชั้นและเพิ่มขนาดตามชั้น ลงต่อเรื่อย ๆ จนตาย เน้นการเลือกบิลด์ระหว่างรอบ
 
 งานใหม่อยู่ branch `codex/endless-progression` พัฒนาต่อจาก `5902692` และรวมงานเสียงของเพื่อนจาก main `4eab0cf` แล้ว ดู [แผน/สถานะ](docs/ENDLESS_PLAN.md)
 
@@ -13,11 +13,11 @@
 ```powershell
 .\Build.ps1 -VerifyAll
 .\release\Play.vbs
-.\release\Play.cmd --seed 42
+.\release\Play.cmd --seed K7MP4X9R
 .\release\Play.cmd --scenario tactical-loadout
 ```
 
-หรือใช้ `scripts/test/Verify.ps1` สร้าง `game.jar`, `release/` พร้อม runtime และรัน 14 suites แบบ fail-fast Root Build.ps1 ยังเป็นคำสั่งเดิม ส่วน implementation อยู่ `scripts/build/`
+หรือใช้ `scripts/test/Verify.ps1` สร้าง `game.jar`, `release/` พร้อม runtime และรัน 15 suites แบบ fail-fast Root Build.ps1 ยังเป็นคำสั่งเดิม ส่วน implementation อยู่ `scripts/build/`
 
 ## กติกาปัจจุบัน
 
@@ -45,9 +45,11 @@
 
 ## โฟลเดอร์
 
-`src/dungeon` core Java; `src/dungeon/swing` GUI/animation; `resources/fonts` ฟอนต์/ใบอนุญาต; `resources/audio` เสียง WAV; `test` verification/fixtures; `scripts/build`, `scripts/launch`, `scripts/test`, `scripts/playtest`; `docs` คู่มือปัจจุบันและ `docs/history` ประวัติ P7
+`src/dungeon` core Java; `src/dungeon/swing` GUI/animation; `resources/art/items` ภาพไอเทมเฉพาะชนิด; `resources/fonts` ฟอนต์/ใบอนุญาต; `resources/audio` เสียง WAV; `test` verification/fixtures; `scripts/build`, `scripts/launch`, `scripts/test`, `scripts/playtest`; `docs` คู่มือปัจจุบันและ `docs/history` ประวัติ P7
 
 `build/`, `release/`, JAR/runtime/ZIP และ `supervision/` เป็นผลสร้าง ไม่ commit งานนี้ไม่เกี่ยวกับ Unity repo `OOP223-game`
+
+แมพ: F1–2 17×13 → F3–4 25×19 → F5–8 35×25 → F9+ 45×31; Seed แสดงเป็นรหัส 8 ตัวใน F3/หน้าจอตาย ใช้รหัสเดิมกับรุ่นและค่าตั้งเดียวกันเพื่อเล่นซ้ำ
 
 ## อ่านต่อ
 

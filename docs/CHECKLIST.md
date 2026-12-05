@@ -7,7 +7,7 @@
 - [x] เก็บ main และ branch ทีมไว้ แยก worktree/branch ของงานนี้ ไม่รวม `feat/dark-fantasy-audio` และไม่ force push
 - [x] `scripts/build`, `scripts/launch`; root Build.ps1 เป็น wrapper ที่ยังเรียกคำสั่งเดิมได้
 - [x] F1 ไม่มีกุญแจ/ประตูล็อก; F2 Copper; F3 Copper→Silver; F4+ สามชนิดเดิม มีโอกาส prefix สั้นลง
-- [x] สุ่มผังและขนาดทุกชั้น ตรวจ key/door จำนวนตรงกัน ไม่มี key หลัง lock ตัวเอง ไม่มี future key เข้าถึงก่อน และบันไดไปถึงได้
+- [x] สุ่มผังทุกชั้น ขนาด F1–2 17×13, F3–4 25×19, F5–8 35×25, F9+ 45×31 ตรวจ key/door จำนวนตรงกัน ไม่มี key หลัง lock ตัวเอง ไม่มี future key เข้าถึงก่อน และบันไดไปถึงได้
 - [x] ลงชั้นเรื่อย ๆ เก็บ Player/ทรัพยากร/บิลด์/บัฟ/cooldown ไม่ฮีลฟรี ล้างกุญแจ/AI เก่า; ตายล้างรอบ
 - [x] ดองหีบได้ ใช้เลเวลตอนเปิด แยก seed ตามชั้น/หีบ เก็บ offer ครั้งเดียว
 - [x] rarity ตามเลเวล เพดาน L20 ไม่ reroll เพื่อให้ pool เล็กดูหลากหลาย ไม่มี default Rare guarantee
@@ -18,8 +18,8 @@
 - [x] Goblin/Guard/Archer/Brute/Crawler/Mage; telegraph, leash, root, poison, หนึ่ง enemy phase; แยกภาพบทบาท
 - [x] รักษา pixel text/ตัวเลขอ่านชัด, Minimal Map, คบเพลิงและมอนขยายต่อเนื่อง, ไม่มี Help/debug HUD
 - [x] Review scenario `tactical-loadout` สำหรับลอง pool ใหม่/ช่องสกิล/อุปกรณ์/มอนโดยตรง
-- [x] ชุดเดิม 11 suites + RarityCurveVerification + EndlessProgressionVerification; ผลล่าสุดให้ดู EXECUTION_STATUS และ BUILD-INFO ของ packet
-- [x] สถิติ 30,000 singleton offers กัน rarity bias; corpus เพิ่ม 1,050 transformed floors; bot คำสั่งจริงสิบชั้น × สามขนาด
+- [x] ครบ 15 suites รวม ItemArtSeedSizeVerification และ AudioIntegrationVerification; ผลล่าสุดให้ดู EXECUTION_STATUS และ BUILD-INFO ของ packet
+- [x] สถิติ 30,000 singleton offers กัน rarity bias; corpus เพิ่ม 1,050 transformed floors; bot คำสั่งจริงสิบชั้น × สามขนาดบังคับ + แบบ progressive ปกติ
 
 ## การทดสอบเล่นของผู้ใช้/ทีม — ยังไม่ถือว่าผ่าน
 
@@ -38,3 +38,13 @@
 Relic/Relic slots, save, shop/currency, multiplayer, meta power หลังตาย (เสียงจาก main รวมใน Endless แล้ว; เก็บ branch เพื่อนเดิมไว้)
 - [x] AudioIntegrationVerification: hotkeys 1–4/anti-repeat, audio settings free turns, typed spell/bomb/poison/level cues, single impact/strike beats และการลงชั้น
 - [x] ทดลองเปิดอุปกรณ์เสียงจริงและส่ง playback/mute/volume/restart/close ด้วย CLI (คุณภาพ/ความดังที่ผู้ใช้ฟังจริงยังรอผล)
+
+## ภาพ/ขนาด/Seed — 6 ธันวาคม 2026
+
+- [x] ภาพไอเทม 16 รูปทรงแยกตาม artId; ภาพถืออาวุธทั้ง 5 แบบใน idle/windup/strike/recover
+- [x] ภาพใน Inventory และการ์ดอุปกรณ์ที่เปิดแล้ว; คงตัวการ์ดที่ยังไม่เปิดเป็นความลับ
+- [x] corpus 3,000 floors ตรวจขนาด/เส้นทางหลังแปลง; Compact มีของต้นเกม หีบปกติ/ต้องสาป/Elite ที่เลือกข้ามได้
+- [x] รหัส Seed 8 ตัวใช้ซ้ำได้ใน CLI/Review launcher; Log/หน้าตาย/Terminal ใช้รหัสเดียวกัน ทดสอบ round-trip 10,000 ค่า
+- [ ] ผู้ใช้ลอง packet ใหม่และให้ความเห็นเรื่องภาพไอเทม/ความกระชับชั้นต้น — ยังไม่ถือว่าทดสอบผ่าน
+
+ลดข้อความหน้าการ์ดตาม feedback: เอา Equip vs/กล่องเปรียบเทียบ/หมวดซ้ำ/คำแนะนำซ้ำออก การ์ดอุปกรณ์เหลือระดับ ชื่อ ภาพ ATK/DEF และปุ่มเลือก แยกพื้นที่ภาพกับสถิติไม่ให้ทับกัน

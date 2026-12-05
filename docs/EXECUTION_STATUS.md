@@ -1,3 +1,19 @@
+# ภาพไอเทม / ขนาดแมพ / Seed — 6 ธันวาคม 2026
+
+งานต่อบน codex/endless-progression หลังรวมเสียงของเพื่อนที่ 9349830; main ยังให้ผู้ใช้อัปเดตเอง
+
+- ภาพต้นฉบับ 16 แบบอิง artId ทั้งพื้นโลก/Inventory/การ์ดที่เปิดแล้ว และอาวุธถือ 5 แบบไม่เปลี่ยนเป็นดาบขณะตี
+- F1–2 17×13, F3–4 25×19, F5–8 35×25, F9+ 45×31; ผังยังสุ่ม คง override ทดสอบขนาดเดิม
+- Seed รหัส 8 ตัวในทุกจุดที่ผู้เล่นเห็น เล่นซ้ำด้วย CLI หรือ ReviewScenarios; ดูขอบเขตการ normalize ตัวเลขเก่าใน GAME_DESIGN
+- ผ่าน 15 suites ในรอบตรวจรวม รวม ItemArtSeedSizeVerification 24,544 checks, 3,000 floor samples, 10,000 code round trips, ภาพจริง 1024/1440 และ bot คำสั่งจริงสิบชั้นแบบ progressive เพิ่มจากสาม preset
+- การส่งมอบอิงผล build จาก source commit สุดท้ายใน BUILD-INFO.json; ผลเสียงอุปกรณ์จริงแยก AUDIO-SMOKE.json
+- Antigravity Claude CLI ใช้ไม่ได้ในรอบนี้: log แจ้งยังไม่ล็อกอินแล้วหมดเวลา; Codex ทำงานต่อ ไม่อ้างว่ามีโค้ดจาก Claude
+- Manual user playtest/ความสวย/สมดุลชั้นต้น: **ยังรอผลผู้ใช้** ภาพอัตโนมัติไม่เท่ากับเล่นผ่าน
+
+---
+
+## ประวัติก่อนเปลี่ยนภาพและขนาด
+
 # รวมเสียงเข้า Endless — 6 ธันวาคม 2026
 
 นำเสียงที่เพื่อน push บน main 4eab0cf เข้า codex/endless-progression ตามคำสั่งผู้ใช้ main ให้ผู้ใช้อัปเดตเอง ไม่มี force push หรือแก้ branch เพื่อน
@@ -50,3 +66,5 @@
 ค่าที่ผู้ใช้ยังไม่ได้ล็อกใช้ค่าเริ่มต้นที่ปรับได้รวมศูนย์ไว้ในคลาส config (`RewardConfig`, `RiskRewardConfig`, `EnemyAiConfig`, `DungeonGenerationConfig`, `DungeonSizePreset`) และระบุว่าเป็นค่าทดลอง ไม่อ้างว่าเป็นค่าที่ผู้ใช้เลือกเอง
 
 ตรวจร่วมกับ Antigravity Claude Sonnet 5.5 ผ่าน CLI ตามคำสั่งล่าสุด: รีวิว half-unit headline และความเท่ากันของภาพ Map; Codex เก็บโค้ด/ทดสอบ/เอกสารท้ายเฟส ไม่มีการคุมจอ
+
+ลดข้อความหน้าการ์ดตาม feedback: เอา Equip vs/กล่องเปรียบเทียบ/หมวดซ้ำ/คำแนะนำซ้ำออก การ์ดอุปกรณ์เหลือระดับ ชื่อ ภาพ ATK/DEF และปุ่มเลือก แยกพื้นที่ภาพกับสถิติไม่ให้ทับกัน

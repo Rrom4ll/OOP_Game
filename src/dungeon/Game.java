@@ -262,6 +262,7 @@ public class Game {
     }
 
     private void resetInternal(long runSeed) {
+        runSeed = SeedCode.normalize(runSeed);
         this.seed = runSeed;
         this.floorNumber = 1;
         // Dedicated reward RNG stream isolated from topology/placement/cosmetic animation
@@ -301,7 +302,7 @@ public class Game {
         this.activeRewardChest = null;
         this.lastClaimedRewardCard = null;
         this.map.updateDiscovery(player.getX(), player.getY(), player.getDirection());
-        addLog("Entered Floor 1: The Sunken Ward (Seed: " + seed + ", " + map.getWidth() + "x" + map.getHeight()
+        addLog("Entered Floor 1: The Sunken Ward (Seed: " + getSeedCode() + ", " + map.getWidth() + "x" + map.getHeight()
                 + "). Reach the stairs down at (" + map.getStairsX() + ", " + map.getStairsY() + ").");
         addLog("Use W (Forward/Attack/Open), A/D (Turn), I (Inventory), M (Map), Q (Quit) + Enter.");
         if (this.scenarioResetPreparer != null) {
@@ -324,6 +325,7 @@ public class Game {
     public long getSeed() {
         return seed;
     }
+    public String getSeedCode() { return SeedCode.encode(seed); }
 
     public RewardConfig getRewardConfig() {
         return rewardConfig;
@@ -1443,6 +1445,7 @@ public class Game {
         StringBuilder sb = new StringBuilder();
         sb.append("{\n");
         sb.append("  \"seed\": ").append(seed).append(",\n");
+        sb.append("  \"seedCode\": \"").append(getSeedCode()).append("\",\n");
         sb.append("  \"mapWidth\": ").append(map.getWidth()).append(",\n");
         sb.append("  \"mapHeight\": ").append(map.getHeight()).append(",\n");
         sb.append("  \"sizeLabel\": \"").append(escapeJson(map.getSizeLabel())).append("\",\n");

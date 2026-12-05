@@ -34,6 +34,16 @@ public final class FloorValidator {
             }
             if (stage == plan.lockCount()) {
                 if (!reached[map.getStairsY()][map.getStairsX()]) throw new IllegalStateException("Unreachable stairs");
+                for(int y=0;y<map.getHeight();y++) for(int x=0;x<map.getWidth();x++)
+                    if(map.getFloorItemAt(x,y)!=null && !reached[y][x]) throw new IllegalStateException("Unreachable item");
+                for(Chest chest:map.getChests()) {
+                    boolean accessible=false;
+                    for(Direction d:Direction.values()) {
+                        int x=chest.getX()+d.getDx(),y=chest.getY()+d.getDy();
+                        if(map.inBounds(x,y) && reached[y][x]) accessible=true;
+                    }
+                    if(!accessible) throw new IllegalStateException("Unreachable chest");
+                }
                 return;
             }
             if (reached[map.getStairsY()][map.getStairsX()]) throw new IllegalStateException("Lock bypass");

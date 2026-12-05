@@ -115,9 +115,9 @@ public final class ItemDefinition {
         int totalPower = getPower(resolved, itemLevel);
         switch (slot) {
             case WEAPON:
-                return new Weapon(name, symbol, totalPower, resolved, weaponTrait, itemLevel);
+                return new Weapon(name, symbol, totalPower, resolved, weaponTrait, itemLevel, id);
             case ARMOR:
-                return new Armor(name, symbol, totalPower, resolved, manaCostModifier, itemLevel);
+                return new Armor(name, symbol, totalPower, resolved, manaCostModifier, itemLevel, id);
             default:
                 throw new IllegalStateException("Unsupported equipment slot: " + slot);
         }

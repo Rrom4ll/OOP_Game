@@ -121,7 +121,7 @@ public final class DungeonGenerationVerification {
             assertTrue(vr.isValid(), "Default production Game() map valid: " + vr.formatSummary());
         }
         assertTrue(seeds.size() >= 15, "Production Game() produces fresh random seeds (unique=" + seeds.size() + ")");
-        assertTrue(dims.size() >= 2, "Production Game() varies map dimensions across runs (dims=" + dims + ")");
+        assertTrue(dims.equals(Set.of("17x13")), "Production F1 uses compact progressive size (dims=" + dims + ")");
         assertTrue(layoutHashes.size() >= 15, "Production Game() varies layout topology across runs");
 
         // Normal Restart on default production Game() makes a NEW random run
@@ -1006,7 +1006,7 @@ public final class DungeonGenerationVerification {
             // Verify seed recorded in Log/Journal (NOT added as extra HUD chrome)
             boolean seedInJournal = false;
             for (MessageFeed.Entry entry : ctrl.getMessageFeed().getJournalEntries()) {
-                if (entry.text.contains("Seed: " + seed)) {
+                if (entry.text.contains("Seed: " + dungeon.SeedCode.encode(seed))) {
                     seedInJournal = true;
                     break;
                 }
@@ -1041,7 +1041,7 @@ public final class DungeonGenerationVerification {
         // Verify CLI Victory frame includes seed & dimensions
         String[] cliVicFrame = cliRenderer.render(vicGame, RenderSize.LARGE);
         assertCliFrameValid(cliVicFrame, RenderSize.LARGE, "CLI VICTORY");
-        assertTrue(String.join("\n", cliVicFrame).contains("Seed: " + vicSeed),
+        assertTrue(String.join("\n", cliVicFrame).contains("Seed: " + dungeon.SeedCode.encode(vicSeed)),
                 "CLI Victory summary displays run seed");
 
         GamePanel vicPanel = new GamePanel(new GameController(vicGame));

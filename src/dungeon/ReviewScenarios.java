@@ -145,7 +145,7 @@ public final class ReviewScenarios {
             throw new IllegalArgumentException(
                     "Unknown scenario '" + id + "'. Use --list-scenarios to see available IDs.");
         }
-        long seed = seedOverride != null ? seedOverride : desc.getDefaultSeed();
+        long seed = SeedCode.normalize(seedOverride != null ? seedOverride : desc.getDefaultSeed());
         switch (desc.getId()) {
             case TACTICAL_LOADOUT:
                 return buildTacticalLoadout(desc, seed);
@@ -174,8 +174,8 @@ public final class ReviewScenarios {
         StringBuilder sb = new StringBuilder();
         sb.append("Available deterministic review scenarios (--scenario <id>):\n");
         for (ScenarioDescriptor desc : DESCRIPTORS) {
-            sb.append(String.format("  %-24s  %s (default seed %d)%n",
-                    desc.getId(), desc.getTitle(), desc.getDefaultSeed()));
+            sb.append(String.format("  %-24s  %s (default seed %s)%n",
+                    desc.getId(), desc.getTitle(), SeedCode.encode(desc.getDefaultSeed())));
             sb.append("      ").append(desc.getSummary()).append('\n');
         }
         return sb.toString();
@@ -203,6 +203,8 @@ public final class ReviewScenarios {
                     for (ItemDefinition def : EquipmentCatalog.getAll()) p.addItem(def.createItem(RewardRarity.NORMAL));
                     p.addItem(new Potion("Healing Potion",'!',10)); p.addItem(new ManaPotion("Mana Potion",'?',8));
                     p.addItem(new Antidote()); p.addItem(new Bomb());
+                    p.addItem(new ManaPotion("Small Mana Potion",'?',4));
+                    for(String key:List.of("copper","silver","iron")) p.addItem(new KeyItem(key+" Key",'k',key,key+" Door"));
                 });
     }
 

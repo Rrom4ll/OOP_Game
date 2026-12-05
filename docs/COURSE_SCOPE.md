@@ -27,7 +27,7 @@
 ## 3. เทคโนโลยีและขอบเขตที่ส่งมอบ
 
 - Java 21 มาตรฐาน (`java.base`, `java.desktop`), Swing `JFrame`/`JPanel`, key bindings, `javax.swing.Timer`, Java2D `Graphics2D`/`BufferedImage`, records, enums และ Collections
-- PowerShell (`Build.ps1`, `scripts/launch/`) ใช้สำหรับ build, `jlink` runtime, รันชุดตรวจ 14 suites และเปิดเกมเท่านั้น ไม่ใช่กติกาเกม
+- PowerShell (`Build.ps1`, `scripts/launch/`) ใช้สำหรับ build, `jlink` runtime, รันชุดตรวจ 15 suites และเปิดเกมเท่านั้น ไม่ใช่กติกาเกม
 - ฟอนต์ `Pixelify Sans` เป็น asset ภายใต้ SIL OFL พร้อมไฟล์ใบอนุญาต `OFL.txt`
 - **ขอบเขตปัจจุบัน:** Endless หลายชั้นสุ่มผัง/ขนาด, การ์ด/หีบ/ช่องสกิล/อุปกรณ์หลายแบบ, AI หลายบทบาทและห้องเสี่ยง; Relic, save/load, ร้านค้า และ multiplayer ยังพักไว้
 

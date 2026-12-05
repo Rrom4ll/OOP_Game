@@ -12,6 +12,11 @@ Esc close/pause; R restart after death; Q quit. No Enter for moving, no S retrea
 In E select a learned skill then press/click a slot [1-4] to replace while safe.
 Cards: reveal 1/2/3 one at a time, select one after all revealed, Enter to claim.
 
+Maps grow: F1-2 17x13, F3-4 25x19, F5-8 35x25, F9+ 45x31.
+Log/end summary shows an 8-character replay code. Paste it in ReviewScenarios
+Custom Seed with Progressive Size to replay the same version/settings.
+All 16 items have distinct art; tactical-loadout includes the complete collection.
+
 Normal Play: F1 has no keys/locked doors. F2 max Copper, F3 max Copper/Silver,
 F4+ max Copper/Silver/Iron, with occasional shorter prefixes. Descend until death.
 Stairs are one-way; HP/Mana/build carry over without free healing. Death resets.
@@ -19,7 +24,7 @@ Hoarding unopened chests is allowed: current level at opening controls rarity.
 Opened offers are stored once. Normal remains common; no default Rare guarantee.
 
 Optional flags through Play.cmd:
-  --seed 42
+  --seed K7MP4X9R
   --map-size small|medium|large
   --scenario tactical-loadout
   --list-scenarios

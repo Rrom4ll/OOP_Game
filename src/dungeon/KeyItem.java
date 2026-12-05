@@ -5,7 +5,7 @@ public class KeyItem extends Item {
     private final String doorName;
 
     public KeyItem(String name, char symbol, String keyType, String doorName) {
-        super(name, symbol, "key");
+        super(name, symbol, "key", RewardRarity.NORMAL, "key_" + keyType.toLowerCase(java.util.Locale.ROOT));
         this.keyType = keyType;
         this.doorName = doorName;
     }

@@ -1043,38 +1043,12 @@ public final class SceneRenderer {
 
         double shimmer = 0.5 + 0.5 * Math.sin(timeSeconds * 3.2 + wx * 1.7 + wy * 2.1);
 
-        if (item instanceof KeyItem) {
-            KeyItem ki = (KeyItem) item;
-            String kt = ki.getKeyType() == null ? "copper" : ki.getKeyType().toLowerCase();
-            ws.sprite = AsciiArt.KEY;
-            ws.variant = "silver".equals(kt) ? "key_silver" : ("iron".equals(kt) ? "key_iron" : "key_copper");
-            ws.heightFraction = 0.36;
-            ws.liftFraction = 0.04 + 0.015 * Math.sin(timeSeconds * 2.5 + wx);
-            ws.shimmer = shimmer;
-        } else if (item instanceof Potion || item instanceof ManaPotion) {
-            ws.sprite = AsciiArt.POTION;
-            ws.variant = item instanceof ManaPotion ? "mana_potion" : "potion";
-            ws.heightFraction = 0.36;
-            ws.liftFraction = 0.01;
-            ws.shimmer = shimmer * 0.8;
-        } else if (item instanceof Armor) {
-            ws.sprite = AsciiArt.ARMOR;
-            ws.variant = "armor";
-            ws.heightFraction = 0.48;
-            ws.liftFraction = 0.0;
-            ws.shimmer = shimmer * 0.3;
-        } else if (item instanceof Weapon) {
-            ws.sprite = AsciiArt.SWORD_PICKUP;
-            ws.variant = "sword_item";
-            ws.heightFraction = 0.54;
-            ws.liftFraction = 0.0;
-            ws.shimmer = shimmer * 0.7;
-        } else {
-            ws.sprite = AsciiArt.KEY;
-            ws.variant = "key_copper";
-            ws.heightFraction = 0.35;
-            ws.shimmer = shimmer * 0.5;
-        }
+        String artId=item.getArtId();
+        ws.sprite=ItemArtCatalog.get(artId);
+        ws.variant=ItemArtCatalog.variant(artId);
+        ws.heightFraction=item instanceof Weapon ? 0.54 : item instanceof Armor ? 0.48 : 0.36;
+        ws.liftFraction=item instanceof KeyItem ? 0.04 + 0.015*Math.sin(timeSeconds*2.5+wx) : 0.01;
+        ws.shimmer=shimmer*0.65;
         visibleSprites.add(ws);
     }
 
@@ -1496,7 +1470,25 @@ public final class SceneRenderer {
             return;
         }
 
-        drawEquippedSword(g2, originX, originY, swing, p.walkBob, p.timeSeconds);
+        String id=player.getEquippedWeapon().getArtId();
+        if (id.equals("equip_iron_sword")) {
+            drawEquippedSword(g2, originX, originY, swing, p.walkBob, p.timeSeconds);
+        } else {
+            // The same item silhouette follows the whole attack, never swapping to sword frames.
+            double x=0.81+Math.sin(p.walkBob*Math.PI*2)*0.014;
+            double bottom=1.02+Math.sin(p.timeSeconds*2)*0.008;
+            double angle=0;
+            if(swing>=0 && swing<=1) {
+                if(swing<0.22) { double t=swing/0.22; x+=0.04*t; bottom-=0.13*t; angle=0.16*t; }
+                else if(swing<0.66) { double t=(swing-0.22)/0.44; x=0.85-0.29*t; bottom=0.89+0.12*t; angle=0.16-0.8*t; }
+                else { double t=(swing-0.66)/0.34; x=0.56+0.25*t; bottom=1.01+0.01*t; angle=-0.64*(1-t); }
+            }
+            Graphics2D weapon=(Graphics2D)g2.create();
+            try {
+                weapon.rotate(angle,originX+x*cachedCols*cachedCellW,originY+bottom*cachedRows*cachedCellH);
+                renderForegroundSprite(weapon,originX,originY,ItemArtCatalog.get(id),ItemArtCatalog.variant(id),x,bottom,0.35);
+            } finally { weapon.dispose(); }
+        }
     }
 
     private void drawEquippedSword(Graphics2D g2, int originX, int originY,

@@ -13,7 +13,16 @@ public class Weapon extends Item {
         this(name, symbol, attackBonus, rarity, WeaponTrait.STANDARD, 1);
     }
     public Weapon(String name, char symbol, int attackBonus, RewardRarity rarity, WeaponTrait trait, int itemLevel) {
-        super(name, symbol, "sword", rarity);
+        this(name, symbol, attackBonus, rarity, trait, itemLevel, switch (trait) {
+            case DAGGER -> "equip_dagger";
+            case SPEAR -> "equip_spear";
+            case HEAVY -> "equip_axe";
+            case FOCUS -> "equip_staff";
+            default -> "equip_iron_sword";
+        });
+    }
+    public Weapon(String name, char symbol, int attackBonus, RewardRarity rarity, WeaponTrait trait, int itemLevel, String artId) {
+        super(name, symbol, "sword", rarity, artId);
         this.attackBonus = attackBonus;
         this.trait = trait;
         this.itemLevel = itemLevel;

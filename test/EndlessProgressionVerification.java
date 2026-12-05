@@ -32,7 +32,7 @@ public final class EndlessProgressionVerification {
                 check(map.copyFresh().getFloorNumber()==n,"Copy retains depth");
             }
         }
-        check(widths.size()==3,"All sizes present");
+        check(widths.size()==4,"All progressive sizes present");
         boolean[] counts=new boolean[4];
         for(long seed=0;seed<10000;seed++) counts[FloorPlan.roll(seed,10).lockCount()]=true;
         for(boolean seen:counts)check(seen,"All allowed shorter prefixes possible");
@@ -192,7 +192,7 @@ public final class EndlessProgressionVerification {
     }
     /** Structural stress bot: deliberate test stats isolate navigation from build balance. */
     private static void commandBots() {
-        for (DungeonSizePreset size : DungeonSizePreset.values()) {
+        for (DungeonSizePreset size : new DungeonSizePreset[]{null,DungeonSizePreset.SMALL,DungeonSizePreset.MEDIUM,DungeonSizePreset.LARGE}) {
             Game game=Game.createSeededRun(1357,DungeonGenerationConfig.forSizePreset(size),true);
             Player p=game.getPlayer();p.addBaseAttack(1000);p.addBaseDefense(1000);p.increaseMaxHp(10000);p.heal(10000);
             int commands=0;

@@ -88,26 +88,6 @@ public final class RewardOverlayRenderer {
         boolean allFacesVisible = uiState.areAllFacesVisible(offer);
         int selectedIndex = offer.getSelectedIndex();
 
-        String subtitle;
-        Color subtitleColor;
-        if (flipping) {
-            subtitle = "Revealing card...";
-            subtitleColor = UiTheme.ACCENT_GOLD;
-        } else if (!offer.areAllRevealed()) {
-            subtitle = "Reveal cards one at a time (" + offer.getRevealedCount() + "/" + offer.getCardCount()
-                    + " revealed) - click a card or press 1, 2, 3";
-            subtitleColor = UiTheme.TEXT_SECONDARY;
-        } else if (selectedIndex < 0) {
-            subtitle = "All cards revealed. Select 1 reward card (click or press 1, 2, 3)";
-            subtitleColor = UiTheme.ACCENT_CYAN;
-        } else {
-            subtitle = "Card " + (selectedIndex + 1) + " selected. Click Confirm or press Enter to claim.";
-            subtitleColor = UiTheme.ACCENT_GOLD;
-        }
-        g2.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
-        g2.setColor(subtitleColor);
-        drawClippedString(g2, subtitle, modal.x + 24, modal.y + 64, modal.width - 48);
-
         // Card row geometry
         int cardCount = offer.getCardCount();
         int outerPad = 26;
@@ -177,7 +157,7 @@ public final class RewardOverlayRenderer {
             UiTheme.drawFlatButton(
                     g2,
                     confirmBtn,
-                    "Confirm Reward [Enter]",
+                    "[Enter] Confirm",
                     isHovered(confirmBtn, hover),
                     false,
                     accent,
@@ -185,23 +165,14 @@ public final class RewardOverlayRenderer {
             );
             hits.add(new OverlayRenderer.HitRegion(confirmBtn, controller::confirmRewardSelection, null));
         } else {
-            String disabledLabel = !allFacesVisible ? "Reveal All Cards First" : "Select a Card to Confirm";
+            String disabledLabel = !allFacesVisible ? "Reveal cards" : "Select a card";
             UiTheme.drawBox(g2, confirmBtn, UiTheme.BG_PANE, UiTheme.BORDER_SUBTLE);
             g2.setFont(UiTheme.FONT_PIXEL_MED);
             g2.setColor(UiTheme.TEXT_MUTED);
             drawCenteredString(g2, disabledLabel, confirmBtn.x, confirmBtn.width, confirmBtn.y + 29);
         }
 
-        // Footer key legend
-        g2.setFont(UiTheme.FONT_PIXEL_SMALL);
-        g2.setColor(UiTheme.TEXT_MUTED);
-        drawCenteredString(
-                g2,
-                "1 / 2 / 3 Reveal or Select  |  Left / Right Select  |  Enter Confirm",
-                modal.x + 16,
-                modal.width - 32,
-                modal.y + modal.height - 16
-        );
+
     }
 
     /**
@@ -248,10 +219,6 @@ public final class RewardOverlayRenderer {
                 g2.setFont(UiTheme.FONT_PIXEL_HERO);
                 g2.setColor(hovered ? UiTheme.TEXT_PRIMARY : UiTheme.TEXT_SECONDARY);
                 drawCenteredString(g2, "?", crest.x, crest.width, crest.y + 52);
-
-                g2.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
-                g2.setColor(hovered ? UiTheme.TEXT_PRIMARY : UiTheme.TEXT_SECONDARY);
-                drawCenteredString(g2, "HIDDEN CARD", rect.x + 8, rect.width - 16, crest.y + crest.height + 34);
 
                 Rectangle promptBar = new Rectangle(rect.x + 18, rect.y + rect.height - 46, rect.width - 36, 30);
                 UiTheme.drawBox(
@@ -328,45 +295,51 @@ public final class RewardOverlayRenderer {
             g2.setColor(rarityColor);
             drawCenteredString(g2, rarityLabel, rarityBadge.x, rarityBadge.width, rarityBadge.y + 19);
 
-            g2.setFont(UiTheme.FONT_PIXEL_SMALL);
-            g2.setColor(UiTheme.TEXT_MUTED);
-            drawCenteredString(g2, card.getCategory().getLabel().toUpperCase(), drawRect.x + 12, drawRect.width - 24, drawRect.y + 64);
+            boolean equipmentFace=card instanceof dungeon.EquipmentRewardCard;
 
             // Card Title
             g2.setFont(UiTheme.FONT_PIXEL_LARGE);
             g2.setColor(UiTheme.TEXT_PRIMARY);
-            drawCenteredClipped(g2, card.getTitle(), drawRect.x + 12, drawRect.width - 24, drawRect.y + 98);
+            drawCenteredClipped(g2, card.getTitle(), drawRect.x + 12, drawRect.width - 24, drawRect.y + (equipmentFace ? 78 : 98));
+
+            if(equipmentFace) {
+                ItemArtPainter.paint(g2,((dungeon.EquipmentRewardCard)card).getItemDefinition().getId(),
+                        new Rectangle(drawRect.x+18,drawRect.y+96,drawRect.width-36,Math.max(16,drawRect.height-216)));
+            }
 
             // Prominent Delta Headline (player-aware so duplicate skills show actual +half-base gain)
             g2.setFont(UiTheme.FONT_PIXEL_HERO);
             g2.setColor(rarityColor);
-            drawCenteredClipped(g2, card.getHeadlineDeltaForPlayer(player), drawRect.x + 12, drawRect.width - 24, drawRect.y + 138);
+            drawCenteredClipped(g2, card.getHeadlineDeltaForPlayer(player), drawRect.x + 12, drawRect.width - 24, drawRect.y + (equipmentFace ? drawRect.height-78 : 138));
 
-            // Before -> After Stat Preview box (pure read-only preview)
-            RewardPreview preview = card.preview(player);
-            Rectangle previewBox = new Rectangle(drawRect.x + 14, drawRect.y + 156, drawRect.width - 28, 66);
-            UiTheme.drawBox(g2, previewBox, UiTheme.BG_CARD, UiTheme.BORDER_SUBTLE);
+            if(!equipmentFace) {
+                // Before -> After Stat Preview box (pure read-only preview)
+                RewardPreview preview = card.preview(player);
+                Rectangle previewBox = new Rectangle(drawRect.x + 14, drawRect.y + 156, drawRect.width - 28, 66);
+                UiTheme.drawBox(g2, previewBox, UiTheme.BG_CARD, UiTheme.BORDER_SUBTLE);
 
-            g2.setFont(UiTheme.FONT_PIXEL_SMALL);
-            g2.setColor(UiTheme.TEXT_SECONDARY);
-            drawCenteredClipped(g2, preview.statLabel(), previewBox.x + 6, previewBox.width - 12, previewBox.y + 23);
+                g2.setFont(UiTheme.FONT_PIXEL_SMALL);
+                g2.setColor(UiTheme.TEXT_SECONDARY);
+                drawCenteredClipped(g2, preview.statLabel(), previewBox.x + 6, previewBox.width - 12, previewBox.y + 23);
 
-            g2.setFont(UiTheme.FONT_PIXEL_MED);
-            g2.setColor(UiTheme.TEXT_PRIMARY);
-            drawCenteredClipped(g2, preview.formatTransition(), previewBox.x + 6, previewBox.width - 12, previewBox.y + 52);
+                g2.setFont(UiTheme.FONT_PIXEL_MED);
+                g2.setColor(UiTheme.TEXT_PRIMARY);
+                drawCenteredClipped(g2, preview.formatTransition(), previewBox.x + 6, previewBox.width - 12, previewBox.y + 52);
 
-            // Description text (wrapped cleanly)
-            g2.setFont(UiTheme.FONT_PIXEL_SMALL);
-            g2.setColor(UiTheme.TEXT_SECONDARY);
-            List<String> lines = UiTheme.wrapText(card.getDescriptionForPlayer(player), g2.getFontMetrics(), drawRect.width - 30);
-            int dy = previewBox.y + previewBox.height + 24;
-            int maxDescY = drawRect.y + drawRect.height - 54;
-            for (String line : lines) {
-                if (dy > maxDescY) {
-                    break;
+                // Description text (wrapped cleanly)
+                g2.setFont(UiTheme.FONT_PIXEL_SMALL);
+                g2.setColor(UiTheme.TEXT_SECONDARY);
+                List<String> lines = UiTheme.wrapText(card.getDescriptionForPlayer(player), g2.getFontMetrics(), drawRect.width - 30);
+                int dy = previewBox.y + previewBox.height + 24;
+                int maxDescY = drawRect.y + drawRect.height - 54;
+                for (String line : lines) {
+                    if (dy > maxDescY) {
+                        break;
+                    }
+                    drawCenteredString(g2, line, drawRect.x + 14, drawRect.width - 28, dy);
+                    dy += 20;
                 }
-                drawCenteredString(g2, line, drawRect.x + 14, drawRect.width - 28, dy);
-                dy += 20;
+
             }
 
             // Bottom selection bar

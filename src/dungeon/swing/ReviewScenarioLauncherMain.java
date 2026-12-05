@@ -186,7 +186,7 @@ public final class ReviewScenarioLauncherMain {
         seedLbl.setForeground(TEXT_MAIN);
         seedPanel.add(seedLbl);
 
-        JTextField seedField = new JTextField("1001", 10);
+        JTextField seedField = new JTextField("K7MP4X9R", 10);
         seedField.setBackground(BG_CARD);
         seedField.setForeground(TEXT_MAIN);
         seedField.setCaretColor(TEXT_MAIN);
@@ -197,7 +197,7 @@ public final class ReviewScenarioLauncherMain {
         seedPanel.add(seedField);
 
         JComboBox<String> sizeCombo = new JComboBox<>(new String[]{
-                "Random Size", "Small (25x19)", "Medium (35x25)", "Large (45x31)"
+                "Progressive Size", "Small (25x19)", "Medium (35x25)", "Large (45x31)"
         });
         sizeCombo.setBackground(BG_CARD);
         sizeCombo.setForeground(TEXT_MAIN);
@@ -208,10 +208,10 @@ public final class ReviewScenarioLauncherMain {
             String raw = seedField.getText().trim();
             long parsedSeed;
             try {
-                parsedSeed = Long.parseLong(raw);
-            } catch (NumberFormatException ex) {
+                parsedSeed = dungeon.SeedCode.parse(raw);
+            } catch (IllegalArgumentException ex) {
                 JOptionPane.showMessageDialog(frame,
-                        "Seed must be a whole number (e.g. 1001).",
+                        "Enter an 8-character run code (e.g. K7MP4X9R).",
                         "Invalid Seed", JOptionPane.WARNING_MESSAGE);
                 return;
             }
@@ -275,8 +275,8 @@ public final class ReviewScenarioLauncherMain {
         System.out.println("Usage:");
         System.out.println("  ReviewScenarios.vbs                        Open graphical scenario picker");
         System.out.println("  ReviewScenarios.cmd --list-scenarios       List available scenario IDs");
-        System.out.println("  ReviewScenarios.cmd --scenario <id> [--seed <long>]");
-        System.out.println("  ReviewScenarios.cmd --seed <long> [--map-size small|medium|large]");
+        System.out.println("  ReviewScenarios.cmd --scenario <id> [--seed <code>]");
+        System.out.println("  ReviewScenarios.cmd --seed <code> [--map-size small|medium|large]");
         System.out.println();
         System.out.print(ReviewScenarios.formatScenarioList());
     }

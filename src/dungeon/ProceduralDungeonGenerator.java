@@ -63,6 +63,8 @@ public final class ProceduralDungeonGenerator implements DungeonMapFactory {
         return config;
     }
 
+    public EnemyAiConfig getAiConfig() { return aiConfig; }
+
     public RiskRewardConfig getRiskConfig() {
         return riskConfig;
     }

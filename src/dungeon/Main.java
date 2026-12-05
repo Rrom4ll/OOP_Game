@@ -170,11 +170,7 @@ public class Main {
     }
 
     private static long parseSeed(String raw) {
-        try {
-            return Long.parseLong(raw.trim());
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("Invalid numeric --seed value: " + raw);
-        }
+        return dungeon.SeedCode.parse(raw);
     }
 
     private static BufferedReader openCommandReader(Path scriptPath) throws IOException {
@@ -186,12 +182,12 @@ public class Main {
 
     private static void printHelp() {
         System.out.println("Floor 1 - The Sunken Ward (Java Terminal Dungeon Crawler)");
-        System.out.println("Default launch starts a fresh random Floor 1 layout and map size (25x19 / 35x25 / 45x31).");
+        System.out.println("Default launch starts a fresh compact Floor 1; maps grow to 45x31 at Floor 9.");
         System.out.println("Usage:");
-        System.out.println("  java -cp game.jar dungeon.Main [--seed <long>] [--scenario <id>] [--fixed-map] [--map-size small|medium|large]");
+        System.out.println("  java -cp game.jar dungeon.Main [--seed <code>] [--scenario <id>] [--fixed-map] [--map-size small|medium|large]");
         System.out.println("                                 [--size 240x70|160x50|120x40] [--plain] [--script <file>] [--state]");
         System.out.println("Options:");
-        System.out.println("  --seed <long>        Run with an explicit deterministic seed (replayed on Restart)");
+        System.out.println("  --seed <code>        Replay an 8-character run code (legacy integers also accepted)");
         System.out.println("  --scenario <id>      Run a deterministic review scenario (authoritative rules)");
         System.out.println("  --list-scenarios     List available deterministic review scenarios and exit");
         System.out.println("  --fixed-map          Use the deterministic 35x25 Floor 1 geometry fixture (current gameplay rules)");

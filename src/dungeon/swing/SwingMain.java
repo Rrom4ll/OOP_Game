@@ -11,7 +11,7 @@ import javax.swing.UIManager;
 /**
  * Entry point for the Swing edition of Floor 1: The Sunken Ward.
  * Default launch starts a fresh random Floor 1 dungeon (varying layout and map size).
- * Supports optional {@code --seed <long>}, {@code --scenario <id>}, {@code --fixed-map},
+ * Supports optional {@code --seed <code>}, {@code --scenario <id>}, {@code --fixed-map},
  * {@code --map-size <preset>}, and {@code --list-scenarios} flags for reproducible runs
  * and deterministic scenario inspection.
  */
@@ -115,20 +115,16 @@ public final class SwingMain {
     }
 
     private static long parseSeed(String raw) {
-        try {
-            return Long.parseLong(raw.trim());
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("Invalid numeric --seed value: " + raw);
-        }
+        return dungeon.SeedCode.parse(raw);
     }
 
     private static void printHelp() {
         System.out.println("Floor 1 - The Sunken Ward (Swing Edition)");
-        System.out.println("Default launch starts a fresh random Floor 1 layout and map size (25x19 / 35x25 / 45x31).");
+        System.out.println("Default launch starts a fresh compact Floor 1; maps grow to 45x31 at Floor 9.");
         System.out.println("Usage:");
-        System.out.println("  java -jar game.jar [--seed <long>] [--scenario <id>] [--fixed-map] [--map-size small|medium|large]");
+        System.out.println("  java -jar game.jar [--seed <code>] [--scenario <id>] [--fixed-map] [--map-size small|medium|large]");
         System.out.println("Options:");
-        System.out.println("  --seed <long>        Start with an explicit deterministic seed (replayed on Restart)");
+        System.out.println("  --seed <code>        Start with an explicit deterministic seed (replayed on Restart)");
         System.out.println("  --scenario <id>      Start a deterministic playable review scenario (authoritative rules)");
         System.out.println("  --list-scenarios     List available deterministic review scenarios and exit");
         System.out.println("  --fixed-map          Use the deterministic 35x25 Floor 1 geometry fixture (current gameplay rules)");

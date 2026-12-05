@@ -148,7 +148,20 @@ final class ScenePalette {
      */
     static int spriteColor(char mask, String variant, double dist, double hitFlash, double opacity, double shimmer) {
         int base;
-        switch (variant) {
+        if (variant.startsWith("item:")) {
+            String id=variant.substring(5);
+            base=swordBaseColor(mask);
+            if(mask=='K') base=0x090B10;
+            else if(mask=='W') base=0xBB8559;
+            else if(id.equals("equip_cloth")) base=mask=='G' ? 0xDAB76D : 0xB79DD0;
+            else if(id.equals("equip_leather_armor")) base=mask=='G' ? 0xDDB26C : mask=='O' ? 0xDBB38A : 0xA8784E;
+            else if(id.equals("equip_staff")) base=mask=='H' ? 0xB6F1FF : mask=='G' ? 0xE8B85C : 0xA27EC8;
+            else if(id.startsWith("key_")) base=keyBaseColor(mask,
+                    id.endsWith("copper") ? 0xE6984C : id.endsWith("silver") ? 0xD0E2F4 : 0xAEBACE,
+                    id.endsWith("iron") ? 0xD9B873 : 0xF7E3B2,0x778599);
+            else if(mask=='R') base=id.equals("potion_healing") ? 0xEF5261 : id.equals("antidote") ? 0x77D98C : 0x6CBDF4;
+            else if(id.equals("bomb")) base=mask=='H' ? 0xFFD479 : mask=='G' ? 0xB7976B : 0x9CA9BC;
+        } else switch (variant) {
             case "goblin":
                 base = goblinBaseColor(mask);
                 break;

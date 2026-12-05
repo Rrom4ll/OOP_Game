@@ -253,7 +253,7 @@ public final class FinalIntegrationVerification {
     // =========================================================================
 
     private static void verifyNormalRandomDiversityAndSeedReplayPolicy() {
-        EnumSet<DungeonSizePreset> seenSizes = EnumSet.noneOf(DungeonSizePreset.class);
+        Set<String> seenSizes = new HashSet<>();
         Set<Long> seenSeeds = new HashSet<>();
         for (int i = 0; i < 40; i++) {
             Game g = (i % 2 == 0) ? new Game() : SwingMain.createGameFromArgs(new String[0]);
@@ -261,12 +261,10 @@ public final class FinalIntegrationVerification {
             assertFalse(g.isReplaySeedOnReset(), "Default launch generates fresh seed on Restart");
             assertFalse(g.isReviewScenario(), "Default launch is NOT a review scenario");
             seenSeeds.add(g.getSeed());
-            if (g.getMap().getSizePreset() != null) {
-                seenSizes.add(g.getMap().getSizePreset());
-            }
+            seenSizes.add(g.getMap().getWidth()+"x"+g.getMap().getHeight());
         }
         assertEquals(40, seenSeeds.size(), "40 consecutive normal launches produce 40 distinct random seeds");
-        assertEquals(3, seenSizes.size(), "Normal random launches produce all 3 size presets (Small/Medium/Large)");
+        assertTrue(seenSizes.equals(Set.of("17x13")), "Normal F1 launches use compact progressive size");
 
         // Normal Restart produces a NEW seed; explicit --seed replays the SAME seed
         Game normalGame = new Game();

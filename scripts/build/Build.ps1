@@ -308,7 +308,8 @@ if (-not $SkipTests) {
         @{ Name = 'FinalIntegrationVerification'; Label = 'FinalIntegrationVerification (headless)'; OutDir = (Join-Path $rootDir 'build\final-release-previews') },
         @{ Name = 'dungeon.RarityCurveVerification'; Label = 'Current-level rarity / singleton-pool statistical regression'; OutDir = $null },
         @{ Name = 'dungeon.EndlessProgressionVerification'; Label = 'Endless floors / ten-floor bots / skills / roles'; OutDir = $null },
-        @{ Name = 'dungeon.AudioIntegrationVerification'; Label = 'Merged audio / skill hotkeys 1-4 / typed cues and animation beats'; OutDir = $null }
+        @{ Name = 'dungeon.AudioIntegrationVerification'; Label = 'Merged audio / skill hotkeys 1-4 / typed cues and animation beats'; OutDir = $null },
+        @{ Name = 'dungeon.swing.ItemArtSeedSizeVerification'; Label = 'Unique item art / progressive sizes / replay codes'; OutDir = $null }
     )
 
     foreach ($suite in $requiredSuites) {

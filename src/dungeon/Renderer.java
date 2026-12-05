@@ -602,7 +602,7 @@ public class Renderer {
         writeText(buf, row++, col, "====================================================================");
         row++;
         writeText(buf, row++, col, "You descended the stairs at (" + m.getStairsX() + ", " + m.getStairsY() + ") and cleared The Sunken Ward.");
-        writeText(buf, row++, col, "Seed: " + game.getSeed() + "   |   Map: " + m.getWidth() + "x" + m.getHeight() + " (" + m.getSizeLabel() + ")");
+        writeText(buf, row++, col, "Seed: " + game.getSeedCode() + "   |   Map: " + m.getWidth() + "x" + m.getHeight() + " (" + m.getSizeLabel() + ")");
         row++;
         writeText(buf, row++, col, "Final Level       : " + p.getLevel() + " (EXP " + p.getExp() + " / " + p.getExpThreshold() + ")");
         writeText(buf, row++, col, "Final HP          : " + p.getHp() + " / " + p.getMaxHp());
@@ -626,7 +626,7 @@ public class Renderer {
         writeText(buf, row++, col, "====================================================================");
         row++;
         writeText(buf, row++, col, "Your HP dropped to 0 in The Sunken Ward.");
-        writeText(buf, row++, col, "Seed: " + game.getSeed() + "   |   Map: " + m.getWidth() + "x" + m.getHeight() + " (" + m.getSizeLabel() + ")");
+        writeText(buf, row++, col, "Seed: " + game.getSeedCode() + "   |   Map: " + m.getWidth() + "x" + m.getHeight() + " (" + m.getSizeLabel() + ")");
         row++;
         writeText(buf, row++, col, "Reached Position  : (" + p.getX() + ", " + p.getY() + ")");
         writeText(buf, row++, col, "Level             : " + p.getLevel() + " (EXP " + p.getExp() + " / " + p.getExpThreshold() + ")");

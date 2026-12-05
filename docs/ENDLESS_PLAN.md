@@ -25,3 +25,13 @@ Codex authors/integrates; Antigravity Claude supplies scoped reviews. Automated 
 ## Audio integration — 6 December 2026
 
 User explicitly authorized merging reviewed main 4eab0cf into Endless. Resolve README and GameController conflicts by retaining Endless rules, numeric skill slots 1–4, and teammate global E/audio controls. SoundManager and WAVs are preserved. ActionSoundPolicy adds spell/bomb/poison/side-kill cues without touching core turns. Add a 14th AudioIntegrationVerification suite and optional real-device playback smoke. Export a new versioned packet; main is updated by the user, never by this task.
+
+## Item art / early floors / seed codes — 6 December 2026
+
+Accepted: maximum size at F9; mixed 8-character replay codes. Replace random size at every depth with F1–2 17x13, F3–4 25x19, F5–8 35x25, F9+ 45x31. Compact two-ward layouts have protected paths, early gear/resources, hidden chest types and optional risks. Existing forced-size/fixed-map review fixtures remain explicit overrides.
+
+Use stable domain art IDs and original ASCII resources for all 16 current items; share world/inventory/revealed-card portraits. Held weapons retain their identity through attack poses. SeedCode is a reversible bounded domain, with explicit normalization for legacy integer input. 15th suite adds 3,000 floor samples, 10,000 code round trips, unique rendered silhouettes, idle/strike identity, compact spawn checks and read-only inventory browsing. The normal progressive route joins the ten-floor command bots.
+
+Antigravity Claude CLI was attempted for scoped sprite authoring in this phase, but returned no code; its log reports not logged in, followed by print timeout. Codex completed authorized implementation and checks. No GUI control or model substitution. Keep old packets, export a new candidate, leave main to the user.
+
+Follow-up UI feedback: remove equipment comparison/Equip vs box, duplicate category tags and repeated instructions. Equipment cards retain rarity, name, larger art, ATK/DEF and selection; portrait/stat/footer occupy separate regions.

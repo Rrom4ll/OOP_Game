@@ -62,3 +62,10 @@ FloorPlan เป็นเจ้าของน้ำหนัก lock prefix/ค
 ```
 
 เพิ่มเนื้อหาแล้วปรับ assertions จำนวน catalog ที่ตั้งใจเปลี่ยน รักษา focused fixtures เดิม และเพิ่ม production coverage ของเนื้อหาใหม่ ไม่ลบ suite/ข้าม test เพื่อให้ผ่าน ดู [Checklist](CHECKLIST.md) แยก automatic verification ออกจาก user playtest
+## ภาพไอเทมและการสุ่มขนาดตามชั้น
+
+- ItemDefinition.id เป็น artId ด้วย; สร้างไฟล์ resources/art/items/<id>.txt เป็น ASCII 32–126 และเพิ่ม ID ใน ItemArtCatalog.load(). Legacy Weapon/Armor constructors เลือก ID จาก trait/Mana modifier ไม่จากชื่อ
+- เพิ่ม consumable ใหม่ให้ระบุ artId ใน super(...), ใส่ palette ใน ScenePalette กรณีมีวัสดุ/สีใหม่ และเพิ่มใน ItemArtSeedSizeVerification เพื่อป้องกันชื่อกับภาพไม่ตรงกัน Missing art ต้องถูกตรวจพบ ไม่ใช้ดาบเป็น fallback
+- ใช้ช่องว่างนอก silhouette เป็นโปร่งใส ภายในเป็นพื้นมืด; # โลหะ, =/+ ทอง, % ด้ามไม้/หนัง, : น้ำยา, */@ ไฮไลต์ ศิลปะเป็นต้นฉบับใน repo ไม่ต้องดาวน์โหลดภาพ
+- RunFloorFactory เลือก CompactFloorGenerator ที่ F1–2 และ preset ของ ProceduralDungeonGenerator ที่ F3–4/F5–8/F9+; explicit forced preset ยังคงไว้สำหรับ review
+- SeedCode รับผิดชอบแปลง/อ่านรหัส; อย่าใช้ hash ตัดรหัสเพื่อแสดง เพราะจะกลับมาเล่นซ้ำไม่ได้ ใช้ Game.getSeedCode() ใน UI; getSeed() ใช้ภายในและ state dump เท่านั้น

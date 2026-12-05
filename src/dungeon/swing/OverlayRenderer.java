@@ -327,21 +327,20 @@ public final class OverlayRenderer {
             g2.setColor(UiTheme.BORDER_SUBTLE);
             g2.drawLine(rightPane.x + 16, rightPane.y + 100, rightPane.x + rightPane.width - 16, rightPane.y + 100);
 
+            int artW=Math.min(200,Math.max(90,rightPane.width/3));
+            Rectangle artArea=new Rectangle(rightPane.x+rightPane.width-artW-12,rightPane.y+110,
+                    artW,Math.max(0,rightPane.height-180));
+            ItemArtPainter.paint(g2,item.getArtId(),artArea);
             g2.setFont(UiTheme.FONT_PIXEL_BODY);
             g2.setColor(UiTheme.TEXT_PRIMARY);
-            List<String> descLines = UiTheme.wrapText(
-                    controller.describeItemDetails(item),
-                    g2.getFontMetrics(),
-                    rightPane.width - 32
-            );
-            int dy = rightPane.y + 128;
-            int maxDescY = rightPane.y + rightPane.height - 64;
-            for (String line : descLines) {
-                if (dy > maxDescY) {
-                    break;
-                }
-                UiTheme.drawText(g2, line, rightPane.x + 16, dy);
-                dy += 24;
+            List<String> descLines=UiTheme.wrapText(controller.describeItemDetails(item),g2.getFontMetrics(),
+                    Math.max(80,rightPane.width-artW-44));
+            int dy=rightPane.y+128;
+            int maxDescY=rightPane.y+rightPane.height-64;
+            for(String line:descLines) {
+                if(dy>maxDescY) break;
+                UiTheme.drawText(g2,line,rightPane.x+16,dy);
+                dy+=24;
             }
 
             String btnLabel = itemActionLabel(item, p, selected + 1);
@@ -805,7 +804,7 @@ public final class OverlayRenderer {
 
         Game logGame = controller.getGame();
         DungeonMap logMap = logGame.getMap();
-        String seedMeta = "Seed: " + logGame.getSeed() + "  |  "
+        String seedMeta = "Seed: " + logGame.getSeedCode() + "  |  "
                 + logMap.getWidth() + "x" + logMap.getHeight() + " (" + logMap.getSizeLabel() + ")";
         g2.setFont(UiTheme.FONT_PIXEL_SMALL);
         g2.setColor(UiTheme.TEXT_SECONDARY);
@@ -1154,8 +1153,8 @@ public final class OverlayRenderer {
                 : String.join(", ", game.getUnlockedDoorOrder());
 
         String[] lines = {
-                String.format("Seed: %d   Map: %dx%d (%s)",
-                        game.getSeed(), m.getWidth(), m.getHeight(), m.getSizeLabel()),
+                String.format("Seed: %s   Map: %dx%d (%s)",
+                        game.getSeedCode(), m.getWidth(), m.getHeight(), m.getSizeLabel()),
                 String.format("Position: (%d, %d)   Level: %d   EXP: %d/%d",
                         p.getX(), p.getY(), p.getLevel(), p.getExp(), p.getExpThreshold()),
                 String.format("HP: %d/%d   ATK: %s   DEF: %d",
