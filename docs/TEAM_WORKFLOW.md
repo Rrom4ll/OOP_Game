@@ -2,6 +2,8 @@
 
 ฐานปัจจุบันคือ Swing v2 ด่านแรกใน main อย่าเริ่มจาก starter Terminal/API เก่า งานค้างใช้ [CHECKLIST](CHECKLIST.md) ส่วนเหตุผลเปลี่ยนขอบเขตใช้ [PLAN_CHANGES](PLAN_CHANGES.md)
 
+รอบพัฒนานี้ใช้ [PHASE_PLAN](PHASE_PLAN.md) เป็นลำดับหลัก: Antigravity ผ่าน agy.exe CLI เขียนโค้ดทั้งหมด Codex ตรวจ/รัน tests/จัด Git/แพ็ก แล้วผู้ใช้ทดสอบก่อนเปิดเฟสถัดไป ห้ามคุมจอเพื่อใช้งาน Antigravity
+
 ## Branch และความรับผิดชอบ
 
 | Branch | ผู้ดูแล | งาน |
@@ -52,20 +54,21 @@ Build ค้นหา JDK หรือรับ `-JdkHome` compile ทุก pac
 
 คำสั่งเก่า `javac src/*.java` ไม่ครอบคลุมโครงสร้างใหม่ ห้ามใช้แทน build นี้ Portable release ทั้งโฟลเดอร์เปิดได้โดยไม่ต้องติดตั้ง Java บนเครื่องปลายทาง แต่ release ไม่เก็บใน Git
 
-## รวมกลับ main
+## รวมเฟสที่ผู้ใช้ทดสอบผ่านแล้ว
 
-หลัง feature branch พร้อมและ remote มี commit ที่ต้องการรวม:
+หลังผู้ใช้แจ้งว่าเฟสที่ทดสอบผ่านแล้ว จึงรวม branch ของเฟสนั้นเข้า integration ตัวอย่างเฟส 0:
 
 ```powershell
 git fetch origin
-git switch main
-git pull --ff-only origin main
-git merge --no-ff origin/feat/player-combat
+git switch codex/roguelike-integration
+git merge --no-ff codex/torch-readability
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Build.ps1
-git push origin main
+git push origin codex/roguelike-integration
 ```
 
 เปลี่ยนชื่อ branch ให้ตรงงานจริง ถ้ารวมแล้วมีข้อผิดพลาดให้แก้และตรวจใหม่ก่อน push อย่า merge branch ที่ยังไม่รับฐาน Swing v2 โดยไม่อ่าน diff
+
+main คงรุ่นเสถียรไว้ ไม่รวมฟีเจอร์ที่ยังรอผู้ใช้ทดสอบ เมื่อเฟส 7 ผ่านและผู้ใช้ยอมรับจึง promote integration เข้า main หรือทำตามคำสั่งเฉพาะของผู้ใช้ branch ที่สร้างรอแต่ยังไม่เริ่มต้องรับฐาน integration ล่าสุดก่อนเขียนโค้ด
 
 ## เอกสารที่ต้องอัปเดตตามงาน
 

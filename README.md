@@ -62,6 +62,8 @@ Git เก็บ source, ทรัพยากร, tests และเอกส�
 | เอกสาร | ใช้อ่านเรื่อง |
 |---|---|
 | [Checklist](docs/CHECKLIST.md) | ทำเสร็จแล้ว / ยังต้องทำ |
+| [แผนเฟสและ branch](docs/PHASE_PLAN.md) | ลำดับเฟส 0–7, Antigravity CLI เขียนโค้ด และจุดรอผู้ใช้ทดสอบ |
+| [คู่มือทดสอบแต่ละเฟส](docs/PLAYTEST_GUIDE.md) | เปิดชุดเล่นแยกและตรวจผลก่อนเริ่มเฟสถัดไป |
 | [การเปลี่ยนแผน](docs/PLAN_CHANGES.md) | Terminal → Swing และสิ่งที่เลื่อนหรือตัดออก |
 | [กติกา](docs/GAME_DESIGN.md) | พฤติกรรมและค่าที่ใช้จริง |
 | [โครงสร้างและ API](docs/PROJECT_PLAN.md) | คลาส เมธอด และจุดเชื่อมปัจจุบัน |
