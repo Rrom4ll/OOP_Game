@@ -569,6 +569,76 @@ final class AsciiArt {
         }
     );
 
+    // Clear telegraph windup pose (exact 48x31 bounding box): cleaver raised overhead with warning sparks.
+    static final Sprite GOBLIN_CLOSE_WINDUP = new Sprite(
+        new String[] {
+            "            *        /\\  !  *                   ",
+            "             \\      /||\\   /                    ",
+            "    |\\        \\    /|:||\\       /|              ",
+            "    |:\\___     \\  /||:|||   ___/:|              ",
+            "    \\::___\\___  \\ |/:|||| ./::::/               ",
+            "     \\____::::\\  \\|===||//:::::/                ",
+            "          \\____\\.-|__W_|-.::::/                 ",
+            "             .-':::_____:::'-.                  ",
+            "           .'::::.'     '.::::'.                ",
+            "          /:::::/  \\   /  \\:::::\\               ",
+            "         |:::::|  (@) (@)  |:::::|              ",
+            "         |:::::|   '---'   |:::::|              ",
+            "          \\:::::\\   /_\\   /:::::/               ",
+            "           \\:::::\\ /VVV\\ /:::::/                ",
+            "            '-.:::\\\\^^^//:::.-'                 ",
+            "          ____---'\\:::::::/'---____             ",
+            "      .-':::::/::::\\:::::/::::\\::::'-.          ",
+            "    .':::/:::/::\\===\\___/===/::\\::::::'.        ",
+            "   /::::/:::/::::|:::/#\\:::|::::\\:::\\:::\\       ",
+            "  <====/:::/     |::/###\\::|     \\:::\\===>      ",
+            "  /|\\  \\__/      |:/#####\\:|      \\__/ /|\\      ",
+            "  ' '            |:\\#####/:|           ' '      ",
+            "                 |::\\###/::|                    ",
+            "                 |====[=]===|                   ",
+            "                 /::::/:\\::::\\                  ",
+            "                /::::/   \\::::\\                 ",
+            "               /____/     \\____\\                ",
+            "               |::::|     |::::|                ",
+            "               |::::|     |::::|                ",
+            "              _|____|     |____|_               ",
+            "             /______|     |______\\              "
+        },
+        new String[] {
+            "            H        OH  H  H                   ",
+            "             H      OMMH   H                    ",
+            "    OO        H    OMSMMH       OO              ",
+            "    OBOOOO     H  OMMSMMH   OOOOBO              ",
+            "    OBBOOOBOOO  H OMSSHMM OBBBBBO               ",
+            "     OOOOOBBBBO  HOGGGGOOOBBBBO                 ",
+            "          OOOOOOOWOOWWWOOBBBBO                  ",
+            "             OOOBBBOOOOOBBBOOO                  ",
+            "           OOBBBBOKKKKKKKOBBBBOO                ",
+            "          OBBBBOKKKOKKKOKKKOBBBBO               ",
+            "         OBBBBOKKHEHKKHEHKKOBBBBO               ",
+            "         OBBBBOKKKOOOOOKKKOBBBBBO               ",
+            "          OBBBBOKKKOTOKKKOBBBBBO                ",
+            "           OBBBBOKOTTTTOKOBBBBO                 ",
+            "            OOOBBBOOTTTTOOBBOO                  ",
+            "          OOOOOOOOBOBBBBBOBOOOOOOOO             ",
+            "      OOOBBBBBOBBBBOBBBBBOBBBBBOBBBBOO          ",
+            "    OOBBBOBBBOBBOLLLLLLLLLLLOBBBBBBBBBOO        ",
+            "   OBBBBOBBBBSSSSOBBLMLMLBBOSSSSBOBBBOBBO       ",
+            "  OTTTTOBBB      OBLMMMMMLBO     OBBBOTTTTO     ",
+            "  TTT  OOO       OLMMMMMMMLO      OOO  TTT      ",
+            "  T T            OLMMMMMMMLO           T T      ",
+            "                 OBLMMMMMLBO                    ",
+            "                 LLLLLGLLLLLL                   ",
+            "                 OBBBBOBOBBBBO                  ",
+            "                OBBBBOKKKOBBBBO                 ",
+            "               OSSSSOKKKKKOSSSSO                ",
+            "               OSSSSO     OSSSSO                ",
+            "               OSSSSO     OSSSSO                ",
+            "              OSSSSSO     OSSSSSO               ",
+            "             OOOTSSSO     OSSTOOO               "
+        }
+    );
+
     // -------------------------------------------------------------------------
     // FLOOR ITEMS
     // -------------------------------------------------------------------------

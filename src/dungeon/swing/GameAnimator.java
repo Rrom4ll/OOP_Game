@@ -2,16 +2,21 @@ package dungeon.swing;
 
 import dungeon.ChestType;
 import dungeon.Direction;
+import dungeon.Enemy;
+import dungeon.EnemyTurnEvent;
 import dungeon.Game;
 import dungeon.GameMode;
 import dungeon.Player;
 
 import java.awt.Color;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * Drives independent animated camera pose, phased combat beats, floating damage numbers,
- * HUD stat staging (so player HP updates at the counterattack beat, never before),
- * and deferred Victory / Game Over overlay timing.
+ * Drives independent animated camera pose, phased combat beats, smooth multi-enemy step
+ * interpolation keyed by stable enemy IDs, sequential multi-enemy strike beats, floating
+ * damage numbers, HUD stat staging, and deferred Victory / Game Over / Reward overlay timing.
  *
  * View-only animation state: never alters core {@link Game} domain rules or reapplies damage.
  */
@@ -23,6 +28,7 @@ public final class GameAnimator {
     public static final double UNLOCK_DURATION = 0.18;
     public static final double CHEST_OPEN_DURATION = 0.48;
     public static final double VICTORY_HOLD_DURATION = 0.24;
+    public static final double ENEMY_STEP_DURATION = 0.18;
 
     // Combat phase durations (seconds)
     public static final double COMBAT_WINDUP_DURATION = 0.16;
@@ -48,6 +54,7 @@ public final class GameAnimator {
         DOOR_UNLOCK,
         CHEST_OPEN,
         VICTORY_HOLD,
+        ENEMY_STEP,
         COMBAT_WINDUP,
         COMBAT_IMPACT,
         COMBAT_ENEMY_DEATH,
@@ -58,6 +65,9 @@ public final class GameAnimator {
     public interface BeatListener {
         void onEnemyDefeatedBeat(ActionOutcome outcome);
         void onPlayerCounterattackBeat(ActionOutcome outcome);
+        default void onEnemyStrikeBeat(ActionOutcome outcome, EnemyTurnEvent strike) {
+            onPlayerCounterattackBeat(outcome);
+        }
         void onAnimationSequenceFinished(ActionOutcome outcome);
     }
 
@@ -71,12 +81,16 @@ public final class GameAnimator {
     private double startAngle, targetAngle;
     private double bumpDirX, bumpDirY;
 
-    // Active outcome being animated
+    // Active outcome & multi-enemy event queues
     private ActionOutcome activeOutcome;
     private BeatListener beatListener;
     private boolean victoryPendingAfterStep = false;
+    private final List<EnemyTurnEvent> pendingEnemyMoves = new ArrayList<>();
+    private final ArrayDeque<EnemyTurnEvent> pendingEnemyStrikes = new ArrayDeque<>();
+    private EnemyTurnEvent activeEnemyStrike = null;
+    private boolean enemyMovesAnimated = false;
 
-    // Staged HUD values during combat so player HP/EXP/Level update on their visual beats
+    // Staged HUD values during combat / enemy strikes so HP/EXP/Level update on visual beats
     private boolean useStagedHud = false;
     private int displayedHp;
     private int displayedMaxHp;
@@ -195,6 +209,7 @@ public final class GameAnimator {
         presentation.walkBob = 0.0;
         presentation.swordSwing = -1.0;
         presentation.playerHurt = 0.0;
+        presentation.enemyVisuals.clear();
         presentation.combatEnemy = null;
         presentation.chestBurst = null;
         presentation.floatingText = null;
@@ -207,6 +222,10 @@ public final class GameAnimator {
         phaseDuration = 0.0;
         activeOutcome = null;
         victoryPendingAfterStep = false;
+        pendingEnemyMoves.clear();
+        pendingEnemyStrikes.clear();
+        activeEnemyStrike = null;
+        enemyMovesAnimated = false;
         useStagedHud = false;
         displayedHp = p.getHp();
         displayedMaxHp = p.getMaxHp();
@@ -237,17 +256,26 @@ public final class GameAnimator {
         if (outcome == null) {
             return;
         }
-        switch (outcome.type) {
-            case RESET:
-                syncImmediately(game);
-                break;
+        if (outcome.type == ActionOutcome.Type.RESET) {
+            syncImmediately(game);
+            return;
+        }
+        presentation.enemyVisuals.clear();
+        presentation.combatEnemy = null;
+        pendingEnemyMoves.clear();
+        pendingEnemyStrikes.clear();
+        activeEnemyStrike = null;
+        enemyMovesAnimated = false;
 
+        switch (outcome.type) {
             case MOVED:
+                prepareEnemyTurnVisuals(outcome, game);
                 startMove(outcome);
                 break;
 
             case TURNED_LEFT:
             case TURNED_RIGHT:
+                prepareEnemyTurnVisuals(outcome, game);
                 startTurn(outcome);
                 break;
 
@@ -257,6 +285,7 @@ public final class GameAnimator {
                 break;
 
             case DOOR_UNLOCKED:
+                prepareEnemyTurnVisuals(outcome, game);
                 startDoorUnlock(outcome);
                 break;
 
@@ -265,18 +294,68 @@ public final class GameAnimator {
                 break;
 
             case COMBAT:
-                startCombat(outcome);
+                startCombat(outcome, game);
                 break;
 
             case INVENTORY_ACTION:
             case REWARD_ACTION:
+            case SKILL_ACTION:
                 if (outcome.hpHealed > 0) {
                     triggerHealFeedback(outcome.hpHealed);
+                }
+                if (outcome.hasEnemyVisualEvents()) {
+                    activeOutcome = outcome;
+                    Player p = game.getPlayer();
+                    presentation.cameraX = p.getX() + 0.5;
+                    presentation.cameraY = p.getY() + 0.5;
+                    presentation.cameraAngle = angleFor(p.getDirection());
+                    presentation.walkBob = 0.0;
+                    prepareEnemyTurnVisuals(outcome, game);
+                    beginEnemyPhaseOrFinish(game);
                 }
                 break;
 
             default:
                 break;
+        }
+    }
+
+    private void prepareEnemyTurnVisuals(ActionOutcome outcome, Game game) {
+        for (EnemyTurnEvent ev : outcome.enemyEvents) {
+            if (ev.kind() == EnemyTurnEvent.Kind.MOVED) {
+                pendingEnemyMoves.add(ev);
+                if (!presentation.enemyVisuals.containsKey(ev.enemyId())) {
+                    Enemy live = game.getMap().getEnemyById(ev.enemyId());
+                    boolean guard = live != null && live.isGuard();
+                    presentation.enemyVisuals.put(ev.enemyId(), new Presentation.EnemyVisual(
+                            ev.enemyId(), ev.fromX(), ev.fromY(), ev.enemyName(),
+                            ev.enemyHp(), ev.enemyMaxHp(), false, true, guard));
+                }
+            } else if (ev.kind() == EnemyTurnEvent.Kind.STRUCK_PLAYER) {
+                pendingEnemyStrikes.addLast(ev);
+                if (!presentation.enemyVisuals.containsKey(ev.enemyId())) {
+                    Enemy live = game.getMap().getEnemyById(ev.enemyId());
+                    boolean guard = live != null && live.isGuard();
+                    presentation.enemyVisuals.put(ev.enemyId(), new Presentation.EnemyVisual(
+                            ev.enemyId(), ev.fromX(), ev.fromY(), ev.enemyName(),
+                            ev.enemyHp(), ev.enemyMaxHp(), true, true, guard));
+                }
+            }
+        }
+
+        if (outcome.totalEnemyDamageTaken > 0 && !useStagedHud) {
+            useStagedHud = true;
+            displayedHp = Math.min(outcome.afterMaxHp, outcome.beforeHp + outcome.hpHealed);
+            displayedMaxHp = outcome.afterMaxHp;
+            displayedExp = outcome.afterExp;
+            displayedLevel = outcome.afterLevel;
+            displayedMana = outcome.afterMana;
+            displayedMaxMana = outcome.afterMaxMana;
+            displayedWishdomPoints = outcome.afterWishdomPoints;
+            displayedPendingAttackBonus = outcome.afterPendingAttackBonus;
+        }
+        if (outcome.playerDefeated) {
+            endOverlayReady = false;
         }
     }
 
@@ -362,7 +441,7 @@ public final class GameAnimator {
         enterPhase(Phase.CHEST_OPEN, CHEST_OPEN_DURATION);
     }
 
-    private void startCombat(ActionOutcome outcome) {
+    private void startCombat(ActionOutcome outcome, Game game) {
         activeOutcome = outcome;
         presentation.cameraX = outcome.beforeX + 0.5;
         presentation.cameraY = outcome.beforeY + 0.5;
@@ -371,19 +450,27 @@ public final class GameAnimator {
         presentation.playerHurt = 0.0;
         presentation.swordSwing = 0.0;
 
-        // Preserve enemy snapshot at PRE-hit HP so impact drops HP visibly at the hit beat.
-        presentation.combatEnemy = new Presentation.EnemyVisual(
+        // Preserve attacked target at PRE-hit HP with stable enemy ID so impact drops HP cleanly.
+        Presentation.EnemyVisual targetVis = new Presentation.EnemyVisual(
+                outcome.enemyId,
                 outcome.enemyX,
                 outcome.enemyY,
                 outcome.enemyName,
                 outcome.enemyBeforeHp,
-                outcome.enemyMaxHp
+                outcome.enemyMaxHp,
+                outcome.enemyWasWindingUp,
+                true,
+                outcome.enemyWasGuard
         );
-        presentation.combatEnemy.opacity = 1.0;
-        presentation.combatEnemy.recoil = 0.0;
-        presentation.combatEnemy.lunge = 0.0;
+        targetVis.opacity = 1.0;
+        targetVis.recoil = 0.0;
+        targetVis.lunge = 0.0;
+        if (outcome.enemyId != null) {
+            presentation.enemyVisuals.put(outcome.enemyId, targetVis);
+        }
+        presentation.combatEnemy = targetVis;
 
-        // Stage player HUD values at PRE-combat state; player HP changes only on counterattack beat.
+        // Stage player HUD values at PRE-combat state; player HP updates only on enemy strike beats.
         useStagedHud = true;
         displayedHp = outcome.beforeHp;
         displayedMaxHp = outcome.beforeMaxHp;
@@ -393,6 +480,9 @@ public final class GameAnimator {
         displayedMaxMana = outcome.beforeMaxMana;
         displayedWishdomPoints = outcome.beforeWishdomPoints;
         displayedPendingAttackBonus = outcome.beforePendingAttackBonus;
+
+        // Queue any other enemy moves/strikes that occurred during this committed world turn.
+        prepareEnemyTurnVisuals(outcome, game);
 
         if (outcome.playerDefeated) {
             endOverlayReady = false;
@@ -415,17 +505,15 @@ public final class GameAnimator {
     }
 
     /**
-     * Advances idle timers, floating labels, HUD flashes, and any active camera/combat phase.
+     * Advances idle timers, floating labels, HUD flashes, and any active camera/combat/enemy phase.
      */
     public void update(double dtSeconds, Game game) {
         if (dtSeconds <= 0.0) {
             return;
         }
-        // Clamp huge frame spikes (e.g. window drag or system pause) while keeping test steps accurate.
         double dt = Math.min(dtSeconds, 0.25);
         presentation.timeSeconds += dt;
 
-        // Advance floating world text
         if (presentation.floatingText != null) {
             presentation.floatingAge += dt;
             if (presentation.floatingAge >= FLOATING_LIFETIME) {
@@ -434,7 +522,6 @@ public final class GameAnimator {
             }
         }
 
-        // Decay HUD flashes
         if (hpDamageFlash > 0.0) {
             hpDamageFlash = Math.max(0.0, hpDamageFlash - dt / HUD_FLASH_DURATION);
         }
@@ -450,7 +537,6 @@ public final class GameAnimator {
         }
 
         if (phase == Phase.IDLE) {
-            // Keep camera anchored to canonical player pose when idle.
             Player p = game.getPlayer();
             presentation.cameraX = p.getX() + 0.5;
             presentation.cameraY = p.getY() + 0.5;
@@ -485,11 +571,14 @@ public final class GameAnimator {
             case VICTORY_HOLD:
                 updateVictoryHold(t, game);
                 break;
+            case ENEMY_STEP:
+                updateEnemyStep(t, game);
+                break;
             case COMBAT_WINDUP:
                 updateCombatWindup(t);
                 break;
             case COMBAT_IMPACT:
-                updateCombatImpact(t);
+                updateCombatImpact(t, game);
                 break;
             case COMBAT_ENEMY_DEATH:
                 updateCombatEnemyDeath(t, game);
@@ -520,7 +609,7 @@ public final class GameAnimator {
                 setFloatingText("FLOOR 1 CLEAR!", COLOR_GOLD, activeOutcome.afterX, activeOutcome.afterY);
                 enterPhase(Phase.VICTORY_HOLD, VICTORY_HOLD_DURATION);
             } else {
-                finishSequence(game);
+                beginEnemyPhaseOrFinish(game);
             }
         }
     }
@@ -530,7 +619,7 @@ public final class GameAnimator {
         presentation.cameraAngle = normalizeAngle(lerp(startAngle, targetAngle, eased));
         if (t >= 1.0) {
             presentation.cameraAngle = angleFor(game.getPlayer().getDirection());
-            finishSequence(game);
+            beginEnemyPhaseOrFinish(game);
         }
     }
 
@@ -552,7 +641,7 @@ public final class GameAnimator {
         if (t >= 1.0) {
             presentation.cameraX = startCamX;
             presentation.cameraY = startCamY;
-            finishSequence(game);
+            beginEnemyPhaseOrFinish(game);
         }
     }
 
@@ -573,11 +662,30 @@ public final class GameAnimator {
         }
     }
 
+    private void updateEnemyStep(double t, Game game) {
+        double eased = smoothstep(t);
+        for (EnemyTurnEvent ev : pendingEnemyMoves) {
+            Presentation.EnemyVisual vis = presentation.enemyVisuals.get(ev.enemyId());
+            if (vis != null) {
+                vis.x = lerp(ev.fromX(), ev.toX(), eased);
+                vis.y = lerp(ev.fromY(), ev.toY(), eased);
+            }
+        }
+        if (t >= 1.0) {
+            for (EnemyTurnEvent ev : pendingEnemyMoves) {
+                Presentation.EnemyVisual vis = presentation.enemyVisuals.get(ev.enemyId());
+                if (vis != null) {
+                    vis.x = ev.toX();
+                    vis.y = ev.toY();
+                }
+            }
+            beginEnemyPhaseOrFinish(game);
+        }
+    }
+
     private void updateCombatWindup(double t) {
-        // Swing rises from 0.0 -> 0.55 during windup/strike (both armed and unarmed)
         presentation.swordSwing = lerp(0.0, 0.55, smoothstep(t));
         if (t >= 1.0) {
-            // IMPACT BEAT: apply visual enemy HP drop and floating damage ONCE
             if (presentation.combatEnemy != null && activeOutcome != null) {
                 presentation.combatEnemy.hp = activeOutcome.enemyAfterHp;
                 displayedPendingAttackBonus = activeOutcome.afterPendingAttackBonus;
@@ -596,8 +704,7 @@ public final class GameAnimator {
         }
     }
 
-    private void updateCombatImpact(double t) {
-        // Follow-through 0.55 -> 1.0
+    private void updateCombatImpact(double t, Game game) {
         presentation.swordSwing = lerp(0.55, 1.0, t);
         if (presentation.combatEnemy != null) {
             presentation.combatEnemy.recoil = Math.sin(t * Math.PI);
@@ -608,7 +715,6 @@ public final class GameAnimator {
                 presentation.combatEnemy.recoil = 0.0;
             }
             if (activeOutcome != null && activeOutcome.enemyDefeated) {
-                // Enemy dies -> collapse/fade + EXP beat (NO counterattack)
                 displayedExp = activeOutcome.afterExp;
                 displayedLevel = activeOutcome.afterLevel;
                 displayedMaxHp = activeOutcome.afterMaxHp;
@@ -624,8 +730,8 @@ public final class GameAnimator {
                 }
                 enterPhase(Phase.COMBAT_ENEMY_DEATH, COMBAT_DEATH_DURATION);
             } else {
-                // Surviving enemy lunges to counterattack
-                enterPhase(Phase.COMBAT_ENEMY_LUNGE, COMBAT_LUNGE_DURATION);
+                // Surviving target (and any other enemies) act according to authoritative enemyEvents.
+                beginEnemyPhaseOrFinish(game);
             }
         }
     }
@@ -636,28 +742,73 @@ public final class GameAnimator {
             presentation.combatEnemy.recoil = t * 0.45;
         }
         if (t >= 1.0) {
+            if (presentation.combatEnemy != null && presentation.combatEnemy.id != null) {
+                presentation.enemyVisuals.remove(presentation.combatEnemy.id);
+            }
             presentation.combatEnemy = null;
-            useStagedHud = false;
-            finishSequence(game);
+            // Even when target died, finish any remaining enemy-phase moves/strikes before reward/idle!
+            beginEnemyPhaseOrFinish(game);
         }
+    }
+
+    private void beginEnemyPhaseOrFinish(Game game) {
+        if (!enemyMovesAnimated && !pendingEnemyMoves.isEmpty()) {
+            enemyMovesAnimated = true;
+            enterPhase(Phase.ENEMY_STEP, ENEMY_STEP_DURATION);
+            return;
+        }
+        if (!pendingEnemyStrikes.isEmpty()) {
+            activeEnemyStrike = pendingEnemyStrikes.pollFirst();
+            Presentation.EnemyVisual striker = presentation.enemyVisuals.get(activeEnemyStrike.enemyId());
+            if (striker == null) {
+                Enemy live = game.getMap().getEnemyById(activeEnemyStrike.enemyId());
+                striker = new Presentation.EnemyVisual(
+                        activeEnemyStrike.enemyId(),
+                        activeEnemyStrike.toX(),
+                        activeEnemyStrike.toY(),
+                        activeEnemyStrike.enemyName(),
+                        activeEnemyStrike.enemyHp(),
+                        activeEnemyStrike.enemyMaxHp(),
+                        false,
+                        true,
+                        live != null && live.isGuard()
+                );
+                presentation.enemyVisuals.put(activeEnemyStrike.enemyId(), striker);
+            }
+            striker.x = activeEnemyStrike.toX();
+            striker.y = activeEnemyStrike.toY();
+            striker.hp = activeEnemyStrike.enemyHp();
+            striker.windingUp = false;
+            striker.recoil = 0.0;
+            striker.lunge = 0.0;
+            presentation.combatEnemy = striker;
+            enterPhase(Phase.COMBAT_ENEMY_LUNGE, COMBAT_LUNGE_DURATION);
+            return;
+        }
+        presentation.enemyVisuals.clear();
+        presentation.combatEnemy = null;
+        useStagedHud = false;
+        if (activeOutcome != null && activeOutcome.playerDefeated) {
+            endOverlayReady = true;
+        }
+        finishSequence(game);
     }
 
     private void updateCombatEnemyLunge(double t) {
         if (presentation.combatEnemy != null) {
             presentation.combatEnemy.lunge = smoothstep(t);
         }
-        if (t >= 1.0 && activeOutcome != null) {
-            // COUNTERATTACK BEAT: update displayed player HP NOW (never before!)
-            displayedHp = activeOutcome.afterHp;
+        if (t >= 1.0 && activeOutcome != null && activeEnemyStrike != null) {
+            displayedHp = activeEnemyStrike.playerHpAfter();
             presentation.playerHurt = 1.0;
             hpDamageFlash = 1.0;
-            hpDeltaLabel = "-" + activeOutcome.playerDamageTaken + " HP";
+            hpDeltaLabel = "-" + activeEnemyStrike.damageToPlayer() + " HP";
             hpDeltaColor = COLOR_DAMAGE;
             hpDeltaAge = 0.0;
             if (beatListener != null) {
-                beatListener.onPlayerCounterattackBeat(activeOutcome);
+                beatListener.onEnemyStrikeBeat(activeOutcome, activeEnemyStrike);
             }
-            double hurtDuration = activeOutcome.playerDefeated
+            double hurtDuration = activeEnemyStrike.playerDefeated()
                     ? COMBAT_FATAL_HURT_DURATION
                     : COMBAT_HURT_DURATION;
             enterPhase(Phase.COMBAT_PLAYER_HURT, hurtDuration);
@@ -668,20 +819,23 @@ public final class GameAnimator {
         if (presentation.combatEnemy != null) {
             presentation.combatEnemy.lunge = Math.max(0.0, 1.0 - smoothstep(t));
         }
-        boolean fatal = activeOutcome != null && activeOutcome.playerDefeated;
+        boolean fatal = activeEnemyStrike != null && activeEnemyStrike.playerDefeated();
         presentation.playerHurt = fatal
                 ? lerp(1.0, 0.35, t)
                 : Math.max(0.0, 1.0 - t);
         if (t >= 1.0) {
-            presentation.combatEnemy = null;
-            useStagedHud = false;
+            activeEnemyStrike = null;
             if (fatal) {
+                presentation.enemyVisuals.clear();
+                presentation.combatEnemy = null;
+                useStagedHud = false;
                 presentation.playerHurt = 0.35;
                 endOverlayReady = true;
+                finishSequence(game);
             } else {
                 presentation.playerHurt = 0.0;
+                beginEnemyPhaseOrFinish(game);
             }
-            finishSequence(game);
         }
     }
 
@@ -691,7 +845,13 @@ public final class GameAnimator {
         phaseElapsed = 0.0;
         phaseDuration = 0.0;
         activeOutcome = null;
+        pendingEnemyMoves.clear();
+        pendingEnemyStrikes.clear();
+        activeEnemyStrike = null;
+        enemyMovesAnimated = false;
         useStagedHud = false;
+        presentation.enemyVisuals.clear();
+        presentation.combatEnemy = null;
         if (beatListener != null && finished != null) {
             beatListener.onAnimationSequenceFinished(finished);
         }
@@ -703,7 +863,7 @@ public final class GameAnimator {
      */
     public void completeAnimations(Game game) {
         int guard = 0;
-        while (phase != Phase.IDLE && guard < 200) {
+        while (phase != Phase.IDLE && guard < 400) {
             update(0.05, game);
             guard++;
         }

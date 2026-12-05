@@ -19,6 +19,10 @@ final class ScenePalette {
     static final Color HP_RED = new Color(0xE2, 0x42, 0x46);
     static final Color HP_TRACK = new Color(0x28, 0x13, 0x18);
     static final Color HP_BORDER = new Color(0x7C, 0x67, 0x6B);
+    static final Color WINDUP_BORDER = new Color(0xFF, 0x7A, 0x36);
+    static final Color WINDUP_BADGE_BG = new Color(0x46, 0x16, 0x10, 232);
+    static final Color WINDUP_TEXT = new Color(0xFF, 0xD0, 0x68);
+    static final Color GUARD_TEXT = new Color(0xB8, 0xCE, 0xE8);
     static final Color LABEL_BG = new Color(10, 11, 17, 212);
     static final Color LABEL_TEXT = new Color(0xF2, 0xEC, 0xE1);
     static final Color LABEL_SUBTEXT = new Color(0xCC, 0xC4, 0xB8);

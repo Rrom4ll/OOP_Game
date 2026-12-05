@@ -663,6 +663,9 @@ public class Renderer {
         if (enemy != null) {
             lines.add("HP: " + enemy.getHp() + " / " + enemy.getMaxHp());
             lines.add("ATK: " + enemy.getAttack());
+            if (enemy.isWindingUp()) {
+                lines.add("! STRIKE NEXT TURN");
+            }
         }
         Door door = map.getDoorAt(fx, fy);
         if (door != null) {
@@ -700,8 +703,9 @@ public class Renderer {
             Door door = map.getDoorAt(fx, fy);
             Chest chest = map.getChestAt(fx, fy);
             if (enemy != null) {
+                String windupNote = enemy.isWindingUp() ? " WINDING UP TO STRIKE!" : "";
                 contextHint = enemy.getName() + " blocks the tile ahead (HP " + enemy.getHp() + "/" + enemy.getMaxHp()
-                        + "). W attacks once; you stay in place.";
+                        + ")." + windupNote + " W attacks once; you stay in place.";
             } else if (door != null && !door.isOpen()) {
                 contextHint = door.getName() + " is locked (needs " + door.getRequiredKeyType()
                         + " key). Unlocking consumes the key and keeps you in place.";

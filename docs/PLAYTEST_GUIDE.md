@@ -6,7 +6,7 @@
 
 - **ไม่ต้องติดตั้ง Java หรือสลับ Git:** Codex แพ็กตัวเกมพกพาไว้ที่ `C:/Users/jemss/Documents/OOP-Game-Playtests/P<n>-<name>-<code-commit>` และ **เก็บรักษาโฟลเดอร์เก่าไว้เสมอ**
 - **ไฟล์ในทุกแพ็กเกจ:** `Play.vbs` (ดับเบิลคลิกเล่น), `Play.cmd` (มี console ดู error), `runtime/`, `game.jar`, `TEST-THIS.txt`, `RESULT.txt`, `BUILD-INFO.txt/json` (Phase/Branch/Commit/JAR SHA256/ผลตรวจจริง)
-- **เกตผู้ใช้:** ทุกเฟสหยุดที่ `WAITING_FOR_USER_TEST` หลังตรวจอัตโนมัติผ่าน ห้ามเริ่มเฟสถัดไป, merge เข้า integration หรือ promote `main` ก่อนผู้ใช้แจ้ง `PASS`
+- **ทำต่อเนื่องตามคำสั่งล่าสุด:** ตรวจอัตโนมัติและ review ทุกเฟสก่อนรวม integration แล้วทำเฟสถัดไป ไม่หยุดรอ manual PASS; ผลผู้ใช้ยังไม่ยืนยันจนกว่าจะมีรายงานจริง ดูสถานะปัจจุบันใน EXECUTION_STATUS.md
 - **โหมดทดสอบ:** เฟสที่มีการสุ่มต้องมีทั้งการเล่นปกติและ test-only scenario/seed ที่ทำซ้ำได้ (ไม่ต้องฟาร์ม RNG และไม่เพิ่มปุ่ม/ข้อความ debug รก HUD จริง)
 
 ## 2. แบบฟอร์มรายงานผล / แจ้งบั๊ก
@@ -19,7 +19,7 @@ Steps          : ลำดับปุ่ม/การกระทำ
 Expected / Actual: ผลที่คาดหวัง vs ผลจริง (+ แนบภาพหรือ log จาก Play.cmd ถ้ามี)
 ```
 
-## 3. Phase 0 — คบเพลิงและฐาน Swing v2 (`WAITING_FOR_USER_TEST` · READY)
+## 3. Phase 0 — คบเพลิงและฐาน Swing v2 (AUTO_VERIFIED · พร้อมทดสอบเอง)
 
 - **แพ็กเกจพร้อมทดสอบ:** `C:/Users/jemss/Documents/OOP-Game-Playtests/P0-Torch-531977c`
 - **Branch / Commit:** `codex/torch-readability` @ `531977c` (`531977cc0cb03f4b60cb491c75890fa1b853e543`)
@@ -33,7 +33,7 @@ Expected / Actual: ผลที่คาดหวัง vs ผลจริง (+
 - [ ] ไม่มี regression ใน Inventory (`I`), Skill (`E`), Map (`M`) และ Log (`F3`)
 - [ ] Restart และเล่นจบด่านปกติได้ครบ
 
-## 4. เช็กลิสต์ทดสอบเฟสถัดไป (Phase 1–7 · ยังไม่เริ่ม)
+## 4. เช็กลิสต์ทดสอบเฟสถัดไป (Phase 1–7 · ตรวจสถานะปัจจุบันใน EXECUTION_STATUS.md)
 
 ### Phase 1 — `P1-LevelUpCards-<code-commit>` *(ปกติ + scenario ครบ 4 rarity และคิวหลายเลเวล)*
 - [ ] โบนัสเลเวลอัตโนมัติลดลงตามค่าที่ตกลง; การ์ดคว่ำ 3 ใบเหมือนกัน ไม่มีสี/ป้ายสปอยล์ rarity ล่วงหน้า
@@ -64,11 +64,11 @@ Expected / Actual: ผลที่คาดหวัง vs ผลจริง (+
 
 ### Phase 7 — `P7-Release-<code-commit>` *(Portable Windows Release สุดท้าย)*
 - [ ] เปิดด้วย `Play.vbs`/`Play.cmd` บนโฟลเดอร์แยกได้ทันที, ฟอนต์/ตัวเลขชัดที่ `1024×720`/จอใหญ่/DPI scaling และลื่นต่อเนื่อง
-- [ ] เล่นเต็มรอบหลาย seed ผ่าน, เอกสาร/แผนภาพ OOP ตรงโค้ดจริง และแจ้ง `PASS` เพื่ออนุมัติ promote `main`
+- [ ] เล่นเต็มรอบหลาย seed ผ่าน, เอกสาร/แผนภาพ OOP ตรงโค้ดจริง และรายงานผลเล่นจริงแยกจากผลตรวจอัตโนมัติ
 
 ## 5. ตารางติดตามผลทดสอบของผู้ใช้
 
 | เฟส | โฟลเดอร์ Playtest | สถานะเฟส | ผลผู้ใช้ |
 |---|---|---|---|
-| **0** | `P0-Torch-531977c` *(READY)* | `WAITING_FOR_USER_TEST` | รอผลทดสอบ (ยังไม่ผ่าน) |
-| **1–7** | `P1-*` ถึง `P7-*` *(ตามรูปแบบด้านบน)* | `NOT_STARTED` | ยังไม่ทดสอบ |
+| **0** | `P0-Torch-531977c` *(READY)* | AUTO_VERIFIED | ยังไม่รายงานผลเล่นจริง |
+| **1–7** | `P1-*` ถึง `P7-*` *(ตามรูปแบบด้านบน)* | ดู EXECUTION_STATUS.md | ยังไม่รายงานผลเล่นจริง |

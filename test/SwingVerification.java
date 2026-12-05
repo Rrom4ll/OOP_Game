@@ -208,23 +208,25 @@ public final class SwingVerification {
         tapKey(panel, KeyEvent.VK_0);
         assertEquals(OverlayMode.NONE, ctrl.getOverlay(), "Inventory closed");
 
-        // Walk to (6,6) facing EAST directly at Goblin 1 (7,6):
-        // From (3,15)E -> A (N) -> W*3 (3,12)N -> A W (2,12)W -> D W*6 (2,6)N -> D W*4 (6,6)E
+        // Walk to (5,6) facing EAST directly at pursuing Goblin 1 (stepped from (7,6) to (6,6) and wound up):
+        // From (3,15)E -> A (N) -> W*3 (3,12)N -> A W (2,12)W -> D W*6 (2,6)N -> D W*3 (5,6)E
         tapKeys(panel,
                 KeyEvent.VK_A, KeyEvent.VK_W, KeyEvent.VK_W, KeyEvent.VK_W,
                 KeyEvent.VK_A, KeyEvent.VK_W,
                 KeyEvent.VK_D,
                 KeyEvent.VK_W, KeyEvent.VK_W, KeyEvent.VK_W, KeyEvent.VK_W, KeyEvent.VK_W, KeyEvent.VK_W,
                 KeyEvent.VK_D,
-                KeyEvent.VK_W, KeyEvent.VK_W, KeyEvent.VK_W, KeyEvent.VK_W);
-        assertEquals(6, player.getX(), "In front of Goblin 1 X");
+                KeyEvent.VK_W, KeyEvent.VK_W, KeyEvent.VK_W);
+        assertEquals(5, player.getX(), "In front of Goblin 1 X");
         assertEquals(6, player.getY(), "In front of Goblin 1 Y");
         assertEquals(Direction.EAST, player.getDirection(), "Facing Goblin 1 EAST");
 
-        Enemy goblin = game.getMap().getLivingEnemyAt(7, 6);
-        assertTrue(goblin != null && goblin.getHp() == 12, "Goblin 1 alive at 12/12 HP");
-        assertTrue(ctrl.getFrontContextHint() != null && ctrl.getFrontContextHint().title.contains("Goblin 1"),
-                "Front context hint names Goblin 1");
+        Enemy goblin = game.getMap().getLivingEnemyAt(6, 6);
+        assertTrue(goblin != null && goblin.getHp() == 12 && goblin.isWindingUp(),
+                "Goblin 1 closed in to (6,6) at 12/12 HP and entered WINDUP");
+        assertTrue(ctrl.getFrontContextHint() != null && ctrl.getFrontContextHint().title.contains("Goblin 1")
+                && ctrl.getFrontContextHint().title.contains("WINDING UP"),
+                "Front context hint names Goblin 1 and signals WINDING UP");
 
         // --- Strike 1: Goblin survives (12 -> 5 HP), counterattacks player (20 -> 15 HP) ---
         fireKeyPress(panel, KeyEvent.VK_W);
@@ -310,8 +312,8 @@ public final class SwingVerification {
         GameAnimator animator = ctrl.getAnimator();
         Presentation pres = ctrl.getPresentation();
 
-        // Walk empty-handed to Goblin 1 at (7,6):
-        // (3,21)N -> W*3 (3,18)N -> A W (2,18)W -> D W*12 (2,6)N -> D W*4 (6,6)E
+        // Walk empty-handed to (5,6) facing EAST directly at pursuing Goblin 1 (6,6, WINDING UP):
+        // (3,21)N -> W*3 (3,18)N -> A W (2,18)W -> D W*12 (2,6)N -> D W*3 (5,6)E
         tapKeys(panel,
                 KeyEvent.VK_W, KeyEvent.VK_W, KeyEvent.VK_W,
                 KeyEvent.VK_A, KeyEvent.VK_W,
@@ -320,15 +322,16 @@ public final class SwingVerification {
                 KeyEvent.VK_W, KeyEvent.VK_W, KeyEvent.VK_W, KeyEvent.VK_W,
                 KeyEvent.VK_W, KeyEvent.VK_W, KeyEvent.VK_W, KeyEvent.VK_W,
                 KeyEvent.VK_D,
-                KeyEvent.VK_W, KeyEvent.VK_W, KeyEvent.VK_W, KeyEvent.VK_W);
-        assertEquals(6, player.getX(), "Unarmed at Goblin X");
+                KeyEvent.VK_W, KeyEvent.VK_W, KeyEvent.VK_W);
+        assertEquals(5, player.getX(), "Unarmed at Goblin X");
         assertEquals(6, player.getY(), "Unarmed at Goblin Y");
         assertTrue(player.getEquippedWeapon() == null, "Unarmed combat test");
 
-        // Trade 3 non-fatal blows (HP: 20 -> 15 -> 10 -> 5)
-        for (int i = 0; i < 3; i++) {
-            tapKey(panel, KeyEvent.VK_W);
-        }
+        // Wait through 3 windup->strike cycles via A/D turns (HP: 20 -> 15 -> 10 -> 5, Goblin back in WINDUP)
+        tapKeys(panel,
+                KeyEvent.VK_A, KeyEvent.VK_D,
+                KeyEvent.VK_A, KeyEvent.VK_D,
+                KeyEvent.VK_A, KeyEvent.VK_D);
         assertEquals(5, player.getHp(), "Player at 5 HP before fatal blow");
         assertEquals(GameMode.EXPLORE, game.getMode(), "Still exploring before fatal blow");
 
@@ -628,10 +631,11 @@ public final class SwingVerification {
                 KeyEvent.VK_W, KeyEvent.VK_W, KeyEvent.VK_W, KeyEvent.VK_W,
                 KeyEvent.VK_W, KeyEvent.VK_W, KeyEvent.VK_W, KeyEvent.VK_W,
                 KeyEvent.VK_D,
-                KeyEvent.VK_W, KeyEvent.VK_W, KeyEvent.VK_W, KeyEvent.VK_W);
-        for (int i = 0; i < 4; i++) {
-            tapKey(panel, KeyEvent.VK_W);
-        }
+                KeyEvent.VK_W, KeyEvent.VK_W, KeyEvent.VK_W,
+                KeyEvent.VK_A, KeyEvent.VK_D,
+                KeyEvent.VK_A, KeyEvent.VK_D,
+                KeyEvent.VK_A, KeyEvent.VK_D,
+                KeyEvent.VK_W);
         assertEquals(OverlayMode.GAME_OVER, ctrl.getOverlay(), "Reached GAME_OVER overlay");
 
         tapKey(panel, KeyEvent.VK_R);
@@ -644,6 +648,7 @@ public final class SwingVerification {
         Presentation pres = ctrl.getPresentation();
         assertEquals(OverlayMode.NONE, ctrl.getOverlay(), context + ": overlay NONE");
         assertEquals(GameMode.EXPLORE, game.getMode(), context + ": mode EXPLORE");
+        assertEquals(0, game.getWorldTurn(), context + ": worldTurn=0");
         assertEquals(3, p.getX(), context + ": X=3");
         assertEquals(21, p.getY(), context + ": Y=21");
         assertEquals(Direction.NORTH, p.getDirection(), context + ": NORTH");

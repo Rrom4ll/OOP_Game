@@ -647,14 +647,15 @@ public final class OverlayRenderer {
             }
 
             boolean inUse = learned && player.getPendingAttackBonus() > 0;
+            boolean threatBlocked = !learned && controller.getGame().isInClosePursuitOrAdjacentThreat();
             boolean affordable = learned ? player.getMana() >= selected.getManaCost()
                     : player.getWishdomPoints() >= selected.getWpCost();
-            boolean enabled = !inUse && affordable && !animator.isInputLocked();
+            boolean enabled = !inUse && !threatBlocked && affordable && !animator.isInputLocked();
             String cost = learned
                     ? selected.getManaCost() + " Mana  |  +" + player.getSkillPowerDisplay(selected) + " ATK"
                     : selected.getWpCost() + " WP";
-            String action = inUse ? "In Use" : learned ? "Use" : "Unlock";
-            if (!inUse && !affordable) action = learned ? "Not enough Mana" : "Not enough WP";
+            String action = inUse ? "In Use" : (threatBlocked ? "Threat nearby" : (learned ? "Use" : "Unlock"));
+            if (!inUse && !threatBlocked && !affordable) action = learned ? "Not enough Mana" : "Not enough WP";
             g2.setFont(UiTheme.FONT_PIXEL_BODY);
             g2.setColor(UiTheme.TEXT_SECONDARY);
             UiTheme.drawText(g2, cost, right.x + 20, right.y + right.height - 80);

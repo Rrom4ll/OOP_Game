@@ -18,6 +18,12 @@ public class Game {
     private final RewardConfig rewardConfig;
     private final SkillRegistry skillRegistry;
     private final RewardGenerator rewardGenerator;
+    private final EnemyAiConfig aiConfig;
+    private final EnemyTurnScheduler enemyScheduler;
+    private final DungeonMap scenarioMap;
+    private final int initialStartX;
+    private final int initialStartY;
+    private final Direction initialStartDirection;
     private long seed;
     private Random gameplayRng;
 
@@ -26,6 +32,10 @@ public class Game {
     private GameMode mode;
     private boolean running;
     private int commandCount;
+    private int worldTurn;
+    private boolean resolvingWorldTurn;
+    private boolean pendingDeferredChestEnemyPhase;
+    private List<EnemyTurnEvent> lastTurnEvents;
     private final ArrayList<String> messageLog;
     private final ArrayList<String> unlockedDoorOrder;
     private final ArrayList<String> defeatedEnemyCoords;
@@ -35,27 +45,60 @@ public class Game {
     private RewardCard lastClaimedRewardCard;
 
     public Game() {
-        this(nextDefaultSeed(), false, RewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY);
+        this(nextDefaultSeed(), false, RewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY,
+                EnemyAiConfig.DEFAULT, null, DungeonMap.START_X, DungeonMap.START_Y, DungeonMap.START_DIRECTION);
     }
 
     public Game(long seed) {
-        this(seed, true, RewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY);
+        this(seed, true, RewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY,
+                EnemyAiConfig.DEFAULT, null, DungeonMap.START_X, DungeonMap.START_Y, DungeonMap.START_DIRECTION);
     }
 
     public Game(long seed, RewardConfig rewardConfig) {
-        this(seed, true, rewardConfig, SkillCatalog.DEFAULT_REGISTRY);
+        this(seed, true, rewardConfig, SkillCatalog.DEFAULT_REGISTRY,
+                EnemyAiConfig.DEFAULT, null, DungeonMap.START_X, DungeonMap.START_Y, DungeonMap.START_DIRECTION);
     }
 
     public Game(long seed, RewardConfig rewardConfig, SkillRegistry skillRegistry) {
-        this(seed, true, rewardConfig, skillRegistry);
+        this(seed, true, rewardConfig, skillRegistry,
+                EnemyAiConfig.DEFAULT, null, DungeonMap.START_X, DungeonMap.START_Y, DungeonMap.START_DIRECTION);
     }
 
-    private Game(long initialSeed, boolean fixedSeed, RewardConfig rewardConfig, SkillRegistry skillRegistry) {
+    public Game(long seed, RewardConfig rewardConfig, SkillRegistry skillRegistry, EnemyAiConfig aiConfig) {
+        this(seed, true, rewardConfig, skillRegistry,
+                aiConfig, null, DungeonMap.START_X, DungeonMap.START_Y, DungeonMap.START_DIRECTION);
+    }
+
+    /**
+     * Test-only factory for running isolated deterministic map/AI scenarios without altering
+     * production Floor 1 content or adding production debug controls.
+     */
+    public static Game createTestScenario(long seed, DungeonMap scenarioMap,
+                                          int startX, int startY, Direction startDirection,
+                                          RewardConfig rewardConfig, SkillRegistry skillRegistry,
+                                          EnemyAiConfig aiConfig) {
+        if (scenarioMap == null) {
+            throw new IllegalArgumentException("scenarioMap cannot be null");
+        }
+        return new Game(seed, true, rewardConfig, skillRegistry, aiConfig, scenarioMap,
+                startX, startY, startDirection != null ? startDirection : Direction.NORTH);
+    }
+
+    private Game(long initialSeed, boolean fixedSeed, RewardConfig rewardConfig,
+                 SkillRegistry skillRegistry, EnemyAiConfig aiConfig,
+                 DungeonMap scenarioMap, int startX, int startY, Direction startDirection) {
         this.fixedSeed = fixedSeed;
         this.rewardConfig = rewardConfig != null ? rewardConfig : RewardConfig.DEFAULT;
         this.skillRegistry = skillRegistry != null ? skillRegistry : SkillCatalog.DEFAULT_REGISTRY;
         this.rewardGenerator = new RewardGenerator(this.rewardConfig, this.skillRegistry);
+        this.aiConfig = aiConfig != null ? aiConfig : EnemyAiConfig.DEFAULT;
+        this.enemyScheduler = new EnemyTurnScheduler(this.aiConfig);
+        this.scenarioMap = scenarioMap;
+        this.initialStartX = startX;
+        this.initialStartY = startY;
+        this.initialStartDirection = startDirection;
         this.seed = initialSeed;
+        this.lastTurnEvents = Collections.emptyList();
         this.messageLog = new ArrayList<>();
         this.unlockedDoorOrder = new ArrayList<>();
         this.defeatedEnemyCoords = new ArrayList<>();
@@ -80,12 +123,23 @@ public class Game {
     private void resetInternal(long runSeed) {
         this.seed = runSeed;
         this.gameplayRng = new Random(runSeed);
-        this.map = new DungeonMap(new Random(runSeed ^ 0x5A17C8E57L), this.rewardConfig);
-        this.player = new Player(DungeonMap.START_X, DungeonMap.START_Y, DungeonMap.START_DIRECTION,
+        if (this.scenarioMap != null) {
+            this.map = this.scenarioMap;
+            for (Enemy e : this.map.getEnemies()) {
+                e.resetAiState();
+            }
+        } else {
+            this.map = new DungeonMap(new Random(runSeed ^ 0x5A17C8E57L), this.rewardConfig);
+        }
+        this.player = new Player(initialStartX, initialStartY, initialStartDirection,
                 this.rewardConfig, this.skillRegistry, new Random(runSeed ^ 0x51110FFE2L));
         this.mode = GameMode.EXPLORE;
         this.running = true;
         this.commandCount = 0;
+        this.worldTurn = 0;
+        this.resolvingWorldTurn = false;
+        this.pendingDeferredChestEnemyPhase = false;
+        this.lastTurnEvents = Collections.emptyList();
         this.messageLog.clear();
         this.unlockedDoorOrder.clear();
         this.defeatedEnemyCoords.clear();
@@ -108,6 +162,10 @@ public class Game {
 
     public SkillRegistry getSkillRegistry() {
         return skillRegistry;
+    }
+
+    public EnemyAiConfig getAiConfig() {
+        return aiConfig;
     }
 
     public DungeonMap getMap() {
@@ -136,6 +194,47 @@ public class Game {
 
     public int getCommandCount() {
         return commandCount;
+    }
+
+    /** Authoritative world-turn counter independent of commandCount and Swing Timer. */
+    public int getWorldTurn() {
+        return worldTurn;
+    }
+
+    public boolean isPendingDeferredChestEnemyPhase() {
+        return pendingDeferredChestEnemyPhase;
+    }
+
+    /** Immutable list of enemy-phase events produced during the most recent handleCommand call. */
+    public List<EnemyTurnEvent> getLastTurnEvents() {
+        return lastTurnEvents;
+    }
+
+    /**
+     * Returns true while an enemy is adjacent, winding up, or actively pursuing the player,
+     * disabling WP skill learning to prevent free mid-combat upgrades (ordinary Skill viewing stays free).
+     */
+    public boolean isInClosePursuitOrAdjacentThreat() {
+        if (player == null || !player.isAlive() || map == null) {
+            return false;
+        }
+        int px = player.getX();
+        int py = player.getY();
+        for (Enemy enemy : map.getEnemies()) {
+            if (!enemy.isAlive()) {
+                continue;
+            }
+            if (EnemyPathfinder.manhattan(enemy.getX(), enemy.getY(), px, py) == 1) {
+                return true;
+            }
+            if (enemy.isWindingUp()) {
+                return true;
+            }
+            if (!enemy.isGuard() && enemy.isAlerted()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public boolean hasPendingRewards() {
@@ -190,6 +289,7 @@ public class Game {
     private void clearPendingRewards() {
         activeRewardOffer = null;
         activeRewardChest = null;
+        pendingDeferredChestEnemyPhase = false;
         pendingRewardQueue.clear();
     }
 
@@ -197,6 +297,8 @@ public class Game {
      * Awards base EXP through the authoritative progression pipeline, applying the
      * player's EXP multiplier + fractional carry and enqueueing one mandatory
      * level-up reward offer per level gained.
+     * When invoked during a paid world turn, activation of GameMode.REWARD is deferred
+     * until after the committed enemy phase finishes (and cleared if the player dies).
      */
     public int grantExp(int baseAmount) {
         if (!player.isAlive() || mode == GameMode.GAME_OVER) {
@@ -224,7 +326,9 @@ public class Game {
             return;
         }
         pendingRewardQueue.addLast(new PendingRewardRequest(source, sourceLevel));
-        activateNextRewardOfferIfNeeded();
+        if (!resolvingWorldTurn) {
+            activateNextRewardOfferIfNeeded();
+        }
     }
 
     private void activateNextRewardOfferIfNeeded() {
@@ -243,7 +347,65 @@ public class Game {
         }
     }
 
+    /**
+     * Commits 1 authoritative world turn and runs the enemy phase via {@link EnemyTurnScheduler}.
+     * If the player falls during the enemy phase, pending rewards are cleared and GAME_OVER takes priority.
+     * If the player survives and level-up rewards were queued, REWARD mode activates AFTER the enemy phase.
+     */
+    private void commitPaidWorldTurn(Enemy provokedEnemy) {
+        if (!player.isAlive() || mode == GameMode.GAME_OVER || mode == GameMode.VICTORY) {
+            return;
+        }
+        worldTurn++;
+        executeEnemyPhase(provokedEnemy);
+        finalizePostTurnMode();
+    }
+
+    private void executeEnemyPhase(Enemy provokedEnemy) {
+        if (!player.isAlive() || mode == GameMode.GAME_OVER || mode == GameMode.VICTORY) {
+            lastTurnEvents = Collections.emptyList();
+            return;
+        }
+        List<EnemyTurnEvent> events = enemyScheduler.runEnemyPhase(map, player, worldTurn, provokedEnemy);
+        lastTurnEvents = events;
+        for (EnemyTurnEvent ev : events) {
+            switch (ev.kind()) {
+                case ALERTED:
+                    addLog(ev.enemyName() + " spots you!");
+                    break;
+                case MOVED:
+                    if (ev.newlyAlerted()) {
+                        addLog(ev.enemyName() + " spots you and closes in!");
+                    }
+                    break;
+                case WINDUP:
+                    addLog(ev.enemyName() + " raises its cleaver, winding up to strike!");
+                    break;
+                case STRUCK_PLAYER:
+                    addLog(ev.enemyName() + " strikes you for " + ev.damageToPlayer()
+                            + " damage (Your HP: " + ev.playerHpAfter() + "/" + player.getMaxHp() + ").");
+                    break;
+                case LOST_TARGET:
+                    addLog(ev.enemyName() + " loses track of you and stops.");
+                    break;
+            }
+        }
+    }
+
+    private void finalizePostTurnMode() {
+        if (!player.isAlive()) {
+            clearPendingRewards();
+            mode = GameMode.GAME_OVER;
+            addLog("You have fallen in the Sunken Ward. Press R to restart or Q to quit.");
+            return;
+        }
+        if (mode != GameMode.VICTORY && hasPendingRewards()) {
+            activateNextRewardOfferIfNeeded();
+        }
+    }
+
     public boolean handleCommand(String rawInput) {
+        lastTurnEvents = Collections.emptyList();
         if (rawInput == null) {
             running = false;
             return false;
@@ -438,11 +600,26 @@ public class Game {
         String summary = activeRewardOffer.getClaimSummary();
         addLog("Claimed [" + claimed.getRarity().getLabel() + "] " + claimed.getTitle() + ": " + summary);
 
+        boolean wasChestReward = (activeRewardChest != null);
         if (activeRewardChest != null) {
             activeRewardChest.markClaimed();
             activeRewardChest = null;
         }
         activeRewardOffer = null;
+
+        // Finish the chest-open's already-paid world turn ONCE (never increment worldTurn again).
+        if (wasChestReward && pendingDeferredChestEnemyPhase) {
+            pendingDeferredChestEnemyPhase = false;
+            mode = GameMode.EXPLORE;
+            executeEnemyPhase(null);
+            if (!player.isAlive()) {
+                clearPendingRewards();
+                mode = GameMode.GAME_OVER;
+                addLog("You have fallen in the Sunken Ward. Press R to restart or Q to quit.");
+                return;
+            }
+        }
+
         activateNextRewardOfferIfNeeded();
         if (activeRewardOffer == null) {
             mode = player.isAlive() ? GameMode.EXPLORE : GameMode.GAME_OVER;
@@ -476,8 +653,23 @@ public class Game {
             return;
         }
         Item chosen = items.get(selection - 1);
+        Weapon beforeWeapon = player.getEquippedWeapon();
+        Armor beforeArmor = player.getEquippedArmor();
+        int beforeHp = player.getHp();
+        int beforeMana = player.getMana();
+        int beforeInvSize = items.size();
+
         String result = chosen.useFromInventory(player);
         addLog(result);
+
+        boolean actionSucceeded = (player.getEquippedWeapon() != beforeWeapon)
+                || (player.getEquippedArmor() != beforeArmor)
+                || (player.getHp() > beforeHp)
+                || (player.getMana() > beforeMana)
+                || (player.getInventory().size() < beforeInvSize);
+        if (actionSucceeded) {
+            commitPaidWorldTurn(null);
+        }
     }
 
     private void handleMapCommand(String cmd) {
@@ -517,12 +709,14 @@ public class Game {
                 map.updateDiscovery(player.getX(), player.getY(), player.getDirection());
                 addLog("Turned left. Now facing " + player.getDirection().getLabel() + ".");
                 checkFacingStairsHint();
+                commitPaidWorldTurn(null);
                 break;
             case "D":
                 player.turnRight();
                 map.updateDiscovery(player.getX(), player.getY(), player.getDirection());
                 addLog("Turned right. Now facing " + player.getDirection().getLabel() + ".");
                 checkFacingStairsHint();
+                commitPaidWorldTurn(null);
                 break;
             case "I":
                 mode = GameMode.INVENTORY;
@@ -571,9 +765,12 @@ public class Game {
                 addLog(skill.getName() + " is not available to learn with WP.");
             } else if (player.getLevel() < skill.getRequiredLevel()) {
                 addLog(skill.getName() + " requires Level " + skill.getRequiredLevel() + ".");
+            } else if (isInClosePursuitOrAdjacentThreat()) {
+                addLog("Cannot learn " + skill.getName() + " while under close pursuit or adjacent threat.");
             } else if (player.getWishdomPoints() < skill.getWpCost()) {
                 addLog("Not enough WP. " + skill.getName() + " requires " + skill.getWpCost() + " WP.");
             } else if (player.learnSkill(skill)) {
+                // Learning costs WP only (0 world turns) and is guarded against mid-combat threat above.
                 addLog("Unlocked " + skill.getName() + " (-" + skill.getWpCost() + " WP).");
             }
         } else if (!player.hasLearnedSkill(skill)) {
@@ -586,6 +783,7 @@ public class Game {
         } else if (player.activateSkill(skill)) {
             addLog("Used " + skill.getName() + " (-" + skill.getManaCost() + " Mana). ATK +"
                     + player.getPendingAttackBonus() + " for the next attack.");
+            commitPaidWorldTurn(null);
         }
     }
 
@@ -600,7 +798,7 @@ public class Game {
             return;
         }
 
-        // 2. Wall or out-of-bounds: stay in original cell.
+        // 2. Wall or out-of-bounds: stay in original cell (failed command -> 0 world turns).
         if (!map.inBounds(nx, ny) || map.isWall(nx, ny)) {
             addLog("A stone wall blocks your path.");
             return;
@@ -616,6 +814,7 @@ public class Game {
                 unlockedDoorOrder.add(door.getRequiredKeyType());
                 map.updateDiscovery(player.getX(), player.getY(), player.getDirection());
                 addLog("Used " + matchingKey.getName() + " to unlock " + door.getName() + ". Path ahead is open.");
+                commitPaidWorldTurn(null);
             } else {
                 addLog(door.getName() + " is locked. Requires " + capitalize(door.getRequiredKeyType()) + " Key.");
             }
@@ -644,8 +843,9 @@ public class Game {
             }
         }
 
-        // Trigger stairs / victory.
+        // Trigger stairs / victory (ends floor cleanly without enemy actions).
         if (map.isStairs(nx, ny)) {
+            worldTurn++;
             mode = GameMode.VICTORY;
             addLog("You descend the stairs. Floor 1 complete!");
             return;
@@ -655,6 +855,7 @@ public class Game {
             addLog("Moved to (" + nx + ", " + ny + ") facing " + player.getDirection().getLabel() + ".");
         }
         checkFacingStairsHint();
+        commitPaidWorldTurn(null);
     }
 
     private void resolveOpenChestAhead() {
@@ -686,6 +887,9 @@ public class Game {
             addLog("The chest holds no usable rewards right now.");
             return;
         }
+        // Opening a chest pays 1 world turn; its enemy phase is deferred until the reward card is claimed.
+        worldTurn++;
+        pendingDeferredChestEnemyPhase = true;
         activeRewardChest = chest;
         activeRewardOffer = offer;
         mode = GameMode.REWARD;
@@ -693,49 +897,54 @@ public class Game {
         addLog("Opened " + revealed.getLabel() + "! Reveal all " + offer.getCardCount() + " cards and choose 1.");
     }
 
+    /**
+     * Resolves player melee attack first, then runs the unified enemy-phase turn scheduler
+     * so every enemy acts/strikes at most once per world turn and dead targets never strike.
+     * Level-up rewards queued during the kill wait until the committed enemy phase completes.
+     */
     private void resolveCombat(Enemy enemy) {
         if (!player.isAlive() || !enemy.isAlive()) {
             return;
         }
-        int skillBonus = player.consumePendingAttackBonus();
-        int playerAtk = player.getAttack() + skillBonus;
-        int actualDealt = enemy.takeDamage(playerAtk);
-        // Recovery is tied to a real basic attack, never to UI/time/blocked commands.
-        if (skillBonus == 0) player.restoreMana(2);
-
-        if (!enemy.isAlive()) {
-            defeatedEnemyCoords.add(enemy.getX() + "," + enemy.getY());
-            Enemy.Reward reward = enemy.claimReward();
-            player.addWishdomPoints(reward.wp());
-            int levelsGained = grantExp(reward.exp());
-            int expGain = player.getLastEffectiveExpGained();
-            addLog("You strike " + enemy.getName() + " for " + actualDealt + " damage and defeat it! (+"
-                    + expGain + " EXP, +" + reward.wp() + " WP)");
-            if (levelsGained > 0) {
-                addLog("LEVEL UP! Reached Level " + player.getLevel()
-                        + " (Max HP: " + player.getMaxHp()
-                        + ", Max Mana: " + player.getMaxMana()
-                        + ", +" + (levelsGained * rewardConfig.getAutoLevelWpBonus()) + " WP"
-                        + ", HP: " + player.getHp()
-                        + "). Choose a status reward card!");
+        resolvingWorldTurn = true;
+        try {
+            int skillBonus = player.consumePendingAttackBonus();
+            int playerAtk = player.getAttack() + skillBonus;
+            int actualDealt = enemy.takeDamage(playerAtk);
+            // Recovery is tied to a real basic attack, never to UI/time/blocked commands.
+            if (skillBonus == 0) {
+                player.restoreMana(2);
             }
-            map.updateDiscovery(player.getX(), player.getY(), player.getDirection());
-            return;
+
+            if (!enemy.isAlive()) {
+                defeatedEnemyCoords.add(enemy.getX() + "," + enemy.getY());
+                Enemy.Reward reward = enemy.claimReward();
+                player.addWishdomPoints(reward.wp());
+                int levelsGained = grantExp(reward.exp());
+                int expGain = player.getLastEffectiveExpGained();
+                addLog("You strike " + enemy.getName() + " for " + actualDealt + " damage and defeat it! (+"
+                        + expGain + " EXP, +" + reward.wp() + " WP)");
+                if (levelsGained > 0) {
+                    addLog("LEVEL UP! Reached Level " + player.getLevel()
+                            + " (Max HP: " + player.getMaxHp()
+                            + ", Max Mana: " + player.getMaxMana()
+                            + ", +" + (levelsGained * rewardConfig.getAutoLevelWpBonus()) + " WP"
+                            + ", HP: " + player.getHp()
+                            + "). Choose a status reward card!");
+                }
+                map.updateDiscovery(player.getX(), player.getY(), player.getDirection());
+            } else {
+                addLog("You strike " + enemy.getName() + " for " + actualDealt
+                        + " damage (" + enemy.getName() + " HP: " + enemy.getHp() + "/" + enemy.getMaxHp() + ").");
+            }
+
+            worldTurn++;
+            Enemy provoked = enemy.isAlive() ? enemy : null;
+            executeEnemyPhase(provoked);
+        } finally {
+            resolvingWorldTurn = false;
         }
-
-        addLog("You strike " + enemy.getName() + " for " + actualDealt
-                + " damage (" + enemy.getName() + " HP: " + enemy.getHp() + "/" + enemy.getMaxHp() + ").");
-
-        int rawCounter = Math.max(1, enemy.getAttack() - player.getDefense());
-        int actualLoss = player.takeDamage(rawCounter);
-        addLog(enemy.getName() + " counterattacks for " + actualLoss
-                + " damage (Your HP: " + player.getHp() + "/" + player.getMaxHp() + ").");
-
-        if (!player.isAlive()) {
-            clearPendingRewards();
-            mode = GameMode.GAME_OVER;
-            addLog("You have fallen in the Sunken Ward. Press R to restart or Q to quit.");
-        }
+        finalizePostTurnMode();
     }
 
     private void checkFacingStairsHint() {
@@ -768,6 +977,7 @@ public class Game {
         sb.append("  \"gameOver\": ").append(isGameOver()).append(",\n");
         sb.append("  \"running\": ").append(running).append(",\n");
         sb.append("  \"commands\": ").append(commandCount).append(",\n");
+        sb.append("  \"worldTurn\": ").append(worldTurn).append(",\n");
         sb.append("  \"pendingRewards\": ").append(getPendingRewardCount()).append(",\n");
         sb.append("  \"position\": [").append(player.getX()).append(", ").append(player.getY()).append("],\n");
         sb.append("  \"direction\": ").append(player.getDirection().getId()).append(",\n");
@@ -853,9 +1063,15 @@ public class Game {
                     sb.append(", ");
                 }
                 firstEnemy = false;
-                sb.append("{\"name\": \"").append(escapeJson(e.getName()))
-                        .append("\", \"x\": ").append(e.getX())
+                sb.append("{\"id\": \"").append(escapeJson(e.getId()))
+                        .append("\", \"name\": \"").append(escapeJson(e.getName()))
+                        .append("\", \"role\": \"").append(escapeJson(e.getRoleName()))
+                        .append("\", \"intent\": \"").append(e.getIntent().name())
+                        .append("\", \"windingUp\": ").append(e.isWindingUp())
+                        .append(", \"x\": ").append(e.getX())
                         .append(", \"y\": ").append(e.getY())
+                        .append(", \"homeX\": ").append(e.getHomeX())
+                        .append(", \"homeY\": ").append(e.getHomeY())
                         .append(", \"hp\": ").append(e.getHp())
                         .append(", \"maxHp\": ").append(e.getMaxHp()).append("}");
             }

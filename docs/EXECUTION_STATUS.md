@@ -12,8 +12,8 @@ Antigravity ผ่าน agy.exe CLI เขียนโค้ดทุกเฟ�
 | 1 การ์ดเลเวล | AUTO_VERIFIED — Rule949/Swing336/Mana188/Reward752 + 202 frames |
 | 2 หีบอุปกรณ์/สถานะ | AUTO_VERIFIED — Rule950/Swing338/Mana188/Reward754/Chest357 + 202 frames |
 | 3 สกิลสอง pool / หีบสกิล / ซ้ำ | AUTO_VERIFIED — Rule950/Swing338/Mana188/Reward755/Chest358/Skill286 + 202 frames |
-| 4 มอนตามเทิร์น | IN_DEVELOPMENT |
-| 5 แมพสุ่ม | NOT_STARTED |
+| 4 มอนตามเทิร์น | AUTO_VERIFIED — Rule969/Swing340/Mana188/Reward755/Chest358/Skill286/Enemy258 + 202 frames |
+| 5 แมพสุ่ม | NEXT — เริ่มหลัง commit/integration เฟส 4 |
 | 6 ห้องเสี่ยง/สมดุล | NOT_STARTED |
 | 7 ตรวจรวม/ส่งงาน | NOT_STARTED |
 

@@ -328,6 +328,14 @@ if (-not $SkipTests -and (Test-Path -LiteralPath $testDir)) {
                 exit $LASTEXITCODE
             }
         }
+        if (Test-Path -LiteralPath (Join-Path $testClassesDir 'EnemyTurnVerification.class')) {
+            Write-Host "[TEST] Running EnemyTurnVerification (headless)..."
+            & $bundledJava @testJavaArgs EnemyTurnVerification (Join-Path $rootDir 'build\enemy-turn-previews')
+            if ($LASTEXITCODE -ne 0) {
+                Write-Error "EnemyTurnVerification failed with exit code $LASTEXITCODE"
+                exit $LASTEXITCODE
+            }
+        }
     }
 }
 

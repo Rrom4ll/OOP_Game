@@ -3,10 +3,12 @@ package dungeon.swing;
 import dungeon.ChestType;
 
 import java.awt.Color;
+import java.util.LinkedHashMap;
 
 /**
  * View-only mutable presentation state consumed by {@link SceneRenderer} on the Swing EDT.
- * Contains no business or domain rules.
+ * Tracks enemies by stable IDs with continuous world coordinates for smooth multi-enemy
+ * movement, windup telegraphs, and combat animations. Contains no business or domain rules.
  */
 public final class Presentation {
     public double cameraX = 3.5, cameraY = 21.5;
@@ -15,6 +17,9 @@ public final class Presentation {
     public double walkBob = 0; // 0..1, visual step progress
     public double swordSwing = -1; // -1 idle, 0..1 swing/strike progress (also for unarmed)
     public double playerHurt = 0; // 0..1 intensity
+    /** Active transient enemy visuals keyed by stable Enemy ID for smooth multi-enemy interpolation. */
+    public final LinkedHashMap<String, EnemyVisual> enemyVisuals = new LinkedHashMap<>();
+    /** Primary active combat target snapshot (backwards-compatible reference into enemyVisuals). */
     public EnemyVisual combatEnemy = null;
     public ChestBurstVisual chestBurst = null;
     public String floatingText = null;
@@ -23,16 +28,31 @@ public final class Presentation {
     public int floatingWorldX = -1, floatingWorldY = -1;
 
     public static final class EnemyVisual {
-        public int x, y, hp, maxHp;
+        public final String id;
+        public double x, y;
+        public int hp, maxHp;
         public String name;
         public double opacity = 1, recoil = 0, lunge = 0;
+        public boolean windingUp = false;
+        public boolean alerted = false;
+        public boolean guard = false;
 
+        /** Legacy coordinate-only constructor retained for headless visual verifiers. */
         public EnemyVisual(int x, int y, String name, int hp, int maxHp) {
+            this(null, x, y, name, hp, maxHp, false, false, false);
+        }
+
+        public EnemyVisual(String id, double x, double y, String name, int hp, int maxHp,
+                           boolean windingUp, boolean alerted, boolean guard) {
+            this.id = id;
             this.x = x;
             this.y = y;
             this.name = name;
             this.hp = hp;
             this.maxHp = maxHp;
+            this.windingUp = windingUp;
+            this.alerted = alerted;
+            this.guard = guard;
         }
     }
 

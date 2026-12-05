@@ -32,6 +32,7 @@ import java.util.Map;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 
 /**
@@ -101,6 +102,7 @@ public final class SceneRenderer {
 
     private final ArrayList<WorldSprite> visibleSprites = new ArrayList<>(32);
     private final ArrayList<EnemyLabel> enemyLabels = new ArrayList<>(8);
+    private final HashSet<String> overriddenEnemyIds = new HashSet<>(16);
 
     public SceneRenderer() {
     }
@@ -857,34 +859,62 @@ public final class SceneRenderer {
                                   double camX, double camY, double camDx, double camDy,
                                   double horizonRow, double zoomRows) {
         visibleSprites.clear();
+        overriddenEnemyIds.clear();
         double projCols = (cachedCols * 0.5) / FOV_HALF;
         Presentation.EnemyVisual combatEnemy = p.combatEnemy;
 
-        // 1. Live enemies (skipping combatEnemy coordinate if active)
+        // 1. Collect all stable IDs overridden by active transient enemy visuals (including opacity==0).
+        for (Presentation.EnemyVisual ev : p.enemyVisuals.values()) {
+            if (ev != null && ev.id != null) {
+                overriddenEnemyIds.add(ev.id);
+            }
+        }
+        if (combatEnemy != null && combatEnemy.id != null) {
+            overriddenEnemyIds.add(combatEnemy.id);
+        }
+
+        // 2. Render active transient enemy visuals (smooth interpolated movement / combat / collapse).
+        for (Presentation.EnemyVisual ev : p.enemyVisuals.values()) {
+            if (ev != null && ev.opacity > 0.01) {
+                addEnemySprite(ev.x, ev.y, ev.name, ev.hp, ev.maxHp,
+                        ev.opacity, ev.recoil, ev.lunge, ev.windingUp, ev.guard,
+                        camX, camY, camDx, camDy, projCols, p.timeSeconds);
+            }
+        }
+        if (combatEnemy != null && combatEnemy.opacity > 0.01
+                && (combatEnemy.id == null || !p.enemyVisuals.containsKey(combatEnemy.id))) {
+            addEnemySprite(combatEnemy.x, combatEnemy.y, combatEnemy.name,
+                    combatEnemy.hp, combatEnemy.maxHp,
+                    combatEnemy.opacity, combatEnemy.recoil, combatEnemy.lunge,
+                    combatEnemy.windingUp, combatEnemy.guard,
+                    camX, camY, camDx, camDy, projCols, p.timeSeconds);
+        }
+
+        // 3. Live enemies (skipping any stable ID overridden above, plus legacy coordinate fallback when id==null).
         List<Enemy> enemies = map.getEnemies();
         for (int i = 0; i < enemies.size(); i++) {
             Enemy e = enemies.get(i);
             if (!e.isAlive()) {
                 continue;
             }
-            if (combatEnemy != null && e.getX() == combatEnemy.x && e.getY() == combatEnemy.y) {
+            if (overriddenEnemyIds.contains(e.getId())) {
+                continue;
+            }
+            if (combatEnemy != null && combatEnemy.id == null
+                    && (int) Math.round(combatEnemy.x) == e.getX()
+                    && (int) Math.round(combatEnemy.y) == e.getY()) {
                 continue;
             }
             addEnemySprite(e.getX(), e.getY(), e.getName(), e.getHp(), e.getMaxHp(),
-                    1.0, 0.0, 0.0, camX, camY, camDx, camDy, projCols, p.timeSeconds);
-        }
-
-        // 2. Transient combat enemy snapshot (renders even if core enemy already died)
-        if (combatEnemy != null && combatEnemy.opacity > 0.01) {
-            addEnemySprite(combatEnemy.x, combatEnemy.y, combatEnemy.name,
-                    combatEnemy.hp, combatEnemy.maxHp,
-                    combatEnemy.opacity, combatEnemy.recoil, combatEnemy.lunge,
+                    1.0, 0.0, 0.0, e.isWindingUp(), e.isGuard(),
                     camX, camY, camDx, camDy, projCols, p.timeSeconds);
         }
 
-        // 3. Remaining uncollected floor items
-        for (int iy = 0; iy < DungeonMap.HEIGHT; iy++) {
-            for (int ix = 0; ix < DungeonMap.WIDTH; ix++) {
+        // 4. Remaining uncollected floor items
+        int mapH = map.getHeight();
+        int mapW = map.getWidth();
+        for (int iy = 0; iy < mapH; iy++) {
+            for (int ix = 0; ix < mapW; ix++) {
                 Item item = map.getFloorItemAt(ix, iy);
                 if (item == null) {
                     continue;
@@ -893,15 +923,17 @@ public final class SceneRenderer {
             }
         }
 
-        // 4. World chests (strictly neutral identical closed art; clearly empty open art; burst on opening)
+        // 5. World chests (strictly neutral identical closed art; clearly empty open art; burst on opening)
         List<Chest> chests = map.getChests();
         for (int i = 0; i < chests.size(); i++) {
             Chest chest = chests.get(i);
             addChestSprite(chest, p.chestBurst, camX, camY, camDx, camDy, projCols, p.timeSeconds);
         }
 
-        // 5. Stairs down to Floor 2
-        addStairsSprite(DungeonMap.STAIRS_X, DungeonMap.STAIRS_Y, camX, camY, camDx, camDy, projCols, p.timeSeconds);
+        // 6. Stairs down to Floor 2
+        if (map.inBounds(map.getStairsX(), map.getStairsY())) {
+            addStairsSprite(map.getStairsX(), map.getStairsY(), camX, camY, camDx, camDy, projCols, p.timeSeconds);
+        }
 
         visibleSprites.sort(Comparator.comparingDouble((WorldSprite s) -> s.drawZ).reversed());
 
@@ -918,8 +950,9 @@ public final class SceneRenderer {
         }
     }
 
-    private void addEnemySprite(int wx, int wy, String name, int hp, int maxHp,
+    private void addEnemySprite(double wx, double wy, String name, int hp, int maxHp,
                                 double opacity, double recoil, double lunge,
+                                boolean windingUp, boolean guard,
                                 double camX, double camY, double camDx, double camDy,
                                 double projCols, double timeSeconds) {
         double dx = wx + 0.5 - camX;
@@ -941,10 +974,10 @@ public final class SceneRenderer {
             return;
         }
 
-        double idleBob = (opacity > 0.95 && clampedRecoil < 0.05 && clampedLunge < 0.05)
+        double idleBob = (opacity > 0.95 && clampedRecoil < 0.05 && clampedLunge < 0.05 && !windingUp)
                 ? Math.sin(timeSeconds * 2.4 + wx * 1.3 + wy * 0.7) * 0.012
                 : 0.0;
-        double heightFrac = 0.70 + idleBob + clampedLunge * 0.03;
+        double heightFrac = 0.70 + idleBob + clampedLunge * 0.03 + (windingUp ? 0.02 : 0.0);
 
         // Single unified 48x31 canonical goblin pose set across all depths (zero LOD switching jumps)
         AsciiArt.Sprite art;
@@ -952,6 +985,8 @@ public final class SceneRenderer {
             art = AsciiArt.GOBLIN_CLOSE_RECOIL;
         } else if (clampedLunge > 0.12) {
             art = AsciiArt.GOBLIN_CLOSE_LUNGE;
+        } else if (windingUp) {
+            art = AsciiArt.GOBLIN_CLOSE_WINDUP;
         } else {
             double breath = Math.sin(timeSeconds * 2.4 + wx * 1.3 + wy * 0.7);
             art = breath >= 0.0 ? AsciiArt.GOBLIN_CLOSE_IDLE : AsciiArt.GOBLIN_CLOSE_IDLE_B;
@@ -966,13 +1001,15 @@ public final class SceneRenderer {
         ws.heightFraction = heightFrac;
         ws.liftFraction = clampedRecoil * 0.02;
         ws.opacity = Math.max(0.0, Math.min(1.0, opacity));
-        ws.hitFlash = clampedRecoil;
-        ws.shimmer = 0.0;
+        ws.hitFlash = clampedRecoil > 0.01 ? clampedRecoil : (windingUp ? 0.22 : 0.0);
+        ws.shimmer = windingUp ? 0.9 : 0.0;
         ws.isEnemy = true;
         ws.snapNearNative = false;
         ws.label = name;
         ws.hp = hp;
         ws.maxHp = maxHp;
+        ws.windingUp = windingUp;
+        ws.guard = guard;
         visibleSprites.add(ws);
     }
 
@@ -1258,7 +1295,8 @@ public final class SceneRenderer {
         }
         if (ws.clipZ <= 7.8 && count >= Math.max(3, (last - first + 1) / 5)) {
             int center = originX + (min + max + 1) * cachedCellW / 2;
-            enemyLabels.add(new EnemyLabel(ws.label, ws.hp, ws.maxHp, center, (int) Math.round(top), ws.opacity));
+            enemyLabels.add(new EnemyLabel(ws.label, ws.hp, ws.maxHp, center, (int) Math.round(top),
+                    ws.opacity, ws.windingUp, ws.guard));
         }
     }
 
@@ -1430,7 +1468,8 @@ public final class SceneRenderer {
         if (ws.isEnemy && ws.clipZ <= 7.8 && visibleColCount >= Math.max(3, targetW / 5)) {
             int centerPx = originX + ((minVisCol + maxVisCol) * cellW) / 2;
             int topPx = originY + top * cellH;
-            enemyLabels.add(new EnemyLabel(ws.label, ws.hp, ws.maxHp, centerPx, topPx, ws.opacity));
+            enemyLabels.add(new EnemyLabel(ws.label, ws.hp, ws.maxHp, centerPx, topPx,
+                    ws.opacity, ws.windingUp, ws.guard));
         }
     }
 
@@ -1626,7 +1665,8 @@ public final class SceneRenderer {
                 g2.setComposite(prevComp);
             }
 
-            String nameStr = el.name == null ? "Enemy" : el.name;
+            String baseName = el.name == null ? "Enemy" : el.name;
+            String nameStr = el.guard ? (baseName + " [Guard]") : baseName;
             String hpStr = Math.max(0, el.hp) + "/" + Math.max(1, el.maxHp);
             int nameW = UiTheme.textWidth(fm, nameStr);
             int hpW = UiTheme.textWidth(fm, hpStr);
@@ -1641,19 +1681,33 @@ public final class SceneRenderer {
             int by = el.topPx - boxH - 10;
 
             bx = Math.max(viewport.x + 12, Math.min(viewport.x + viewport.width - boxW - 12, bx));
-            by = Math.max(viewport.y + 14, Math.min(viewport.y + viewport.height - boxH - 12, by));
+            by = Math.max(viewport.y + (el.windingUp ? 42 : 14), Math.min(viewport.y + viewport.height - boxH - 12, by));
 
             Object prevTextAa = g2.getRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING);
             Object prevAa = g2.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
             UiTheme.enablePixelRendering(g2);
 
+            if (el.windingUp) {
+                String tag = "! WINDING UP";
+                int tagW = UiTheme.textWidth(fm, tag) + 18;
+                int tagH = fm.getAscent() + fm.getDescent() + 6;
+                int tx = Math.max(viewport.x + 12, Math.min(viewport.x + viewport.width - tagW - 12, el.centerPx - tagW / 2));
+                int ty = Math.max(viewport.y + 8, by - tagH - 4);
+                g2.setColor(ScenePalette.WINDUP_BADGE_BG);
+                g2.fillRect(tx, ty, tagW, tagH);
+                g2.setColor(ScenePalette.WINDUP_BORDER);
+                g2.drawRect(tx, ty, tagW - 1, tagH - 1);
+                g2.setColor(ScenePalette.WINDUP_TEXT);
+                UiTheme.drawText(g2, tag, tx + 9, ty + 3 + fm.getAscent());
+            }
+
             g2.setColor(ScenePalette.LABEL_BG);
             g2.fillRect(bx, by, boxW, boxH);
-            g2.setColor(ScenePalette.HP_BORDER);
+            g2.setColor(el.windingUp ? ScenePalette.WINDUP_BORDER : ScenePalette.HP_BORDER);
             g2.drawRect(bx, by, boxW - 1, boxH - 1);
 
             int textY = by + 5 + fm.getAscent();
-            g2.setColor(ScenePalette.LABEL_TEXT);
+            g2.setColor(el.guard ? ScenePalette.GUARD_TEXT : ScenePalette.LABEL_TEXT);
             UiTheme.drawText(g2, nameStr, bx + padX, textY);
             g2.setColor(ScenePalette.LABEL_SUBTEXT);
             UiTheme.drawText(g2, hpStr, bx + boxW - padX - hpW, textY);
@@ -1900,6 +1954,8 @@ public final class SceneRenderer {
         String label;
         int hp;
         int maxHp;
+        boolean windingUp;
+        boolean guard;
         ChestType burstType;
         double burstProgress;
     }
@@ -1911,14 +1967,19 @@ public final class SceneRenderer {
         final int centerPx;
         final int topPx;
         final double opacity;
+        final boolean windingUp;
+        final boolean guard;
 
-        EnemyLabel(String name, int hp, int maxHp, int centerPx, int topPx, double opacity) {
+        EnemyLabel(String name, int hp, int maxHp, int centerPx, int topPx, double opacity,
+                   boolean windingUp, boolean guard) {
             this.name = name;
             this.hp = hp;
             this.maxHp = maxHp;
             this.centerPx = centerPx;
             this.topPx = topPx;
             this.opacity = opacity;
+            this.windingUp = windingUp;
+            this.guard = guard;
         }
     }
 }

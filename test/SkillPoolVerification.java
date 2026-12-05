@@ -423,11 +423,18 @@ public final class SkillPoolVerification {
         assertEquals(5, gob1.getHp(), "First attack used cast-time snapshot (2 + 5 = 7 dmg)");
         assertEquals(0, p.getPendingAttackBonus(), "Actual attack consumed pending buff once");
 
-        // Subsequent cast NOW uses the upgraded power (7.5 -> floored +7 combat ATK)!
+        // Subsequent cast NOW uses the upgraded power (7.5 -> floored +7 combat ATK) and consumes 1 world turn!
         g.handleCommand("CAST surge");
         assertEquals(7, p.getPendingAttackBonus(), "Subsequent cast resolves upgraded 7.5 -> +7 combat ATK");
         assertEquals(0, p.getMana(), "Second cast spent remaining 5 Mana");
-        assertTrue(g.getLastMessage().contains("+7"), "Cast log shows actual +7 ATK, not stale +5");
+        boolean loggedUpgradedCast = false;
+        for (String msg : g.getMessageLog()) {
+            if (msg.contains("Used Surge") && msg.contains("+7")) {
+                loggedUpgradedCast = true;
+                break;
+            }
+        }
+        assertTrue(loggedUpgradedCast, "Cast log shows actual +7 ATK, not stale +5");
     }
 
     // =========================================================================

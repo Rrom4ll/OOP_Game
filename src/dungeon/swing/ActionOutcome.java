@@ -7,25 +7,27 @@ import dungeon.Direction;
 import dungeon.Door;
 import dungeon.DungeonMap;
 import dungeon.Enemy;
+import dungeon.EnemyTurnEvent;
 import dungeon.Game;
 import dungeon.GameMode;
 import dungeon.Item;
 import dungeon.KeyItem;
+import dungeon.ManaPotion;
 import dungeon.Player;
 import dungeon.Potion;
-import dungeon.ManaPotion;
 import dungeon.RewardCard;
 import dungeon.RewardOffer;
 import dungeon.Skill;
 import dungeon.Weapon;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
 /**
  * Typed before/after snapshot of a single {@link Game#handleCommand(String)} execution.
- * Captures all combat, movement, door, item, and mode transitions directly from core domain objects
- * without parsing log strings.
+ * Captures all combat, movement, world-turn, multi-enemy phase events, door, item, and mode
+ * transitions directly from core domain objects without parsing log strings.
  */
 public final class ActionOutcome {
 
@@ -51,6 +53,9 @@ public final class ActionOutcome {
     public final Type type;
     public final boolean stillRunning;
 
+    public final int beforeWorldTurn, afterWorldTurn;
+    public final boolean worldTurnAdvanced;
+
     public final int beforeX, beforeY;
     public final int afterX, afterY;
     public final Direction beforeDirection, afterDirection;
@@ -75,21 +80,28 @@ public final class ActionOutcome {
     public final int openedChestX, openedChestY;
     public final String openedChestName;
 
-    private record ResourceChange(int beforeMana, int afterMana, int beforeMaxMana, int afterMaxMana,
+    private record ResourceChange(
+            int beforeWorldTurn, int afterWorldTurn,
+            int beforeMana, int afterMana, int beforeMaxMana, int afterMaxMana,
             int beforeWp, int afterWp, int beforeBonus, int afterBonus,
             Skill skill, boolean learned, boolean activated, RewardCard claimedReward,
-            ChestType openedChestType, int openedChestX, int openedChestY, String openedChestName) {}
+            ChestType openedChestType, int openedChestX, int openedChestY, String openedChestName,
+            String enemyId, boolean enemyWasWindingUp, boolean enemyWasGuard,
+            List<EnemyTurnEvent> enemyEvents) {}
 
     // Movement / Pickup / Victory
     public final Item pickedItem;
     public final boolean reachedStairs;
     public final boolean nowFacingStairs;
 
-    // Combat (typed directly from Enemy & Player before/after)
+    // Player-initiated Combat (typed directly from Enemy & Player before/after)
     public final boolean combatOccurred;
+    public final String enemyId;
     public final String enemyName;
     public final int enemyX, enemyY;
     public final int enemyBeforeHp, enemyAfterHp, enemyMaxHp;
+    public final boolean enemyWasWindingUp;
+    public final boolean enemyWasGuard;
     public final int enemyDamageDealt;
     public final boolean enemyDefeated;
     public final int playerDamageTaken;
@@ -97,6 +109,12 @@ public final class ActionOutcome {
     public final int levelsGained;
     public final boolean armedStrike;
     public final boolean playerDefeated;
+
+    // Authoritative enemy-phase events (stable enemy IDs, multi-enemy moves & strikes)
+    public final List<EnemyTurnEvent> enemyEvents;
+    public final boolean enemyPhaseHadMovement;
+    public final boolean enemyPhaseHadCombat;
+    public final int totalEnemyDamageTaken;
 
     // Doors
     public final String doorName;
@@ -145,6 +163,9 @@ public final class ActionOutcome {
         this.command = command;
         this.type = type;
         this.stillRunning = stillRunning;
+        this.beforeWorldTurn = resources.beforeWorldTurn();
+        this.afterWorldTurn = resources.afterWorldTurn();
+        this.worldTurnAdvanced = this.afterWorldTurn > this.beforeWorldTurn;
         this.beforeX = beforeX;
         this.beforeY = beforeY;
         this.afterX = afterX;
@@ -169,15 +190,35 @@ public final class ActionOutcome {
         this.reachedStairs = reachedStairs;
         this.nowFacingStairs = nowFacingStairs;
         this.combatOccurred = combatOccurred;
+        this.enemyId = resources.enemyId();
         this.enemyName = enemyName;
         this.enemyX = enemyX;
         this.enemyY = enemyY;
         this.enemyBeforeHp = enemyBeforeHp;
         this.enemyAfterHp = enemyAfterHp;
         this.enemyMaxHp = enemyMaxHp;
+        this.enemyWasWindingUp = resources.enemyWasWindingUp();
+        this.enemyWasGuard = resources.enemyWasGuard();
         this.enemyDamageDealt = enemyDamageDealt;
         this.enemyDefeated = enemyDefeated;
-        this.playerDamageTaken = playerDamageTaken;
+        this.enemyEvents = resources.enemyEvents() != null
+                ? Collections.unmodifiableList(resources.enemyEvents())
+                : Collections.emptyList();
+        boolean moved = false;
+        boolean struck = false;
+        int totalDmg = 0;
+        for (EnemyTurnEvent ev : this.enemyEvents) {
+            if (ev.kind() == EnemyTurnEvent.Kind.MOVED) {
+                moved = true;
+            } else if (ev.kind() == EnemyTurnEvent.Kind.STRUCK_PLAYER) {
+                struck = true;
+                totalDmg += ev.damageToPlayer();
+            }
+        }
+        this.enemyPhaseHadMovement = moved;
+        this.enemyPhaseHadCombat = struck;
+        this.totalEnemyDamageTaken = totalDmg;
+        this.playerDamageTaken = Math.max(playerDamageTaken, totalDmg);
         this.expGained = expGained;
         this.levelsGained = levelsGained;
         this.armedStrike = armedStrike;
@@ -216,6 +257,10 @@ public final class ActionOutcome {
         this.openedChestName = resources.openedChestName();
     }
 
+    public boolean hasEnemyVisualEvents() {
+        return enemyPhaseHadMovement || enemyPhaseHadCombat;
+    }
+
     /**
      * Captures typed core state before and after invoking {@link Game#handleCommand(String)} exactly once.
      */
@@ -223,6 +268,7 @@ public final class ActionOutcome {
         String normalized = rawCommand == null ? "" : rawCommand.trim().toUpperCase(Locale.ROOT);
 
         Player beforePlayer = game.getPlayer();
+        int beforeWorldTurn = game.getWorldTurn();
         int beforeMana = beforePlayer.getMana();
         int beforeMaxMana = beforePlayer.getMaxMana();
         int beforeWp = beforePlayer.getWishdomPoints();
@@ -257,10 +303,12 @@ public final class ActionOutcome {
         Enemy aheadEnemy = (beforeMode == GameMode.EXPLORE && beforeAlive)
                 ? beforeMap.getLivingEnemyAt(aheadX, aheadY)
                 : null;
+        String enemyId = aheadEnemy != null ? aheadEnemy.getId() : null;
         int enemyBeforeHp = aheadEnemy != null ? aheadEnemy.getHp() : 0;
         int enemyMaxHp = aheadEnemy != null ? aheadEnemy.getMaxHp() : 0;
-        int enemyExpReward = aheadEnemy != null ? aheadEnemy.getExpReward() : 0;
         String enemyName = aheadEnemy != null ? aheadEnemy.getName() : null;
+        boolean enemyWasWindingUp = aheadEnemy != null && aheadEnemy.isWindingUp();
+        boolean enemyWasGuard = aheadEnemy != null && aheadEnemy.isGuard();
 
         Door aheadDoor = (beforeMode == GameMode.EXPLORE)
                 ? beforeMap.getDoorAt(aheadX, aheadY)
@@ -296,6 +344,8 @@ public final class ActionOutcome {
         Player afterPlayer = game.getPlayer();
         DungeonMap afterMap = game.getMap();
         GameMode afterMode = game.getMode();
+        int afterWorldTurn = game.getWorldTurn();
+        List<EnemyTurnEvent> turnEvents = game.getLastTurnEvents();
 
         int afterX = afterPlayer.getX();
         int afterY = afterPlayer.getY();
@@ -311,6 +361,15 @@ public final class ActionOutcome {
         Armor afterArmor = afterPlayer.getEquippedArmor();
         int afterInvSize = afterPlayer.getInventory().size();
         String lastMsg = game.getLastMessage();
+        boolean playerDead = !afterPlayer.isAlive() || afterMode == GameMode.GAME_OVER;
+
+        int enemyTurnDamage = 0;
+        for (EnemyTurnEvent ev : turnEvents) {
+            if (ev.kind() == EnemyTurnEvent.Kind.STRUCK_PLAYER) {
+                enemyTurnDamage += ev.damageToPlayer();
+            }
+        }
+
         RewardCard claimedReward = (beforeMode == GameMode.REWARD && beforeOffer != null
                 && beforeOffer.isClaimed() && beforeOffer.getClaimedIndex() >= 0)
                 ? beforeOffer.getRevealedCard(beforeOffer.getClaimedIndex())
@@ -318,16 +377,23 @@ public final class ActionOutcome {
         boolean chestJustOpened = beforeMode == GameMode.EXPLORE
                 && ("W".equals(normalized) || "OPEN".equals(normalized))
                 && aheadChest != null && chestWasUnopened && !aheadChest.isUnopened();
-        ResourceChange resources = new ResourceChange(beforeMana, afterPlayer.getMana(),
-                beforeMaxMana, afterPlayer.getMaxMana(), beforeWp, afterPlayer.getWishdomPoints(),
-                beforeBonus, afterPlayer.getPendingAttackBonus(), requestedSkill,
+
+        ResourceChange resources = new ResourceChange(
+                beforeWorldTurn, afterWorldTurn,
+                beforeMana, afterPlayer.getMana(),
+                beforeMaxMana, afterPlayer.getMaxMana(),
+                beforeWp, afterPlayer.getWishdomPoints(),
+                beforeBonus, afterPlayer.getPendingAttackBonus(),
+                requestedSkill,
                 requestedSkill != null && !previouslyLearned && afterPlayer.hasLearnedSkill(requestedSkill),
                 requestedSkill != null && beforeBonus == 0 && afterPlayer.getPendingAttackBonus() > 0,
                 claimedReward,
                 chestJustOpened ? aheadChest.getRevealedType() : null,
                 chestJustOpened ? aheadX : -1,
                 chestJustOpened ? aheadY : -1,
-                chestJustOpened ? aheadChest.getDisplayName() : null);
+                chestJustOpened ? aheadChest.getDisplayName() : null,
+                enemyId, enemyWasWindingUp, enemyWasGuard,
+                turnEvents);
 
         if (!stillRunning) {
             return new ActionOutcome(
@@ -360,9 +426,9 @@ public final class ActionOutcome {
                     lastMsg, resources);
         }
 
-        // Reward action (reveal / select / confirm)
+        // Reward action (reveal / select / confirm — may include deferred chest enemy phase!)
         if (beforeMode == GameMode.REWARD) {
-            int healed = Math.max(0, afterHp - beforeHp);
+            int healed = Math.max(0, (afterHp + enemyTurnDamage) - beforeHp);
             return new ActionOutcome(
                     normalized, Type.REWARD_ACTION, true,
                     beforeX, beforeY, afterX, afterY,
@@ -371,7 +437,7 @@ public final class ActionOutcome {
                     beforeExp, afterExp, beforeLevel, afterLevel,
                     beforeAttack, afterAttack, beforeDefense, afterDefense,
                     null, false, false,
-                    false, null, -1, -1, 0, 0, 0, 0, false, 0, 0, 0, false, false,
+                    false, null, -1, -1, 0, 0, 0, 0, false, enemyTurnDamage, 0, 0, false, playerDead,
                     null, null, -1, -1,
                     null, healed, false, false, false, false, false,
                     lastMsg, resources);
@@ -379,7 +445,7 @@ public final class ActionOutcome {
 
         // Inventory slot use
         if (beforeMode == GameMode.INVENTORY && inventorySlotItem != null) {
-            int healed = Math.max(0, afterHp - beforeHp);
+            int healed = Math.max(0, (afterHp + enemyTurnDamage) - beforeHp);
             boolean consumed = afterInvSize < beforeInvSize;
             boolean weaponChanged = afterWeapon != beforeWeapon;
             boolean armorChanged = afterArmor != beforeArmor;
@@ -396,7 +462,7 @@ public final class ActionOutcome {
                     beforeExp, afterExp, beforeLevel, afterLevel,
                     beforeAttack, afterAttack, beforeDefense, afterDefense,
                     null, false, false,
-                    false, null, -1, -1, 0, 0, 0, 0, false, 0, 0, 0, false, false,
+                    false, null, -1, -1, 0, 0, 0, 0, false, enemyTurnDamage, 0, 0, false, playerDead,
                     null, null, -1, -1,
                     inventorySlotItem, healed, consumed, weaponChanged, armorChanged, unequipped, fullHpSkip,
                     lastMsg, resources);
@@ -407,10 +473,9 @@ public final class ActionOutcome {
             int enemyAfterHp = aheadEnemy.getHp();
             int dealt = Math.max(0, enemyBeforeHp - enemyAfterHp);
             boolean defeated = !aheadEnemy.isAlive();
-            int taken = Math.max(0, beforeHp - afterHp);
+            int taken = Math.max(enemyTurnDamage, Math.max(0, beforeHp - afterHp));
             int expGain = defeated ? afterPlayer.getLastEffectiveExpGained() : 0;
             int lvGain = Math.max(0, afterLevel - beforeLevel);
-            boolean playerDead = !afterPlayer.isAlive() || afterMode == GameMode.GAME_OVER;
             return new ActionOutcome(
                     normalized, Type.COMBAT, true,
                     beforeX, beforeY, afterX, afterY,
@@ -442,7 +507,7 @@ public final class ActionOutcome {
                     beforeExp, afterExp, beforeLevel, afterLevel,
                     beforeAttack, afterAttack, beforeDefense, afterDefense,
                     picked, won, !won && game.isFacingStairs(),
-                    false, null, -1, -1, 0, 0, 0, 0, false, 0, 0, 0, false, false,
+                    false, null, -1, -1, 0, 0, 0, 0, false, enemyTurnDamage, 0, 0, false, playerDead,
                     null, null, -1, -1,
                     null, 0, false, false, false, false, false,
                     lastMsg, resources);
@@ -459,7 +524,7 @@ public final class ActionOutcome {
                     beforeExp, afterExp, beforeLevel, afterLevel,
                     beforeAttack, afterAttack, beforeDefense, afterDefense,
                     null, false, game.isFacingStairs(),
-                    false, null, -1, -1, 0, 0, 0, 0, false, 0, 0, 0, false, false,
+                    false, null, -1, -1, 0, 0, 0, 0, false, enemyTurnDamage, 0, 0, false, playerDead,
                     null, null, -1, -1,
                     null, 0, false, false, false, false, false,
                     lastMsg, resources);
@@ -492,7 +557,7 @@ public final class ActionOutcome {
                     beforeExp, afterExp, beforeLevel, afterLevel,
                     beforeAttack, afterAttack, beforeDefense, afterDefense,
                     null, false, game.isFacingStairs(),
-                    false, null, -1, -1, 0, 0, 0, 0, false, 0, 0, 0, false, false,
+                    false, null, -1, -1, 0, 0, 0, 0, false, enemyTurnDamage, 0, 0, false, playerDead,
                     aheadDoor.getName(), aheadDoor.getRequiredKeyType(), aheadX, aheadY,
                     null, 0, false, false, false, false, false,
                     lastMsg, resources);
@@ -524,7 +589,7 @@ public final class ActionOutcome {
                     beforeExp, afterExp, beforeLevel, afterLevel,
                     beforeAttack, afterAttack, beforeDefense, afterDefense,
                     null, false, false,
-                    false, null, -1, -1, 0, 0, 0, 0, false, 0, 0, 0, false, false,
+                    false, null, -1, -1, 0, 0, 0, 0, false, enemyTurnDamage, 0, 0, false, playerDead,
                     null, null, -1, -1,
                     null, 0, false, false, false, false, false,
                     lastMsg, resources);
@@ -539,7 +604,7 @@ public final class ActionOutcome {
                 beforeExp, afterExp, beforeLevel, afterLevel,
                 beforeAttack, afterAttack, beforeDefense, afterDefense,
                 null, false, false,
-                false, null, -1, -1, 0, 0, 0, 0, false, 0, 0, 0, false, false,
+                false, null, -1, -1, 0, 0, 0, 0, false, enemyTurnDamage, 0, 0, false, playerDead,
                 null, null, -1, -1,
                 null, 0, false, false, false, false, false,
                 lastMsg, resources);

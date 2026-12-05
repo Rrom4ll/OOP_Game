@@ -7,6 +7,7 @@ import dungeon.Direction;
 import dungeon.Door;
 import dungeon.DungeonMap;
 import dungeon.Enemy;
+import dungeon.EnemyTurnEvent;
 import dungeon.Game;
 import dungeon.GameMode;
 import dungeon.Item;
@@ -746,6 +747,13 @@ public final class GameController implements GameAnimator.BeatListener {
         }
 
         animator.startOutcome(outcome, game);
+        if (overlay == OverlayMode.REWARD && game.getMode() != GameMode.REWARD) {
+            overlay = OverlayMode.NONE;
+            rewardUiState.reset();
+        }
+        if ((overlay == OverlayMode.INVENTORY || overlay == OverlayMode.SKILLS) && outcome.playerDefeated) {
+            overlay = OverlayMode.NONE;
+        }
         recordOutcomeMessages(outcome);
         return outcome;
     }
@@ -754,9 +762,13 @@ public final class GameController implements GameAnimator.BeatListener {
         int turn = game.getCommandCount();
         switch (o.type) {
             case REWARD_ACTION:
-                if (o.claimedRewardCard != null && o.lastCoreMessage != null && !o.lastCoreMessage.isEmpty()) {
+                if (o.claimedRewardCard != null) {
+                    String claimMsg = (o.enemyEvents.isEmpty() && o.lastCoreMessage != null && !o.lastCoreMessage.isEmpty())
+                            ? o.lastCoreMessage
+                            : "Claimed [" + o.claimedRewardCard.getRarity().getLabel() + "] "
+                                    + o.claimedRewardCard.getTitle() + " (" + o.claimedRewardCard.getHeadlineDelta() + ").";
                     MessageFeed.Kind kind = o.hpHealed > 0 ? MessageFeed.Kind.HEAL : MessageFeed.Kind.KEY_GOLD;
-                    feed.post(o.lastCoreMessage, kind, turn);
+                    feed.post(claimMsg, kind, turn);
                 }
                 break;
             case SKILL_ACTION:
@@ -887,6 +899,34 @@ public final class GameController implements GameAnimator.BeatListener {
             default:
                 break;
         }
+        recordEnemyPhaseMessages(o, turn);
+    }
+
+    private void recordEnemyPhaseMessages(ActionOutcome o, int turn) {
+        if (o.enemyEvents == null || o.enemyEvents.isEmpty()) {
+            return;
+        }
+        for (EnemyTurnEvent ev : o.enemyEvents) {
+            switch (ev.kind()) {
+                case ALERTED:
+                    feed.post(ev.enemyName() + " spots you!", MessageFeed.Kind.WARNING, turn);
+                    break;
+                case MOVED:
+                    if (ev.newlyAlerted()) {
+                        feed.post(ev.enemyName() + " spots you and closes in!", MessageFeed.Kind.WARNING, turn);
+                    }
+                    break;
+                case WINDUP:
+                    feed.post(ev.enemyName() + " winds up to strike!", MessageFeed.Kind.WARNING, turn);
+                    break;
+                case LOST_TARGET:
+                    feed.recordJournalOnly(ev.enemyName() + " loses track of you.", MessageFeed.Kind.INFO, turn);
+                    break;
+                case STRUCK_PLAYER:
+                default:
+                    break;
+            }
+        }
     }
 
     private static MessageFeed.Kind kindForItem(Item item) {
@@ -930,6 +970,24 @@ public final class GameController implements GameAnimator.BeatListener {
                 turn
         );
         if (o.playerDefeated) {
+            feed.post(
+                    "You have fallen in the Sunken Ward. Press R to restart or Q to quit.",
+                    MessageFeed.Kind.GAME_OVER,
+                    turn
+            );
+        }
+    }
+
+    @Override
+    public void onEnemyStrikeBeat(ActionOutcome o, EnemyTurnEvent strike) {
+        int turn = game.getCommandCount();
+        feed.post(
+                strike.enemyName() + " strikes you for " + strike.damageToPlayer()
+                        + " damage (HP: " + strike.playerHpAfter() + "/" + o.afterMaxHp + ").",
+                MessageFeed.Kind.COMBAT_HURT,
+                turn
+        );
+        if (strike.playerDefeated()) {
             feed.post(
                     "You have fallen in the Sunken Ward. Press R to restart or Q to quit.",
                     MessageFeed.Kind.GAME_OVER,
@@ -1011,13 +1069,20 @@ public final class GameController implements GameAnimator.BeatListener {
 
         Enemy enemy = map.getLivingEnemyAt(fx, fy);
         if (enemy != null) {
-            String hint = player.getEquippedWeapon() != null
+            String baseHint = player.getEquippedWeapon() != null
                     ? "[W] Attack with " + player.getEquippedWeapon().getName()
                     : "[W] Strike unarmed (ATK " + player.getAttack() + ")";
+            String title = enemy.getName()
+                    + (enemy.isGuard() ? " [Guard]" : "")
+                    + " (" + enemy.getHp() + "/" + enemy.getMaxHp() + " HP)"
+                    + (enemy.isWindingUp() ? " - WINDING UP!" : "");
+            String action = enemy.isWindingUp()
+                    ? baseHint + " | Strike incoming!"
+                    : baseHint;
             return new ContextHint(
-                    enemy.getName() + " (" + enemy.getHp() + "/" + enemy.getMaxHp() + " HP)",
-                    hint,
-                    UiTheme.ACCENT_RED
+                    title,
+                    action,
+                    enemy.isWindingUp() ? UiTheme.ACCENT_AMBER : UiTheme.ACCENT_RED
             );
         }
 
