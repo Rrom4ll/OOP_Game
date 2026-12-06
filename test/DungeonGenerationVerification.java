@@ -283,7 +283,7 @@ public final class DungeonGenerationVerification {
                     if (it != null) {
                         String n = it.getName();
                         boolean known = "Iron Sword".equals(n) || "Leather Armor".equals(n)
-                                || "Healing Potion".equals(n) || "Small Mana Potion".equals(n)
+                                || "Healing Potion".equals(n)
                                 || "Mana Potion".equals(n) || "Copper Key".equals(n)
                                 || "Silver Key".equals(n) || "Iron Key".equals(n);
                         if (!known) {

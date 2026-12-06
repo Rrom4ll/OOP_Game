@@ -342,10 +342,7 @@ public final class ProceduralDungeonGenerator implements DungeonMapFactory {
                 pos = pickFreeZoneTile(zoneTiles[(z + 1) % 3], reserved, placeRng);
             }
             if (pos != null) {
-                ManaPotion mp = (m == 1)
-                        ? new ManaPotion("Mana Potion", '?', 8)
-                        : new ManaPotion("Small Mana Potion", '?', 4);
-                placeItem(floorItems, reserved, pos, mp);
+                placeItem(floorItems, reserved, pos, new ManaPotion(RewardRarity.NORMAL));
             }
         }
 
@@ -1479,12 +1476,12 @@ public final class ProceduralDungeonGenerator implements DungeonMapFactory {
         doors.add(new Door(ironX, ironY, "Iron Door", 'M', "iron"));
 
         Item[][] floorItems = new Item[h][w];
-        // Zone 0: Sword, Armor, Copper Key, Healing Potion, Small Mana Potion
+        // Zone 0: Sword, Armor, Copper Key, Healing Potion, Mana Potion
         floorItems[startY][startX + 2] = new Weapon("Iron Sword", 'W', 5);
         floorItems[startY - 2][startX + 1] = new Armor("Leather Armor", 'A', 2);
         floorItems[z0.y0 + 1][z0.x1 - 1] = new KeyItem("Copper Key", 'k', "copper", "Copper Door");
         floorItems[startY - 1][startX + 3] = new Potion("Healing Potion", '!', 10);
-        floorItems[z0.y1 - 1][z0.x1 - 2] = new ManaPotion("Small Mana Potion", '?', 4);
+        floorItems[z0.y1 - 1][z0.x1 - 2] = new ManaPotion(RewardRarity.NORMAL);
 
         // Zone 1: Silver Key, Healing Potion
         floorItems[z1.y0 + 1][z1.x0 + 1] = new KeyItem("Silver Key", 'l', "silver", "Silver Door");

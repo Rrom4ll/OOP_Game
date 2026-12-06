@@ -5,7 +5,15 @@ public final class ManaPotion extends Item {
     private final int manaAmount;
 
     public ManaPotion(String name, char symbol, int manaAmount) {
-        super(name, symbol, "mana_potion", RewardRarity.NORMAL, manaAmount <= 4 ? "potion_mana_small" : "potion_mana");
+        this(name, symbol, manaAmount, RewardRarity.NORMAL);
+    }
+
+    public ManaPotion(RewardRarity rarity) {
+        this("Mana Potion", '?', 8 + 2 * rarity.ordinal(), rarity);
+    }
+
+    private ManaPotion(String name, char symbol, int manaAmount, RewardRarity rarity) {
+        super(name, symbol, "mana_potion", rarity, "potion_mana");
         if (manaAmount <= 0) throw new IllegalArgumentException("Mana restoration must be positive");
         this.manaAmount = manaAmount;
     }

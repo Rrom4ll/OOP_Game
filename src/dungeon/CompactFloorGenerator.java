@@ -26,7 +26,7 @@ final class CompactFloorGenerator implements DungeonMapFactory {
         items[9][3]=new Armor("Leather Armor",'A',2);
         items[6][1]=new Potion("Healing Potion",'!',10);
         items[3][13]=new Potion("Healing Potion",'!',10);
-        items[9][6]=new ManaPotion("Small Mana Potion",'?',4);
+        items[9][6]=new ManaPotion(RewardRarity.NORMAL);
         items[2][6]=new KeyItem("Copper Key",'k',"copper","Copper Door");
         List<Door> doors=List.of(new Door(8,gate,"Copper Door",'K',"copper"));
         List<Enemy> enemies=new ArrayList<>();

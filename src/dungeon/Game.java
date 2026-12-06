@@ -365,7 +365,7 @@ public class Game {
 
     private void descend() {
         // Same Player and global turn/RNG: no healing, rerolling, or loss of run upgrades.
-        DungeonMap next = ((RunFloorFactory) mapFactory).createFloor(seed, floorNumber + 1, rewardConfig);
+        DungeonMap next = ((RunFloorFactory) mapFactory).createFloor(seed, floorNumber + 1, rewardConfig, player.getLevel());
         floorNumber++;
         map = next;
         inventoryDecision=null;
@@ -954,7 +954,7 @@ public class Game {
             return;
         }
         Item chosen = items.get(selection - 1);
-        if (chosen instanceof Bomb) { useBomb(chosen); return; }
+        if (chosen instanceof Bomb bomb) { useBomb(bomb); return; }
         Weapon beforeWeapon = player.getEquippedWeapon();
         Armor beforeArmor = player.getEquippedArmor();
         int beforeHp = player.getHp();
@@ -982,7 +982,7 @@ public class Game {
             addLog("Inventory full. Replace a spare or leave this item.");return;
         }
         player.addItem(item);map.takeFloorItemAt(player.getX(),player.getY());
-        addLog("Picked up "+item.getName()+".");commitPaidWorldTurn(null);
+        addLog("Picked up "+item.getLootLabel()+".");commitPaidWorldTurn(null);
     }
 
     private void handleInventoryDecision(String cmd) {
@@ -1022,8 +1022,8 @@ public class Game {
         } catch(IndexOutOfBoundsException | NumberFormatException e) { addLog("Choose a valid inventory item."); }
     }
 
-    private void useBomb(Item bomb) {
-        TacticalSkill targeting = new TacticalSkill("bomb_target", "Bomb", 1, 0, 0, Bomb.DAMAGE, 3, 0,
+    private void useBomb(Bomb bomb) {
+        TacticalSkill targeting = new TacticalSkill("bomb_target", "Bomb", 1, 0, 0, bomb.getDamage(), 3, 0,
                 TacticalSkill.Effect.FIRE_BOLT, SkillPoolType.CHEST_EXCLUSIVE, "");
         List<Enemy> targets = skillTargets(targeting);
         if (targets.isEmpty()) { addLog("No visible target ahead. Bomb kept."); return; }
@@ -1031,7 +1031,7 @@ public class Game {
         resolvingWorldTurn = true;
         try {
             player.removeItem(bomb); enemy.engage();
-            int dealt = enemy.takeDamage(Bomb.DAMAGE);
+            int dealt = enemy.takeDamage(bomb.getDamage());
             addLog("Bomb hits " + enemy.getName() + " for " + dealt + ".");
             if (!enemy.isAlive()) {
                 defeatedEnemyCoords.add(enemy.getX() + "," + enemy.getY());
@@ -1306,9 +1306,9 @@ public class Game {
             map.takeFloorItemAt(nx,ny);
             player.addItem(picked);
             if (picked instanceof Weapon || picked instanceof Armor) {
-                addLog("Picked up " + picked.getName() + " (" + picked.getSummary() + "). Open Inventory (I) to equip.");
+                addLog("Picked up " + picked.getLootLabel() + " (" + picked.getSummary() + "). Open Inventory (I) to equip.");
             } else {
-                addLog("Picked up " + picked.getName() + " (" + picked.getSummary() + ").");
+                addLog("Picked up " + picked.getLootLabel() + " (" + picked.getSummary() + ").");
             }
         }
 

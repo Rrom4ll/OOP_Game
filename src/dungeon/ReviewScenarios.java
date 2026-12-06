@@ -254,7 +254,6 @@ public final class ReviewScenarios {
                     for (ItemDefinition def : EquipmentCatalog.getAll()) p.addItem(def.createItem(RewardRarity.NORMAL));
                     p.addItem(new Potion("Healing Potion",'!',10)); p.addItem(new ManaPotion("Mana Potion",'?',8));
                     p.addItem(new Antidote()); p.addItem(new Bomb());
-                    p.addItem(new ManaPotion("Small Mana Potion",'?',4));
                     for(String key:List.of("copper","silver","iron")) p.addItem(new KeyItem(key+" Key",'k',key,key+" Door"));
                 });
     }

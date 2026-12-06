@@ -30,6 +30,10 @@ public abstract class Item {
         return name;
     }
 
+    public final String getLootLabel() {
+        return rarity == RewardRarity.NORMAL ? name : "[" + rarity.getLabel() + "] " + name;
+    }
+
     public char getSymbol() {
         return symbol;
     }

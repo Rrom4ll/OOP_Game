@@ -9,6 +9,10 @@ public final class RunFloorFactory implements DungeonMapFactory {
     }
     @Override public DungeonMap createMap(long seed, RewardConfig config) { return createFloor(seed, 1, config); }
     public DungeonMap createFloor(long seed, int floor, RewardConfig config) {
+        return createFloor(seed, floor, config, 1);
+    }
+
+    public DungeonMap createFloor(long seed, int floor, RewardConfig config, int playerLevel) {
         FloorPlan plan = FloorPlan.roll(seed, floor);
         long layoutSeed = ProceduralDungeonGenerator.mix64(seed ^ (floor * 0x6D2B79F531BC8A47L));
         if (floor == WardenArena.FLOOR) {
@@ -24,7 +28,9 @@ public final class RunFloorFactory implements DungeonMapFactory {
                     floor < 5 ? DungeonSizePreset.SMALL : floor < 9 ? DungeonSizePreset.MEDIUM : DungeonSizePreset.LARGE),
                     generator.getAiConfig(), generator.getRiskConfig());
         }
-        DungeonMap map = selected.createMap(layoutSeed, config).forRunFloor(plan);
+        var lootWeights = new RewardGenerator(config).getRarityPolicy()
+                .weights(playerLevel, RewardQualityTier.STANDARD, RiskRewardConfig.DEFAULT);
+        DungeonMap map = selected.createMap(layoutSeed, config).forRunFloor(plan, lootWeights);
         FloorValidator.requireValid(map, plan);
         return map;
     }

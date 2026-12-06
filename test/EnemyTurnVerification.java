@@ -242,7 +242,7 @@ public final class EnemyTurnVerification {
         p.addItem(new Weapon("Iron Sword", 'W', 5));
         p.addItem(new Armor("Leather Armor", 'A', 2));
         p.addItem(new Potion("Healing Potion", '!', 10));
-        p.addItem(new ManaPotion("Small Mana Potion", '?', 4));
+        p.addItem(new ManaPotion("Mana Potion", '?', 4));
         p.addItem(new KeyItem("Copper Key", 'k', "copper", "Copper Door"));
 
         g.handleCommand("I"); // open inventory -> 0 turns

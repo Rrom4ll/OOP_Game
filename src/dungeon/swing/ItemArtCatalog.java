@@ -20,7 +20,7 @@ final class ItemArtCatalog {
         Map<String, AsciiArt.Sprite> result=new LinkedHashMap<>();
         for(String id:List.of("equip_iron_sword","equip_dagger","equip_spear","equip_axe","equip_staff",
                 "equip_cloth","equip_leather_armor","equip_plate","potion_healing","potion_mana",
-                "potion_mana_small","antidote","bomb","key_copper","key_silver","key_iron")) {
+                "antidote","bomb","key_copper","key_silver","key_iron")) {
             try(InputStream stream=ItemArtCatalog.class.getResourceAsStream("/art/items/"+id+".txt")) {
                 if(stream==null) throw new IOException("Missing resource " + id);
                 String[] rows=new String(stream.readAllBytes(),StandardCharsets.US_ASCII).stripTrailing().split("\\R");

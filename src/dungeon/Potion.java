@@ -4,7 +4,15 @@ public class Potion extends Item {
     private final int healAmount;
 
     public Potion(String name, char symbol, int healAmount) {
-        super(name, symbol, "potion", RewardRarity.NORMAL, "potion_healing");
+        this(name, symbol, healAmount, RewardRarity.NORMAL);
+    }
+
+    public Potion(RewardRarity rarity) {
+        this("Healing Potion", '!', 10 + 3 * rarity.ordinal(), rarity);
+    }
+
+    private Potion(String name, char symbol, int healAmount, RewardRarity rarity) {
+        super(name, symbol, "potion", rarity, "potion_healing");
         this.healAmount = healAmount;
     }
 

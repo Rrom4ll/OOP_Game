@@ -57,7 +57,7 @@ final class InventoryChoiceRenderer {
         if(item instanceof Armor armor) return "DEF +"+armor.getDefenseBonus();
         if(item instanceof Potion potion) return "HP +"+potion.getHealAmount();
         if(item instanceof ManaPotion potion) return "Mana +"+potion.getManaAmount();
-        return item instanceof Bomb?"Fire Bomb":"Cure poison";
+        return item instanceof Bomb bomb ? "Damage " + bomb.getDamage() : item.getSummary();
     }
 
 }

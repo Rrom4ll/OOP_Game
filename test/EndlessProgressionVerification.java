@@ -12,7 +12,7 @@ public final class EndlessProgressionVerification {
     private static int checks;
     private static void check(boolean ok, String message) { checks++; if (!ok) throw new AssertionError(message); }
     public static void main(String[] args) throws Exception {
-        floors(); chestHoarding(); slots(); tactics(); enemyRoles(); gearAndConsumables(); runContinuity(); commandBots(); uiPreviews();
+        floors(); groundLoot(); chestHoarding(); slots(); tactics(); enemyRoles(); gearAndConsumables(); runContinuity(); commandBots(); uiPreviews();
         System.out.println("EndlessProgressionVerification: " + checks + " checks passed.");
     }
     private static void floors() {
@@ -37,6 +37,61 @@ public final class EndlessProgressionVerification {
         for(long seed=0;seed<10000;seed++) counts[FloorPlan.roll(seed,10).lockCount()]=true;
         for(boolean seen:counts)check(seen,"All allowed shorter prefixes possible");
     }
+    private static void groundLoot() {
+        RunFloorFactory factory = new RunFloorFactory(new ProceduralDungeonGenerator());
+        int earlyNonNormal = 0;
+        int lateNonNormal = 0;
+        int totalLoot = 0;
+        for (long seed = 0; seed < 160; seed++) {
+            DungeonMap early = factory.createFloor(seed, 2, RewardConfig.DEFAULT, 1);
+            DungeonMap late = factory.createFloor(seed, 2, RewardConfig.DEFAULT, 20);
+            for (int y = 0; y < early.getHeight(); y++) for (int x = 0; x < early.getWidth(); x++) {
+                Item item = early.getFloorItemAt(x, y);
+                Item upgraded = late.getFloorItemAt(x, y);
+                check((item == null) == (upgraded == null), "Player level changes rarity, not spawn positions");
+                if (item == null) continue;
+                check(item.getArtId().equals(upgraded.getArtId()), "Player level does not change loot type");
+                if (item instanceof KeyItem) {
+                    check(upgraded.getRarity() == RewardRarity.NORMAL, "Progression keys are never rolled");
+                    continue;
+                }
+                if (item instanceof ManaPotion potion) check(potion.getManaAmount() >= 8, "World uses full-size bottles");
+                totalLoot++;
+                if (item.getRarity() != RewardRarity.NORMAL) earlyNonNormal++;
+                if (upgraded.getRarity() != RewardRarity.NORMAL) lateNonNormal++;
+            }
+        }
+        check(totalLoot > 350 && totalLoot < 535, "F2 keeps roughly 55% of its five optional loot sites");
+        check(lateNonNormal > earlyNonNormal + 30, "Ground drop rarity follows entry level");
+        for (long seed = 0; seed < 20; seed++) {
+            DungeonMap starter = factory.createFloor(seed, 1, RewardConfig.DEFAULT);
+            boolean weapon = false, potion = false;
+            for (int y = 0; y < starter.getHeight(); y++) for (int x = 0; x < starter.getWidth(); x++) {
+                weapon |= starter.getFloorItemAt(x, y) instanceof Weapon;
+                potion |= starter.getFloorItemAt(x, y) instanceof Potion;
+            }
+            check(weapon && potion, "F1 always supplies a weapon and healing bottle");
+        }
+
+        Player player = new Player(1, 1, Direction.NORTH);
+        player.takeDamage(18);
+        Potion healing = new Potion(RewardRarity.EPIC);
+        player.addItem(healing);
+        healing.useFromInventory(player);
+        check(healing.getHealAmount() == 16 && player.getHp() == 18 && !player.getInventory().contains(healing),
+                "Epic Healing Potion restores 16 HP and is consumed");
+        player.poison(3);
+        Antidote antidote = new Antidote(RewardRarity.RARE);
+        player.addItem(antidote);
+        antidote.useFromInventory(player);
+        check(player.getPoisonTurns() == 0 && player.getHp() == 20, "Rare Antidote cures poison and heals 2");
+        Game ranged = chamber(List.of(new Enemy("loot_target", 2, 2, "Goblin", 20, 1, 0, 0, GuardBehavior.INSTANCE)));
+        ranged.getPlayer().addItem(new Bomb(RewardRarity.EPIC));
+        ranged.handleCommand("I");
+        ranged.handleCommand("1");
+        check(ranged.getMap().getEnemyById("loot_target").getHp() == 6, "Epic Fire Bomb deals its rolled 14 damage");
+    }
+
     private static String fingerprint(DungeonMap m) {
         StringBuilder b=new StringBuilder();
         for(int y=0;y<m.getHeight();y++)for(int x=0;x<m.getWidth();x++)b.append(m.isWall(x,y)?'#':'.');

@@ -76,7 +76,7 @@ public final class FixedFloor1MapFactory implements DungeonMapFactory {
         floorItems[22][20] = new Potion("Healing Potion", '!', 10);
         floorItems[22][26] = new Potion("Healing Potion", '!', 10);
 
-        floorItems[1][2] = new ManaPotion("Small Mana Potion", '?', 4);
+        floorItems[1][2] = new ManaPotion(RewardRarity.NORMAL);
         floorItems[23][32] = new ManaPotion("Mana Potion", '?', 8);
 
         floorItems[2][3] = new KeyItem("Copper Key", 'k', "copper", "Copper Door");

@@ -27,6 +27,14 @@ public enum RewardRarity {
         return defaultWeight;
     }
 
+    static RewardRarity roll(java.util.Map<RewardRarity, Integer> weights, int roll) {
+        for (RewardRarity rarity : values()) {
+            roll -= weights.getOrDefault(rarity, 0);
+            if (roll < 0) return rarity;
+        }
+        throw new IllegalArgumentException("Rarity roll outside the supplied weights");
+    }
+
     public boolean isLegendary() {
         return this == LEGENDARY;
     }

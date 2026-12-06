@@ -314,7 +314,26 @@ public final class RewardOverlayRenderer {
             // Prominent Delta Headline (player-aware so duplicate skills show actual +half-base gain)
             g2.setFont(UiTheme.FONT_PIXEL_HERO);
             g2.setColor(rarityColor);
-            drawCenteredClipped(g2, card.getHeadlineDeltaForPlayer(player), drawRect.x + 12, drawRect.width - 24, drawRect.y + (equipmentFace ? drawRect.height-78 : 138));
+            drawCenteredClipped(g2, card.getHeadlineDeltaForPlayer(player), drawRect.x + 12, drawRect.width - 24, drawRect.y + (equipmentFace ? drawRect.height-84 : 138));
+
+            if(equipmentFace) {
+                String desc=((dungeon.EquipmentRewardCard)card).getItemDefinition().getDescription();
+                if(desc!=null && !desc.trim().isEmpty()) {
+                    g2.setFont(UiTheme.FONT_PIXEL_SMALL);
+                    g2.setColor(UiTheme.TEXT_SECONDARY);
+                    int textW=drawRect.width-28;
+                    List<String> descLines=UiTheme.wrapText(desc.trim(),g2.getFontMetrics(),textW);
+                    int lineCount=Math.min(2,descLines.size());
+                    int descY=drawRect.y+drawRect.height-(lineCount>1?66:58);
+                    for(int li=0;li<lineCount;li++) {
+                        String line=descLines.get(li);
+                        if(li==lineCount-1 && descLines.size()>lineCount) {
+                            line=line+"..";
+                        }
+                        drawCenteredClipped(g2,line,drawRect.x+14,textW,descY+li*14);
+                    }
+                }
+            }
 
             if(!equipmentFace) {
                 // Before -> After Stat Preview box (pure read-only preview)

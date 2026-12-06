@@ -67,24 +67,31 @@ public class DungeonMap {
     }
 
     /** Apply the retained lock prefix to a fresh, validated four-zone layout. */
-    DungeonMap forRunFloor(FloorPlan plan) {
+    DungeonMap forRunFloor(FloorPlan plan, java.util.Map<RewardRarity, Integer> lootWeights) {
         String[] keyTypes = {"copper", "silver", "iron"};
         List<String> retained = List.of(keyTypes).subList(0, plan.lockCount());
         java.util.Random itemRng = new java.util.Random(ProceduralDungeonGenerator.mix64(seed ^ 0x396243B5L));
+        java.util.Random spawnRng = new java.util.Random(ProceduralDungeonGenerator.mix64(seed ^ 0xAF423BD9L));
+        java.util.Random rarityRng = new java.util.Random(ProceduralDungeonGenerator.mix64(seed ^ 0xF038217DL));
+        int totalWeight = lootWeights.values().stream().mapToInt(Integer::intValue).sum();
         Item[][] items = new Item[height][width];
+        boolean starterWeaponPlaced = false;
+        boolean starterHealPlaced = false;
         for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) {
             Item item = floorItems[y][x];
-            if (item instanceof Weapon) {
-                List<ItemDefinition> pool = EquipmentCatalog.getAll().stream().filter(d -> d.getSlot() == EquipmentSlot.WEAPON).toList();
-                item = pool.get(itemRng.nextInt(pool.size())).createItem(RewardRarity.NORMAL, plan.itemLevel());
+            if (item == null) continue;
+            if (item instanceof KeyItem key) {
+                if (retained.contains(key.getKeyType())) items[y][x] = item;
+                continue;
             }
-            if (item instanceof Armor) {
-                List<ItemDefinition> pool = EquipmentCatalog.getAll().stream().filter(d -> d.getSlot() == EquipmentSlot.ARMOR).toList();
-                item = pool.get(itemRng.nextInt(pool.size())).createItem(RewardRarity.NORMAL, plan.itemLevel());
-            }
-            if (plan.number() >= 2 && item instanceof ManaPotion && itemRng.nextInt(4) == 0) item = new Bomb();
-            if (plan.number() >= 3 && item instanceof Potion && itemRng.nextInt(4) == 0) item = new Antidote();
-            if (!(item instanceof KeyItem key) || retained.contains(key.getKeyType())) items[y][x] = item;
+
+            boolean starterWeapon = plan.number() == 1 && item instanceof Weapon && !starterWeaponPlaced;
+            boolean starterHeal = plan.number() == 1 && item instanceof Potion && !starterHealPlaced;
+            if (!starterWeapon && !starterHeal && spawnRng.nextInt(100) >= 55) continue;
+            starterWeaponPlaced |= starterWeapon;
+            starterHealPlaced |= starterHeal;
+            RewardRarity rarity = RewardRarity.roll(lootWeights, rarityRng.nextInt(totalWeight));
+            items[y][x] = rollFloorItem(item, plan, rarity, itemRng);
         }
         List<Door> keptDoors = new ArrayList<>();
         for (Door d : doors) if (retained.contains(d.getRequiredKeyType()))
@@ -109,6 +116,21 @@ public class DungeonMap {
         result.floorNumber = plan.number();
         result.itemLevel = plan.itemLevel();
         return result;
+    }
+
+    private static Item rollFloorItem(Item prototype, FloorPlan plan, RewardRarity rarity, java.util.Random rng) {
+        if (prototype instanceof Weapon || prototype instanceof Armor) {
+            EquipmentSlot slot = prototype instanceof Weapon ? EquipmentSlot.WEAPON : EquipmentSlot.ARMOR;
+            List<ItemDefinition> pool = EquipmentCatalog.getAll().stream().filter(d -> d.getSlot() == slot).toList();
+            return pool.get(rng.nextInt(pool.size())).createItem(rarity, plan.itemLevel());
+        }
+        if (prototype instanceof ManaPotion) {
+            return plan.number() >= 2 && rng.nextInt(4) == 0 ? new Bomb(rarity) : new ManaPotion(rarity);
+        }
+        if (prototype instanceof Potion) {
+            return plan.number() >= 3 && rng.nextInt(4) == 0 ? new Antidote(rarity) : new Potion(rarity);
+        }
+        return prototype;
     }
 
     public static DungeonMap createRandom(long seed) {
@@ -702,7 +724,7 @@ public class DungeonMap {
         }
         Item item = getFloorItemAt(x, y);
         if (item != null) {
-            return item.getName();
+            return item.getLootLabel();
         }
         return "Open floor";
     }

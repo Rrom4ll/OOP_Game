@@ -58,22 +58,18 @@ public final class RewardGenerator {
         if (eligible.isEmpty()) return null;
         // Chest hoarding is intentional: use player.getLevel() NOW, not the floor-entry level.
         Map<RewardRarity, Integer> weights = rarityPolicy.weights(player.getLevel(), tier, rc);
-        int total = 0;
+        Map<RewardRarity, Integer> supported = new java.util.EnumMap<>(RewardRarity.class);
         for (RewardRarity rarity : RewardRarity.values()) {
-            if (eligible.stream().anyMatch(d -> d.supportsRarity(rarity))) total += weights.getOrDefault(rarity, 0);
+            if (eligible.stream().anyMatch(d -> d.supportsRarity(rarity))) {
+                supported.put(rarity, weights.getOrDefault(rarity, 0));
+            }
         }
+        int total = supported.values().stream().mapToInt(Integer::intValue).sum();
         if (total <= 0) return null;
         Set<String> used = new HashSet<>();
         List<RewardCard> cards = new ArrayList<>();
         for (int slot = 0; slot < config.getOfferCardCount(); slot++) {
-            int roll = rng.nextInt(total);
-            RewardRarity rolled = null;
-            for (RewardRarity rarity : RewardRarity.values()) {
-                if (!eligible.stream().anyMatch(d -> d.supportsRarity(rarity))) continue;
-                roll -= weights.getOrDefault(rarity, 0);
-                if (roll < 0) { rolled = rarity; break; }
-            }
-            if (rolled == null) throw new IllegalStateException("Invalid rarity weights");
+            RewardRarity rolled = RewardRarity.roll(supported, rng.nextInt(total));
             List<RewardDefinition> choices = new ArrayList<>();
             for (RewardDefinition d : eligible) if (d.supportsRarity(rolled) && !used.contains(d.getId())) choices.add(d);
             if (choices.isEmpty()) for (RewardDefinition d : eligible) if (d.supportsRarity(rolled)) choices.add(d);

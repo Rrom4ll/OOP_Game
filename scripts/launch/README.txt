@@ -15,7 +15,9 @@ Cards: reveal 1/2/3 one at a time, select one after all revealed, Enter to claim
 Maps grow: F1-2 17x13, F3-4 25x19, F5 Warden 17x13, F6-8 35x25, F9+ 45x31.
 Log/end summary shows an 8-character replay code. Paste it in ReviewScenarios
 Custom Seed with Progressive Size to replay the same version/settings.
-All 16 items have distinct art; tactical-loadout includes the complete collection.
+All 15 item types have distinct art; tactical-loadout includes the collection.
+Optional floor loot sites appear 55% of the time and use standard chest rarity odds
+at floor entry. Healing Potion and Mana Potion come in four rarities.
 
 Normal Play: F1 has no keys/locked doors. F2 max Copper, F3 max Copper/Silver,
 From F4, procedural floors use at most Copper/Silver/Iron. Descend until death.

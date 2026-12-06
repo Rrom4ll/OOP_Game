@@ -3,6 +3,7 @@ import dungeon.Enemy;
 import dungeon.Game;
 import dungeon.Item;
 import dungeon.ManaPotion;
+import dungeon.RewardRarity;
 import dungeon.Player;
 import dungeon.Skill;
 import dungeon.SkillCatalog;
@@ -245,29 +246,31 @@ public final class ManaSkillVerification {
     private static void verifyManaPotionsAndSnapshots() {
         Game game = TestFixtures.surgeFixture();
         Player player = game.getPlayer();
-        ManaPotion small = new ManaPotion("Small Mana Potion", '!', 4);
-        ManaPotion large = new ManaPotion("Mana Potion", '!', 8);
-        player.addItem(small);
-        player.addItem(large);
+        ManaPotion normal = new ManaPotion(RewardRarity.NORMAL);
+        ManaPotion epic = new ManaPotion(RewardRarity.EPIC);
+        player.addItem(normal);
+        player.addItem(epic);
+        equals(RewardRarity.EPIC, epic.getRarity(), "Bottle carries its rolled rarity");
+        equals(12, epic.getManaAmount(), "Epic Mana Potion restores more than Normal");
         game.handleCommand("I");
         ActionOutcome full = ActionOutcome.execute(game, "1");
         check(full.manaPotionSkippedFullMana, "Full-Mana potion gets the correct typed skip result");
         equals(2, player.getInventory().size(), "Potion preserved when Mana is full");
-        player.spendMana(7);
+        player.spendMana(9);
         ActionOutcome drink = ActionOutcome.execute(game, "1");
-        equals(3, drink.beforeMana, "Potion snapshots prior Mana");
-        equals(7, drink.afterMana, "Bottle-specific restoration is applied");
-        equals(4, drink.manaRestored, "Restored amount reflects small bottle");
+        equals(1, drink.beforeMana, "Potion snapshots prior Mana");
+        equals(9, drink.afterMana, "Bottle-specific restoration is applied");
+        equals(8, drink.manaRestored, "Restored amount reflects Normal rarity");
         check(drink.itemConsumed, "Successful Mana Potion consumed once");
         equals(1, player.getInventory().size(), "Only selected Mana Potion removed");
         ActionOutcome cap = ActionOutcome.execute(game, "1");
-        equals(10, player.getMana(), "Large bottle caps at Max Mana");
-        equals(3, cap.manaRestored, "Large bottle reports actual capped amount");
+        equals(10, player.getMana(), "Epic bottle caps at Max Mana");
+        equals(1, cap.manaRestored, "Epic bottle reports actual capped amount");
         equals(0, player.getInventory().size(), "Second bottle consumed after restoration");
         Game map = TestFixtures.surgeFixture();
         equals(11, map.getMap().countRemainingFloorItems(), "Dungeon includes two new Mana bottles");
-        check(map.getMap().getFloorItemAt(2, 1) instanceof ManaPotion, "Small Mana bottle is on map");
-        check(map.getMap().getFloorItemAt(32, 23) instanceof ManaPotion, "Large Mana bottle is on map");
+        check(map.getMap().getFloorItemAt(2, 1) instanceof ManaPotion, "First Mana bottle is on map");
+        check(map.getMap().getFloorItemAt(32, 23) instanceof ManaPotion, "Second Mana bottle is on map");
     }
 
     private static void verifySkillOverlayKeyboardMouseAndReset() {

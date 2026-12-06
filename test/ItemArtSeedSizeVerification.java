@@ -83,7 +83,7 @@ public final class ItemArtSeedSizeVerification {
             for(RewardRarity rarity:RewardRarity.values())check(def.createItem(rarity,30).getArtId().equals(def.getId()),"Identity independent of rarity/iLv");
         }
         items.add(new Potion("Healing Potion",'!',10));items.add(new ManaPotion("Mana Potion",'?',8));
-        items.add(new ManaPotion("Small Mana Potion",'?',4));items.add(new Antidote());items.add(new Bomb());
+        items.add(new Antidote());items.add(new Bomb());
         for(String key:List.of("copper","silver","iron"))items.add(new KeyItem(key,"k".charAt(0),key,key+" Door"));
         Set<String> glyphs=new HashSet<>(),portraits=new HashSet<>();
         BufferedImage sheet=new BufferedImage(1200,1280,BufferedImage.TYPE_INT_RGB);Graphics2D sg=sheet.createGraphics();
@@ -97,8 +97,8 @@ public final class ItemArtSeedSizeVerification {
             int x=(i%4)*300,y=(i/4)*320;sg.drawImage(image,x+10,y+30,null);sg.setColor(Color.WHITE);
             sg.setFont(new Font(Font.MONOSPACED,Font.PLAIN,15));sg.drawString(item.getName(),x+12,y+24);
         }
-        sg.dispose();ImageIO.write(sheet,"png",out.resolve("all-16-items.png").toFile());
-        check(glyphs.size()==16&&portraits.size()==16&&ItemArtCatalog.ids().size()==16,"Every item has a unique silhouette and rendered portrait");
+        sg.dispose();ImageIO.write(sheet,"png",out.resolve("all-15-items.png").toFile());
+        check(glyphs.size()==15&&portraits.size()==15&&ItemArtCatalog.ids().size()==15,"Every item has a unique silhouette and rendered portrait");
         Game game=ReviewScenarios.createScenario(ReviewScenarios.TACTICAL_LOADOUT);Player player=game.getPlayer();
         GameController controller=new GameController(game);GamePanel panel=new GamePanel(controller);
         SceneRenderer scene=new SceneRenderer();Presentation presentation=new Presentation();

@@ -996,10 +996,10 @@ public final class GameController implements GameAnimator.BeatListener {
                     MessageFeed.Kind kind = kindForItem(o.pickedItem);
                     String msg;
                     if (o.pickedItem instanceof Weapon || o.pickedItem instanceof Armor) {
-                        msg = "Picked up " + o.pickedItem.getName() + " (" + o.pickedItem.getSummary()
+                        msg = "Picked up " + o.pickedItem.getLootLabel() + " (" + o.pickedItem.getSummary()
                                 + "). Press I to equip.";
                     } else {
-                        msg = "Picked up " + o.pickedItem.getName() + " (" + o.pickedItem.getSummary() + ").";
+                        msg = "Picked up " + o.pickedItem.getLootLabel() + " (" + o.pickedItem.getSummary() + ").";
                     }
                     feed.post(msg, kind, turn);
                 }
@@ -1504,7 +1504,7 @@ public final class GameController implements GameAnimator.BeatListener {
         }
         if (item instanceof ManaPotion) {
             ManaPotion potion = (ManaPotion) item;
-            return "Restores up to " + potion.getManaAmount() + " Mana, capped at Max Mana. "
+            return "Rarity: " + item.getRarity().getLabel() + ". Restores up to " + potion.getManaAmount() + " Mana, capped at Max Mana. "
                     + (p.getMana() >= p.getMaxMana() ? "Mana is full; this bottle will not be consumed."
                             : "Consumed only when Mana is restored.");
         }
@@ -1513,13 +1513,13 @@ public final class GameController implements GameAnimator.BeatListener {
             String hpNote = p.getHp() >= p.getMaxHp()
                     ? "Your HP is already full (" + p.getHp() + "/" + p.getMaxHp() + "); drinking now will not consume it."
                     : "Your HP is " + p.getHp() + "/" + p.getMaxHp() + ".";
-            return "Restores up to " + pot.getHealAmount() + " HP, capped at Max HP. Consumed on use. " + hpNote;
+            return "Rarity: " + item.getRarity().getLabel() + ". Restores up to " + pot.getHealAmount() + " HP, capped at Max HP. Consumed on use. " + hpNote;
         }
         if (item instanceof KeyItem) {
             KeyItem key = (KeyItem) item;
             return "Unlocks the " + key.getDoorName() + ". Face the locked door and press W to unlock it "
                     + "(consumed when unlocking). Inspecting in Inventory does not consume the key.";
         }
-        return item.getSummary();
+        return item instanceof KeyItem ? item.getSummary() : "Rarity: " + item.getRarity().getLabel() + ". " + item.getSummary();
     }
 }
