@@ -37,6 +37,7 @@ public class DungeonMap {
     private final ArrayList<Chest> chests;
     private final int traversableCellCount;
     private Merchant merchant;
+    private FusionTable fusionTable;
     private WardenArena wardenArena;
     private int floorNumber = 1;
     private int itemLevel = 1;
@@ -49,6 +50,31 @@ public class DungeonMap {
 
     public boolean isMerchantAt(int x, int y) {
         return merchant != null && merchant.getX() == x && merchant.getY() == y;
+    }
+
+    public FusionTable getFusionTable() { return fusionTable; }
+
+    void setFusionTable(FusionTable table) { fusionTable = table; }
+
+    public boolean isFusionTableAt(int x, int y) {
+        return fusionTable != null && fusionTable.x() == x && fusionTable.y() == y;
+    }
+
+    record StationTile(int x, int y) {}
+
+    StationTile pickStationTile(java.util.Random rng) {
+        boolean[][] entryWard = FloorValidator.reachable(this, java.util.Set.of());
+        List<StationTile> candidates = new ArrayList<>();
+        for (int y = 1; y < height - 1; y++) {
+            for (int x = 1; x < width - 1; x++) {
+                if (!entryWard[y][x] || isStairs(x, y) || getFloorItemAt(x, y) != null
+                        || getDoorAt(x, y) != null || getLivingEnemyAt(x, y) != null
+                        || isMerchantAt(x, y) || isFusionTableAt(x, y)
+                        || EnemyPathfinder.manhattan(x, y, startX, startY) < 3) continue;
+                candidates.add(new StationTile(x, y));
+            }
+        }
+        return candidates.isEmpty() ? null : candidates.get(rng.nextInt(candidates.size()));
     }
 
     public WardenArena getWardenArena() { return wardenArena; }
@@ -326,6 +352,7 @@ public class DungeonMap {
         copy.itemLevel = itemLevel;
         if (wardenArena != null) copy.wardenArena = new WardenArena();
         if (merchant != null) copy.merchant = merchant.copyFresh();
+        copy.fusionTable = fusionTable;
         return copy;
     }
 
@@ -733,6 +760,7 @@ public class DungeonMap {
             return chest.getDisplayName();
         }
         if (isMerchantAt(x, y)) return "Wandering Merchant [T] Trade";
+        if (isFusionTableAt(x, y)) return "Fusion Table [F] Fuse";
         Item item = getFloorItemAt(x, y);
         if (item != null) {
             return item.getLootLabel();

@@ -50,6 +50,9 @@ public class Renderer {
             case REWARD:
                 renderRewardViewport(game, viewport, sw, sh);
                 break;
+            case FUSION:
+                renderFusionViewport(game, viewport, sh);
+                break;
             case TRADE:
                 renderTradeViewport(game, viewport, sh);
                 break;
@@ -474,6 +477,20 @@ public class Renderer {
         }
     }
 
+    private void renderFusionViewport(Game game, char[][] buf, int height) {
+        Player player = game.getPlayer();
+        writeText(buf, 1, 2, "FUSION TABLE");
+        writeText(buf, 3, 2, "Two items of the same type and rarity yield one of the next rarity.");
+        int row = 5;
+        for (int index : FusionTable.candidates(player, null)) {
+            if (row >= height - 2) break;
+            Item item = player.getInventory().get(index);
+            writeText(buf, row++, 2, (index + 1) + ". " + item.getLootLabel() + " | " + item.getSummary());
+        }
+        if (row == 5) writeText(buf, row, 2, "No matching items available.");
+        writeText(buf, height - 1, 2, "FUSE <#> <#> to combine | F Leave");
+    }
+
     private void renderTradeViewport(Game game, char[][] buf, int height) {
         Merchant merchant = game.getMap().getMerchant();
         Player player = game.getPlayer();
@@ -610,6 +627,8 @@ public class Renderer {
                         sym = chest.isUnopened() ? 'C' : 'c';
                     } else if (map.isStairs(x, y)) {
                         sym = map.isStairsSealed() ? 'X' : '>';
+                    } else if (map.isFusionTableAt(x, y)) {
+                        sym = 'F';
                     } else if (map.isMerchantAt(x, y)) {
                         sym = '$';
                     } else if (map.isChargeWarning(x, y)) {

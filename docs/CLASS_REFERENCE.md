@@ -135,7 +135,7 @@ classDiagram
 | `RewardOverlayRenderer` / `RewardUiState` | class | วาดหน้ารางวัล 3 การ์ด, แอนิเมชันพลิกทีละใบ, สีหัวหีบ แดง/เขียว/ฟ้า และ Legendary red burst หลังเปิด |
 | `UiTheme` / `MessageFeed` | class | ฟอนต์ Pixelify Sans + ตัวเลข monospace หนา, พาเลตสี, toast 4 วินาที และ journal history |
 
-## 6. ชุดทดสอบอัตโนมัติ (`test/` — รันครบ 18 suites แบบ Fail-Fast ใน `Build.ps1 -VerifyAll`)
+## 6. ชุดทดสอบอัตโนมัติ (`test/` — รันครบ 19 suites แบบ Fail-Fast ใน `Build.ps1 -VerifyAll`)
 
 | ชุดตรวจ | หน้าที่หลัก |
 |---|---|
@@ -181,6 +181,10 @@ Game เก็บ offer ที่ออกจากหน้าหีบไว�
 ### พ่อค้าเร่
 
 `RunFloorFactory` สุ่มร้านหลังตรวจแผนที่ `Merchant` ถือราคา สต็อก และสถานะ Sold ส่วน `Player` ถือ Gold ของรอบ `Game` ตรวจระยะและภัยรอบตัวก่อนเปิดร้าน `MerchantRenderer` แสดงแท็บซื้อขายผ่านปุ่มและเมาส์
+
+### โต๊ะฟิวชั่น
+
+`FusionTable` สุ่มตำแหน่งและตรวจคู่ตามชนิดและ rarity พร้อมสร้างผลลัพธ์สำหรับตัวอย่าง `Player.fuseItems` แลกวัตถุดิบสองชิ้นกับผลลัพธ์หนึ่งชิ้น ส่วน `FusionRenderer` แสดงผลก่อนยืนยัน
 
 ### Warden
 

@@ -10,6 +10,7 @@ public enum OverlayMode {
     SKILLS,
     INVENTORY,
     TRADE,
+    FUSION,
     INVENTORY_CHOICE,
     MAP,
     JOURNAL,

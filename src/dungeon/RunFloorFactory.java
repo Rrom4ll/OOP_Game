@@ -33,6 +33,7 @@ public final class RunFloorFactory implements DungeonMapFactory {
         DungeonMap map = selected.createMap(layoutSeed, config).forRunFloor(plan, lootWeights);
         FloorValidator.requireValid(map, plan);
         map.setMerchant(Merchant.roll(map, lootWeights));
+        map.setFusionTable(FusionTable.roll(map));
         return map;
     }
 }

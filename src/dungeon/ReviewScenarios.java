@@ -56,6 +56,7 @@ public final class ReviewScenarios {
     public static final String MAP_MEDIUM = "map-medium";
     public static final String MAP_LARGE = "map-large";
     public static final String INVENTORY_CAPACITY="inventory-capacity";
+    public static final String FUSION_TABLE = "fusion-table";
     public static final String MERCHANT_STALL = "merchant-stall";
     public static final String WARDEN_ARENA = "warden-arena";
     public static final String TACTICAL_LOADOUT = "tactical-loadout";
@@ -113,6 +114,8 @@ public final class ReviewScenarios {
             ),
             new ScenarioDescriptor(TACTICAL_LOADOUT, "New Skills, Gear & Enemy Roles",
                     "Combat sandbox: six learned skills, four slots, all gear, Archer/Brute/Crawler/Mage. Select a learned skill in E and press 1-4 to assign its hotkey.", 7201L),
+            new ScenarioDescriptor(FUSION_TABLE, "Fusion Table",
+                    "Press F at the table. Try fusing pairs of swords, armor, or potions to the next rarity.", 7205L),
             new ScenarioDescriptor(MERCHANT_STALL, "Wandering Merchant",
                     "Press T to trade with a merchant directly ahead. Buy from fixed stock or sell spare items.", 7204L),
             new ScenarioDescriptor(WARDEN_ARENA, "Gate Warden - Floor 5",
@@ -155,6 +158,8 @@ public final class ReviewScenarios {
         }
         long seed = SeedCode.normalize(seedOverride != null ? seedOverride : desc.getDefaultSeed());
         switch (desc.getId()) {
+            case FUSION_TABLE:
+                return buildFusionTable(desc, seed);
             case MERCHANT_STALL:
                 return buildMerchantStall(desc, seed);
             case WARDEN_ARENA:
@@ -218,6 +223,29 @@ public final class ReviewScenarios {
                     p.addItem(new Bomb());
                     for(int n=0;n<3;n++) p.unlockSkillSlot();
                     for(Skill skill:SkillCatalog.getAll()) p.acquireOrUpgradeSkillFromChest(skill,RewardRarity.NORMAL,skill.getAttackBonus());
+                });
+    }
+
+    private static Game buildFusionTable(ScenarioDescriptor desc, long seed) {
+        String[] rows = {
+                "#############", "#...........#", "#...........#", "#...........#",
+                "#...........#", "#...........#", "#...........#", "#...........#", "#############"
+        };
+        DungeonMap map = DungeonMap.createScenarioMap(rows, 6, 6, Direction.NORTH,
+                11, 6, null, List.of(), List.of(), List.of());
+        map.setFusionTable(new FusionTable(6, 5));
+        return Game.createPlayableScenario(desc.getId(), desc.getTitle(), seed, null, map, false,
+                map.getStartX(), map.getStartY(), map.getStartDirection(), RewardConfig.DEFAULT,
+                RiskRewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY, EnemyAiConfig.DEFAULT, game -> {
+                    Player player = game.getPlayer();
+                    player.addItem(EquipmentCatalog.IRON_SWORD.createItem(RewardRarity.NORMAL, 1));
+                    player.addItem(EquipmentCatalog.IRON_SWORD.createItem(RewardRarity.NORMAL, 3));
+                    player.addItem(EquipmentCatalog.IRON_SWORD.createItem(RewardRarity.RARE, 2));
+                    for (int i = 0; i < 2; i++) {
+                        player.addItem(EquipmentCatalog.LEATHER_ARMOR.createItem(RewardRarity.RARE));
+                        player.addItem(new Potion(RewardRarity.NORMAL));
+                        player.addItem(new ManaPotion(RewardRarity.EPIC));
+                    }
                 });
     }
 

@@ -1,0 +1,175 @@
+package dungeon;
+
+import dungeon.swing.GameController;
+import dungeon.swing.GamePanel;
+import dungeon.swing.OverlayMode;
+
+import javax.imageio.ImageIO;
+import javax.swing.SwingUtilities;
+import java.awt.image.BufferedImage;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Function;
+
+public final class FusionVerification {
+    private static int checks;
+
+    public static void main(String[] args) throws Exception {
+        placement();
+        recipes();
+        coreFlow();
+        swing(Path.of(args[0]));
+        System.out.println("FusionVerification: " + checks + " checks passed.");
+    }
+
+    private static void placement() {
+        RunFloorFactory factory = new RunFloorFactory(new ProceduralDungeonGenerator());
+        int tables = 0;
+        int both = 0;
+        for (long seed = 0; seed < 180; seed++) {
+            DungeonMap floor = factory.createFloor(seed, 4, RewardConfig.DEFAULT);
+            FusionTable table = floor.getFusionTable();
+            DungeonMap replay = factory.createFloor(seed, 4, RewardConfig.DEFAULT);
+            check(java.util.Objects.equals(table, replay.getFusionTable()), "Table spawn and location replay with the seed");
+            if (table == null) continue;
+            tables++;
+            int x = table.x(), y = table.y();
+            check(FloorValidator.reachable(floor, Set.of())[y][x], "Table can be reached before locks");
+            check(!floor.isWall(x, y) && !floor.isStairs(x, y) && floor.getDoorAt(x, y) == null
+                    && floor.getChestAt(x, y) == null && floor.getFloorItemAt(x, y) == null
+                    && floor.getLivingEnemyAt(x, y) == null && !floor.isMerchantAt(x, y),
+                    "Table is passable and has its own tile");
+            if (floor.getMerchant() != null) both++;
+        }
+        check(tables > 32 && tables < 76 && both > 5, "Table rate is near 30% and independent of merchant presence");
+        check(factory.createFloor(31, 5, RewardConfig.DEFAULT).getFusionTable() == null, "Boss floor has no table");
+    }
+
+    private static void recipes() {
+        List<Function<RewardRarity, Item>> types = List.of(
+                rarity -> EquipmentCatalog.SPEAR.createItem(rarity, 2),
+                rarity -> EquipmentCatalog.PLATE.createItem(rarity, 2),
+                Potion::new, ManaPotion::new, Bomb::new, Antidote::new);
+        for (var type : types) {
+            for (RewardRarity rarity : RewardRarity.values()) {
+                Player player = new Player(1, 1, Direction.NORTH);
+                Item first = type.apply(rarity);
+                Item second = type.apply(rarity);
+                player.addItem(first);
+                player.addItem(second);
+                Item preview = FusionTable.preview(player, first, second);
+                if (rarity.isLegendary()) {
+                    check(preview == null && player.fuseItems(first, second) == null
+                            && player.getInventory().size() == 2, "Legendary is the cap");
+                    continue;
+                }
+                check(preview != null && preview.getRarity().ordinal() == rarity.ordinal() + 1
+                        && preview.getArtId().equals(first.getArtId()), "Each recipe upgrades the same item by one tier");
+                check(player.getInventory().size() == 2, "Preview never spends ingredients");
+                Item result = player.fuseItems(first, second);
+                check(player.getInventory().equals(List.of(result)) && result.getSummary().equals(preview.getSummary()),
+                        "Commit exchanges exactly two inputs for the previewed output");
+                check(player.fuseItems(first, second) == null && player.getInventory().size() == 1,
+                        "Consumed references cannot be reused");
+            }
+        }
+
+        Player player = new Player(1, 1, Direction.NORTH);
+        Weapon low = (Weapon) EquipmentCatalog.IRON_SWORD.createItem(RewardRarity.NORMAL, 1);
+        Weapon high = (Weapon) EquipmentCatalog.IRON_SWORD.createItem(RewardRarity.NORMAL, 4);
+        Item different = EquipmentCatalog.DAGGER.createItem(RewardRarity.NORMAL);
+        player.addItem(low);
+        player.addItem(high);
+        player.addItem(different);
+        player.equipWeapon(low);
+        check(player.fuseItems(low, high) == null, "Equipped gear is protected");
+        player.equipWeapon(null);
+        check(player.fuseItems(low, different) == null && player.fuseItems(high, high) == null, "Different types and same instance are rejected");
+        Weapon upgraded = (Weapon) player.fuseItems(low, high);
+        check(upgraded.getItemLevel() == 4 && upgraded.getAttackBonus() == 10, "Equipment preserves the higher item level");
+        Item key = new KeyItem("Copper Key", 'k', "copper", "Copper Door");
+        Item anotherKey = new KeyItem("Copper Key", 'k', "copper", "Copper Door");
+        player.addItem(key);
+        player.addItem(anotherKey);
+        check(player.fuseItems(key, anotherKey) == null && player.getInventory().contains(key), "Keys are excluded");
+    }
+
+    private static void coreFlow() {
+        Game game = trial();
+        Player player = game.getPlayer();
+        int count = player.getInventory().size(), gold = player.getGold();
+        game.handleCommand("FUSE 1 2");
+        check(player.getInventory().size() == count, "Cannot fuse outside the table");
+        game.handleCommand("F");
+        check(game.getMode() == GameMode.FUSION, "F opens the table when facing it");
+        game.handleCommand("FUSE 1 3");
+        check(player.getInventory().size() == count, "Different rarity cannot combine");
+        game.handleCommand("FUSE 1 2");
+        check(player.getInventory().size() == count - 1 && player.getInventory().getFirst().getRarity() == RewardRarity.RARE,
+                "Matching swords yield one Rare sword");
+        game.handleCommand("FUSE 1 2");
+        check(player.getInventory().size() == count - 2 && player.getInventory().getFirst().getRarity() == RewardRarity.EPIC,
+                "Two Rare swords yield one Epic sword");
+        game.handleCommand("0");
+        check(player.getGold() == gold && game.getWorldTurn() == 0 && game.getMode() == GameMode.EXPLORE,
+                "Fusion costs neither Gold nor a turn");
+        game.handleCommand("D");
+        game.handleCommand("F");
+        check(game.getMode() == GameMode.EXPLORE, "Table has to be underfoot or directly ahead");
+        game.reset();
+        check(game.getPlayer().getInventory().size() == count && game.getMap().getFusionTable() != null,
+                "Trial resets original ingredients and the table");
+    }
+
+    private static void swing(Path out) throws Exception {
+        Files.createDirectories(out);
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                Game game = trial();
+                GameController controller = new GameController(game);
+                GamePanel panel = new GamePanel(controller);
+                save(panel, out.resolve("table.png"));
+                controller.dispatchKey("F");
+                check(controller.getOverlay() == OverlayMode.FUSION, "F opens the Swing fusion screen");
+                int count = game.getPlayer().getInventory().size();
+                controller.dispatchKey("ENTER");
+                check(controller.getFusionFirst() != null && controller.getFusionPreview().getRarity() == RewardRarity.RARE
+                        && game.getPlayer().getInventory().size() == count, "Selecting first item previews before spending");
+                save(panel, out.resolve("preview.png"));
+                controller.dispatchKey("LEFT");
+                check(controller.getFusionFirst() == null && game.getPlayer().getInventory().size() == count,
+                        "Changing the first item is free");
+                controller.dispatchKey("ENTER");
+                controller.dispatchKey("ENTER");
+                check(game.getPlayer().getInventory().size() == count - 1 && controller.getFusionFirst() == null,
+                        "Confirm fuses one pair and clears its selection");
+                controller.dispatchKey("ESCAPE");
+                check(controller.getOverlay() == OverlayMode.NONE && game.getMode() == GameMode.EXPLORE,
+                        "Esc leaves the workbench");
+                controller.closeAudio();
+            } catch (Exception ex) {
+                throw new AssertionError("Could not render the fusion table", ex);
+            }
+        });
+    }
+
+    private static void save(GamePanel panel, Path file) throws Exception {
+        panel.setSize(1024, 720);
+        BufferedImage image = new BufferedImage(1024, 720, BufferedImage.TYPE_INT_RGB);
+        var graphics = image.createGraphics();
+        panel.paint(graphics);
+        graphics.dispose();
+        ImageIO.write(image, "png", file.toFile());
+    }
+
+    private static Game trial() {
+        return ReviewScenarios.createScenario(ReviewScenarios.FUSION_TABLE);
+    }
+
+    private static void check(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+        checks++;
+    }
+}

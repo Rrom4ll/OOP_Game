@@ -1,0 +1,120 @@
+package dungeon.swing;
+
+import dungeon.Armor;
+import dungeon.Item;
+import dungeon.Weapon;
+
+import java.awt.Graphics2D;
+import java.awt.Point;
+import java.awt.Rectangle;
+import java.util.List;
+
+/** Shows matching inputs and previews the result before committing a fusion. */
+final class FusionRenderer {
+    void paint(Graphics2D g, int width, int height, GameController controller, Point hover,
+               List<OverlayRenderer.HitRegion> hits) {
+        int w = Math.min(930, width - 48);
+        int h = Math.min(560, height - 104);
+        if (w < 400 || h < 325) return;
+        Rectangle card = new Rectangle((width - w) / 2, (height - h) / 2, w, h);
+        UiTheme.drawRetroFrame(g, card, UiTheme.BG_CARD, UiTheme.ACCENT_CYAN);
+        g.setFont(UiTheme.FONT_PIXEL_TITLE);
+        g.setColor(UiTheme.TEXT_PRIMARY);
+        UiTheme.drawText(g, "Fusion Table", card.x + 22, card.y + 40);
+        button(g, new Rectangle(card.x + w - 146, card.y + 18, 124, 33), "[Esc] Leave", hover,
+                controller::closeOverlay, hits);
+        g.setFont(UiTheme.FONT_PIXEL_BODY);
+        g.setColor(UiTheme.TEXT_SECONDARY);
+        UiTheme.drawText(g, "Combine 2 matching items to raise rarity by 1 tier.", card.x + 22, card.y + 73);
+
+        List<Item> inventory = controller.getGame().getPlayer().getInventory();
+        List<Integer> rows = controller.getFusionItemIndices();
+        int selected = controller.getFusionSelection();
+        Item first = controller.getFusionFirst();
+        Item preview = controller.getFusionPreview();
+
+        int paneWidth = (w - 58) / 2;
+        Rectangle list = new Rectangle(card.x + 22, card.y + 96, paneWidth, h - 190);
+        Rectangle result = new Rectangle(list.x + list.width + 14, list.y, paneWidth, list.height);
+        UiTheme.drawBox(g, list, UiTheme.BG_PANE, UiTheme.BORDER_SUBTLE);
+        UiTheme.drawBox(g, result, UiTheme.BG_PANE, UiTheme.BORDER_SUBTLE);
+        g.setFont(UiTheme.FONT_PIXEL_BODY_BOLD);
+        g.setColor(UiTheme.TEXT_PRIMARY);
+        UiTheme.drawText(g, first == null ? "Choose first item" : "Choose matching item", list.x + 13, list.y + 26);
+        if (rows.isEmpty()) {
+            g.setFont(UiTheme.FONT_PIXEL_SMALL);
+            g.setColor(UiTheme.TEXT_MUTED);
+            UiTheme.drawText(g, "No matching items available.", list.x + 13, list.y + 55);
+        } else {
+            int rowHeight = 44;
+            int visible = Math.max(1, (list.height - 47) / rowHeight);
+            int start = Math.max(0, Math.min(selected - visible / 2, rows.size() - visible));
+            for (int i = start; i < Math.min(rows.size(), start + visible); i++) {
+                Rectangle row = new Rectangle(list.x + 8, list.y + 35 + (i - start) * rowHeight,
+                        list.width - 16, rowHeight - 4);
+                UiTheme.drawBox(g, row, i == selected ? UiTheme.BG_BUTTON_ACTIVE : UiTheme.BG_BUTTON,
+                        i == selected ? UiTheme.ACCENT_CYAN : UiTheme.BORDER_SUBTLE);
+                Item item = inventory.get(rows.get(i));
+                OverlayRenderer.paintItemName(g, item, new Rectangle(row.x + 8, row.y + 2, row.width - 16, 20),
+                        UiTheme.FONT_PIXEL_BODY);
+                g.setFont(UiTheme.FONT_PIXEL_SMALL);
+                g.setColor(UiTheme.TEXT_SECONDARY);
+                UiTheme.drawText(g, itemTier(item), row.x + 8, row.y + 34);
+                int index = i;
+                hits.add(new OverlayRenderer.HitRegion(row, () -> controller.selectFusionRow(index), null));
+            }
+        }
+
+        g.setFont(UiTheme.FONT_PIXEL_BODY_BOLD);
+        g.setColor(UiTheme.TEXT_PRIMARY);
+        UiTheme.drawText(g, "Result", result.x + 14, result.y + 26);
+        g.setFont(UiTheme.FONT_PIXEL_SMALL);
+        if (first == null) {
+            g.setColor(UiTheme.TEXT_MUTED);
+            UiTheme.drawText(g, "Select a pair to preview its result.", result.x + 14, result.y + 56);
+        } else {
+            g.setColor(UiTheme.TEXT_SECONDARY);
+            UiTheme.drawText(g, "First: " + first.getName() + " (" + itemTier(first) + ")", result.x + 14, result.y + 51);
+            if (preview != null) {
+                OverlayRenderer.paintItemName(g, preview,
+                        new Rectangle(result.x + 14, result.y + 65, result.width - 28, 29), UiTheme.FONT_PIXEL_LARGE);
+                g.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
+                g.setColor(RewardOverlayRenderer.rarityBorderColor(preview.getRarity()));
+                UiTheme.drawText(g, itemTier(preview), result.x + 14, result.y + 110);
+                g.setFont(UiTheme.FONT_PIXEL_BODY);
+                g.setColor(UiTheme.TEXT_SECONDARY);
+                int y = result.y + 134;
+                for (String line : UiTheme.wrapText(preview.getSummary(), g.getFontMetrics(), result.width - 28)) {
+                    UiTheme.drawText(g, line, result.x + 14, y);
+                    y += 20;
+                }
+                int artHeight = result.y + result.height - y - 9;
+                if (artHeight > 34) ItemArtPainter.paint(g, preview.getArtId(),
+                        new Rectangle(result.x + 22, y, result.width - 44, artHeight));
+            }
+        }
+
+        int foot = list.y + list.height + 12;
+        if (first != null) button(g, new Rectangle(list.x, foot, list.width, 34),
+                "[Left] Change first item", hover, controller::clearFusionFirst, hits);
+        if (!rows.isEmpty()) button(g, new Rectangle(result.x, foot, result.width, 34),
+                first == null ? "[Enter] Select first" : "[Enter] Fuse 2 into 1", hover,
+                controller::confirmFusionSelection, hits);
+        g.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
+        g.setColor(UiTheme.ACCENT_CYAN);
+        UiTheme.drawText(g, controller.getLastFusionFeedback(), card.x + 22, card.y + h - 18);
+    }
+
+    private static String itemTier(Item item) {
+        if (item instanceof Weapon weapon) return item.getRarity().getLabel() + " | iLv " + weapon.getItemLevel();
+        if (item instanceof Armor armor) return item.getRarity().getLabel() + " | iLv " + armor.getItemLevel();
+        return item.getRarity().getLabel();
+    }
+
+    private void button(Graphics2D g, Rectangle bounds, String label, Point hover, Runnable action,
+                        List<OverlayRenderer.HitRegion> hits) {
+        UiTheme.drawFlatButton(g, bounds, label, hover != null && bounds.contains(hover), false,
+                UiTheme.ACCENT_CYAN, UiTheme.FONT_PIXEL_SMALL_BOLD);
+        hits.add(new OverlayRenderer.HitRegion(bounds, action, null));
+    }
+}

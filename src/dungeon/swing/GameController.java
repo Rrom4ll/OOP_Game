@@ -62,6 +62,9 @@ public final class GameController implements GameAnimator.BeatListener {
     private int inventoryChoiceIndex;
     private boolean merchantSelling;
     private int merchantSelection;
+    private Item fusionFirst;
+    private int fusionSelection;
+    private String lastFusionFeedback = "";
     private String lastMerchantFeedback = "";
     private dungeon.InventoryDecision shownInventoryDecision;
     private int pauseSelectionIndex = 0;
@@ -262,6 +265,7 @@ public final class GameController implements GameAnimator.BeatListener {
         }
 
         if (overlay == OverlayMode.TRADE) return handleMerchantKey(keyId);
+        if (overlay == OverlayMode.FUSION) return handleFusionKey(keyId);
         if(overlay==OverlayMode.INVENTORY_CHOICE) return handleInventoryChoiceKey(keyId);
 
         if ("E".equals(keyId) && !isEndMode() && !isMandatoryRewardActive() && !isMandatoryRiskPromptActive()) {
@@ -322,6 +326,66 @@ public final class GameController implements GameAnimator.BeatListener {
             default:
                 return handleExploreKey(keyId);
         }
+    }
+
+    private boolean handleFusionKey(String key) {
+        switch (key) {
+            case "F", "ESCAPE", "0" -> closeOverlay();
+            case "LEFT" -> clearFusionFirst();
+            case "UP" -> selectFusionRow(fusionSelection - 1);
+            case "DOWN" -> selectFusionRow(fusionSelection + 1);
+            case "ENTER", "SPACE" -> confirmFusionSelection();
+            default -> { return false; }
+        }
+        return true;
+    }
+
+    public List<Integer> getFusionItemIndices() {
+        return dungeon.FusionTable.candidates(game.getPlayer(), fusionFirst);
+    }
+
+    public Item getFusionFirst() { return fusionFirst; }
+    public int getFusionSelection() { return fusionSelection; }
+    public String getLastFusionFeedback() { return lastFusionFeedback; }
+
+    public Item getFusionPreview() {
+        List<Integer> rows = getFusionItemIndices();
+        if (fusionFirst == null || fusionSelection >= rows.size()) return null;
+        Player player = game.getPlayer();
+        return dungeon.FusionTable.preview(player, fusionFirst, player.getInventory().get(rows.get(fusionSelection)));
+    }
+
+    public void selectFusionRow(int selection) {
+        if (overlay == OverlayMode.FUSION) {
+            fusionSelection = Math.max(0, Math.min(selection, getFusionItemIndices().size() - 1));
+        }
+    }
+
+    public void clearFusionFirst() {
+        if (overlay != OverlayMode.FUSION) return;
+        fusionFirst = null;
+        fusionSelection = 0;
+        lastFusionFeedback = "";
+    }
+
+    public void confirmFusionSelection() {
+        if (overlay != OverlayMode.FUSION || game.getMode() != GameMode.FUSION || animator.isInputLocked()) return;
+        List<Integer> rows = getFusionItemIndices();
+        if (fusionSelection >= rows.size()) return;
+        Player player = game.getPlayer();
+        int selected = rows.get(fusionSelection);
+        if (fusionFirst == null) {
+            fusionFirst = player.getInventory().get(selected);
+            fusionSelection = 0;
+            lastFusionFeedback = "";
+        } else {
+            Item first = fusionFirst;
+            int firstIndex = player.getInventory().indexOf(first);
+            ActionOutcome outcome = executeCoreAction("FUSE " + (firstIndex + 1) + " " + (selected + 1));
+            if (!player.getInventory().contains(first)) clearFusionFirst();
+            lastFusionFeedback = outcome.lastCoreMessage;
+        }
+        sound.play(Cue.UI_CLICK);
     }
 
     private boolean handleMerchantKey(String key) {
@@ -509,6 +573,9 @@ public final class GameController implements GameAnimator.BeatListener {
     private boolean handleExploreKey(String keyId) {
         if(keyId.matches("[1-4]")) return activateSkillSlot(Integer.parseInt(keyId)-1);
         switch (keyId) {
+            case "F":
+                executeCoreAction("F");
+                return true;
             case "T":
                 executeCoreAction("T");
                 return true;
@@ -820,7 +887,8 @@ public final class GameController implements GameAnimator.BeatListener {
                 || overlay == OverlayMode.RISK_CONFIRM) {
             return;
         }
-        if (game.getMode() == GameMode.INVENTORY || game.getMode() == GameMode.MAP || game.getMode() == GameMode.TRADE) {
+        if (game.getMode() == GameMode.INVENTORY || game.getMode() == GameMode.MAP || game.getMode() == GameMode.TRADE
+                || game.getMode() == GameMode.FUSION) {
             executeCoreAction("0");
         }
         overlay = OverlayMode.NONE;
@@ -828,7 +896,8 @@ public final class GameController implements GameAnimator.BeatListener {
     }
 
     private void ensureCoreExploreBeforeSwitching() {
-        if (game.getMode() == GameMode.INVENTORY || game.getMode() == GameMode.MAP || game.getMode() == GameMode.TRADE) {
+        if (game.getMode() == GameMode.INVENTORY || game.getMode() == GameMode.MAP || game.getMode() == GameMode.TRADE
+                || game.getMode() == GameMode.FUSION) {
             ActionOutcome.execute(game, "0");
         }
     }
@@ -1353,6 +1422,17 @@ public final class GameController implements GameAnimator.BeatListener {
             overlay = OverlayMode.NONE;
             lastRiskFeedback = "";
         }
+        if (game.getMode() == GameMode.FUSION) {
+            if (overlay != OverlayMode.FUSION) {
+                overlay = OverlayMode.FUSION;
+                clearFusionFirst();
+                sound.play(Cue.UI_INVENTORY);
+            }
+            return;
+        } else if (overlay == OverlayMode.FUSION) {
+            clearFusionFirst();
+            overlay = OverlayMode.NONE;
+        }
         if (game.getMode() == GameMode.TRADE) {
             if (overlay != OverlayMode.TRADE) {
                 merchantSelling = false;
@@ -1461,6 +1541,11 @@ public final class GameController implements GameAnimator.BeatListener {
                     "[W] Step through",
                     UiTheme.TEXT_SECONDARY
             );
+        }
+
+        if (game.isFusionTableInReach()) {
+            return new ContextHint("Fusion Table",
+                    game.isInClosePursuitOrAdjacentThreat() ? "Threat nearby" : "[F] Fuse", UiTheme.ACCENT_CYAN);
         }
 
         if (game.isMerchantInReach()) {

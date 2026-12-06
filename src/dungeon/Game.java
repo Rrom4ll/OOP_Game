@@ -702,6 +702,9 @@ public class Game {
             case REWARD:
                 handleRewardCommand(cmd);
                 break;
+            case FUSION:
+                handleFusionCommand(cmd);
+                break;
             case TRADE:
                 handleTradeCommand(cmd);
                 break;
@@ -1101,6 +1104,51 @@ public class Game {
         }
     }
 
+    public boolean isFusionTableInReach() {
+        int x = player.getX();
+        int y = player.getY();
+        return map.isFusionTableAt(x, y)
+                || map.isFusionTableAt(x + player.getDirection().getDx(), y + player.getDirection().getDy());
+    }
+
+    private void openFusionTable() {
+        if (!isFusionTableInReach()) {
+            addLog("Face the Fusion Table to use it.");
+        } else if (isInClosePursuitOrAdjacentThreat()) {
+            addLog("Cannot fuse while threatened.");
+        } else {
+            mode = GameMode.FUSION;
+            addLog("Fusion Table. Combine two matching items to upgrade their rarity.");
+        }
+    }
+
+    private void handleFusionCommand(String cmd) {
+        if ("Q".equals(cmd)) {
+            running = false;
+            return;
+        }
+        if ("F".equals(cmd) || "0".equals(cmd) || "ESCAPE".equals(cmd) || !isFusionTableInReach()) {
+            mode = GameMode.EXPLORE;
+            addLog("Left the Fusion Table.");
+            return;
+        }
+        String[] parts = cmd.split("\\s+");
+        if (parts.length == 3 && "FUSE".equals(parts[0])) {
+            List<Item> inventory = player.getInventory();
+            try {
+                Item first = inventory.get(Integer.parseInt(parts[1]) - 1);
+                Item second = inventory.get(Integer.parseInt(parts[2]) - 1);
+                Item result = player.fuseItems(first, second);
+                addLog(result == null ? "Choose two matching unequipped items below Legendary."
+                        : "Fused two " + first.getLootLabel() + " into " + result.getLootLabel() + ".");
+                return;
+            } catch (NumberFormatException | IndexOutOfBoundsException ignored) {
+                // Fall through to usage guidance.
+            }
+        }
+        addLog("Use FUSE with two inventory numbers, or F to leave.");
+    }
+
     private Enemy.Reward claimDefeatReward(Enemy enemy) {
         if (!enemy.isRewardGranted()) {
             int gold = map.getWarden() == enemy ? 15 : enemy.isElite() ? 10 : 4;
@@ -1137,6 +1185,9 @@ public class Game {
             }
         }
         switch (cmd) {
+            case "F":
+                openFusionTable();
+                break;
             case "T":
                 openMerchant();
                 break;

@@ -161,6 +161,7 @@ public final class GamePanel extends JPanel {
         bindLetterKey(im, am, KeyEvent.VK_D, "D");
         bindLetterKey(im, am, KeyEvent.VK_E, "E");
         bindLetterKey(im, am, KeyEvent.VK_T, "T");
+        bindLetterKey(im, am, KeyEvent.VK_F, "F");
         bindLetterKey(im, am, KeyEvent.VK_I, "I");
         bindLetterKey(im, am, KeyEvent.VK_M, "M");
         bindLetterKey(im, am, KeyEvent.VK_R, "R");
@@ -262,6 +263,9 @@ public final class GamePanel extends JPanel {
                 } else if (ov == OverlayMode.INVENTORY) {
                     controller.moveInventorySelection(rot > 0 ? 1 : -1);
                     repaint();
+                } else if (ov == OverlayMode.FUSION) {
+                    controller.selectFusionRow(controller.getFusionSelection() + (rot > 0 ? 1 : -1));
+                    repaint();
                 } else if (ov == OverlayMode.TRADE) {
                     controller.selectMerchantRow(controller.getMerchantSelection() + (rot > 0 ? 1 : -1));
                     repaint();
@@ -356,6 +360,7 @@ public final class GamePanel extends JPanel {
                         && activeOverlay != OverlayMode.GAME_OVER
                         && activeOverlay != OverlayMode.REWARD
                         && activeOverlay != OverlayMode.TRADE
+                        && activeOverlay != OverlayMode.FUSION
                         && activeOverlay != OverlayMode.RISK_CONFIRM);
                 paintTopBar(g2, w, topLinksActive);
             } else {

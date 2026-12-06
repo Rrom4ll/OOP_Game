@@ -101,6 +101,14 @@ public class Player {
         inventoryCapacity[category.ordinal()] = (int)Math.min(Integer.MAX_VALUE,(long)getInventoryCapacity(category)+amount);
     }
     public boolean canAddItem(Item item) { return item!=null && !inventory.contains(item) && InventoryPolicy.canAdd(this,item); }
+    Item fuseItems(Item first, Item second) {
+        Item result = FusionTable.preview(this, first, second);
+        if (result == null) return null;
+        inventory.set(inventory.indexOf(first), result);
+        inventory.remove(second);
+        return result;
+    }
+
     boolean replaceItem(Item outgoing, Item incoming) {
         if (incoming == null || inventory.contains(incoming) || outgoing instanceof KeyItem
                 || outgoing == equippedWeapon || outgoing == equippedArmor

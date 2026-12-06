@@ -7,7 +7,7 @@ ReviewScenarios.vbs opens separate test scenarios. Select:
 for six learned skills, four slots, all gear and the new enemy roles.
 This scenario supplies test resources; normal Play starts with one skill slot.
 
-Controls: W move/attack/open; A/D turn; E skills; I inventory; M map; F3 log; T trade;
+Controls: W move/attack/open; A/D turn; E skills; I inventory; M map; F3 log; T trade; F fuse;
 Esc close/pause; R restart after death; Q quit. No Enter for moving, no S retreat.
 In E select a learned skill and press or click an unlocked slot [1-4] to assign it.
 Cards: reveal 1/2/3 one at a time, select one after all revealed, Enter to claim.
@@ -28,6 +28,7 @@ Opened offers are stored once. Normal remains common; no default Rare guarantee.
 Optional flags through Play.cmd:
   --seed K7MP4X9R
   --map-size small|medium|large
+  --scenario fusion-table
   --scenario merchant-stall
   --scenario tactical-loadout
   --list-scenarios

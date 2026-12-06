@@ -86,6 +86,9 @@ public final class OverlayRenderer {
             case INVENTORY_CHOICE:
                 new InventoryChoiceRenderer().paint(g2,width,height,controller,hoverPoint,hitRegions);
                 break;
+            case FUSION:
+                new FusionRenderer().paint(g2, width, height, controller, hoverPoint, hitRegions);
+                break;
             case TRADE:
                 new MerchantRenderer().paint(g2, width, height, controller, hoverPoint, hitRegions);
                 break;
@@ -226,6 +229,14 @@ public final class OverlayRenderer {
                     }
                 }
 
+                if (map.isFusionTableAt(x, y)) {
+                    int r = Math.max(2, cellSize / 4);
+                    int centerX = cx + cellSize / 2;
+                    int centerY = cy + cellSize / 2;
+                    g2.setColor(UiTheme.ACCENT_CYAN);
+                    g2.drawPolygon(new int[] {centerX, centerX + r, centerX, centerX - r},
+                            new int[] {centerY - r, centerY, centerY + r, centerY}, 4);
+                }
                 if (map.isMerchantAt(x, y)) {
                     g2.setColor(UiTheme.ACCENT_GOLD);
                     int marker = Math.max(2, cellSize / 2);

@@ -196,6 +196,9 @@ final class ScenePalette {
             case "sword_item":
                 base = swordBaseColor(mask);
                 break;
+            case "fusion":
+                base = mask == 'G' ? 0x5AE5DB : mask == 'E' ? 0xD5FEFF : 0x8295AD;
+                break;
             case "merchant":
                 base = mask == 'G' ? 0xF2BF65 : mask == 'E' ? 0xE8F2FF : 0xA19AB1;
                 break;

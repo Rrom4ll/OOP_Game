@@ -5,7 +5,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
-import java.util.Set;
 
 /** A floor-local merchant with fixed offers and one sale per stock slot. */
 public final class Merchant {
@@ -40,19 +39,8 @@ public final class Merchant {
         Random rng = new Random(ProceduralDungeonGenerator.mix64(map.getSeed() ^ 0x1755B71A8L));
         if (rng.nextInt(100) >= SPAWN_CHANCE) return null;
 
-        boolean[][] entryWard = FloorValidator.reachable(map, Set.of());
-        List<int[]> candidates = new ArrayList<>();
-        for (int y = 1; y < map.getHeight() - 1; y++) {
-            for (int x = 1; x < map.getWidth() - 1; x++) {
-                if (!entryWard[y][x] || map.isStairs(x, y) || map.getFloorItemAt(x, y) != null
-                        || map.getDoorAt(x, y) != null || map.getLivingEnemyAt(x, y) != null
-                        || EnemyPathfinder.manhattan(x, y, map.getStartX(), map.getStartY()) < 3) continue;
-                candidates.add(new int[] {x, y});
-            }
-        }
-        if (candidates.isEmpty()) return null;
-        int[] tile = candidates.get(rng.nextInt(candidates.size()));
-        return new Merchant(tile[0], tile[1], rollStock(map.getItemLevel(), weights, rng));
+        DungeonMap.StationTile tile = map.pickStationTile(rng);
+        return tile == null ? null : new Merchant(tile.x(), tile.y(), rollStock(map.getItemLevel(), weights, rng));
     }
 
     static List<Item> rollStock(int itemLevel, Map<RewardRarity, Integer> weights, Random rng) {

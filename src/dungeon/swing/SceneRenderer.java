@@ -945,6 +945,11 @@ public final class SceneRenderer {
             addChestSprite(chest, p.chestBurst, camX, camY, camDx, camDy, projCols, p.timeSeconds);
         }
 
+        var table = map.getFusionTable();
+        if (table != null) {
+            addScenerySprite(table.x(), table.y(), AsciiArt.FUSION_TABLE, "fusion",
+                    camX, camY, camDx, camDy, projCols, p.timeSeconds);
+        }
         var merchant = map.getMerchant();
         if (merchant != null) {
             addScenerySprite(merchant.getX(), merchant.getY(), AsciiArt.MERCHANT_STALL, "merchant",
