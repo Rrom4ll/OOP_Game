@@ -37,6 +37,7 @@ public record EnemyTurnEvent(
         LOST_TARGET,
         WARDEN_WARN,
         WARDEN_CRASH,
+        WARDEN_BRAKE,
         WARDEN_PILLAR
     }
 }

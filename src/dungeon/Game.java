@@ -629,12 +629,14 @@ public class Game {
                 case WARDEN_WARN:
                     addLog("Gate Warden marks its charge lane. Three turns to move!");
                     break;
-                case WARDEN_CRASH, WARDEN_PILLAR:
-                    addLog(ev.kind() == EnemyTurnEvent.Kind.WARDEN_PILLAR
-                            ? "The pillar shatters. The Warden is open to attack!"
-                            : ev.intentAfter() == EnemyIntent.WINDUP
-                                    ? "Gate Warden hits the wall and marks a return charge!"
-                                    : "Gate Warden hits the wall and is open to attack!");
+                case WARDEN_CRASH, WARDEN_BRAKE, WARDEN_PILLAR:
+                    String chargeEnd = switch (ev.kind()) {
+                        case WARDEN_PILLAR -> "The pillar shatters.";
+                        case WARDEN_CRASH -> "Gate Warden hits the wall.";
+                        default -> "Gate Warden skids to a stop.";
+                    };
+                    addLog(chargeEnd + (ev.intentAfter() == EnemyIntent.WINDUP
+                            ? " Return charge in 3 turns!" : " The Warden is open to attack!"));
                     if (ev.hitPlayer()) addLog("The charge hits you for " + ev.damageToPlayer() + " damage.");
                     break;
                 case LOST_TARGET:

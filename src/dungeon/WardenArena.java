@@ -12,7 +12,9 @@ public final class WardenArena {
     private static final int WIDTH = 17;
     private static final int HEIGHT = 13;
     private static final int WARNING_TURNS = 3;
-    private static final int RECOVERY_TURNS = 4;
+    private static final int CHARGE_RANGE = 5;
+    private static final int RETURN_RANGE = 3;
+    private static final int RECOVERY_TURNS = 6;
 
     private record Cell(int x, int y) {
         Cell step(Direction direction) {
@@ -26,6 +28,7 @@ public final class WardenArena {
     private Direction chargeDirection;
     private Cell chargeStart;
     private Cell chargeEnd;
+    private Cell chargeObstacle;
     private int warningTurns;
     private int recoveryTurns;
     private int sceneRevision;
@@ -106,7 +109,7 @@ public final class WardenArena {
         int fromX = boss.getX();
         int fromY = boss.getY();
         Direction aim = aimAt(boss, player);
-        if (aim != null) {
+        if (aim != null && context.distanceToPlayer(boss) <= CHARGE_RANGE) {
             warn(boss, map, aim, false);
             return event(boss, player, EnemyTurnEvent.Kind.WARDEN_WARN, fromX, fromY, 0);
         }
@@ -130,13 +133,17 @@ public final class WardenArena {
 
     private void warn(Enemy boss, DungeonMap map, Direction direction, boolean followUp) {
         chargeStart = new Cell(boss.getX(), boss.getY());
-        Cell end = chargeStart;
-        Cell next = end.step(direction);
-        while (!map.isWall(next.x, next.y)) {
-            end = next;
-            next = end.step(direction);
+        chargeEnd = chargeStart;
+        chargeObstacle = null;
+        int range = followUp ? RETURN_RANGE : CHARGE_RANGE;
+        for (int step = 0; step < range; step++) {
+            Cell next = chargeEnd.step(direction);
+            if (map.isWall(next.x, next.y)) {
+                chargeObstacle = next;
+                break;
+            }
+            chargeEnd = next;
         }
-        chargeEnd = end;
         chargeDirection = direction;
         secondCharge = followUp;
         warningTurns = WARNING_TURNS;
@@ -149,8 +156,8 @@ public final class WardenArena {
         Direction direction = chargeDirection;
         Cell start = chargeStart;
         Cell stop = chargeEnd;
-        Cell obstacle = stop.step(direction);
-        boolean brokePillar = pillars.remove(obstacle);
+        boolean hitObstacle = chargeObstacle != null;
+        boolean brokePillar = hitObstacle && pillars.remove(chargeObstacle);
         boolean enraged = isEnraged(boss);
         int damage = isWarningTile(player.getX(), player.getY())
                 ? player.receiveStrike(boss.getAttack() + (enraged ? 3 : 0)) : 0;
@@ -168,7 +175,12 @@ public final class WardenArena {
             recoveryTurns = RECOVERY_TURNS;
             boss.setIntent(EnemyIntent.ALERT);
         }
-        EnemyTurnEvent.Kind kind = brokePillar ? EnemyTurnEvent.Kind.WARDEN_PILLAR : EnemyTurnEvent.Kind.WARDEN_CRASH;
+        EnemyTurnEvent.Kind kind = EnemyTurnEvent.Kind.WARDEN_BRAKE;
+        if (brokePillar) {
+            kind = EnemyTurnEvent.Kind.WARDEN_PILLAR;
+        } else if (hitObstacle) {
+            kind = EnemyTurnEvent.Kind.WARDEN_CRASH;
+        }
         return event(boss, player, kind, start.x, start.y, damage);
     }
 
@@ -176,6 +188,7 @@ public final class WardenArena {
         chargeDirection = null;
         chargeStart = null;
         chargeEnd = null;
+        chargeObstacle = null;
         warningTurns = 0;
         secondCharge = false;
         sceneRevision++;

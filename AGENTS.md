@@ -16,7 +16,7 @@ Latest user instruction (5 December 2026) authorizes **Codex to write and fix co
 ## Current game
 
 - Java Swing Endless, inventory and skill hotkeys, reviewed audio, and the Floor 5 Warden are the active mainline. See `docs/GAME_DESIGN.md`, `docs/EXECUTION_STATUS.md` and `docs/PLAYTEST_GUIDE.md`.
-- Use scoped `codex/` feature branches and preserve teammate branches. Use regular pushes and avoid rewriting published history.
+- Use descriptive branch names under `feat/`, `fix/`, `integration/`, or `release/` and preserve teammate branches. Use regular pushes and avoid rewriting published history.
 - Keep the top-level `game.jar` current when publishing a playable mainline build. Keep local build, release, runtime, and supervision outputs out of Git. Keep prior portable packets.
 - Run `.\Build.ps1 -VerifyAll`. Export packets with the source commit, JAR hash, and actual test results. Record manual playtest observations only when performed.
 

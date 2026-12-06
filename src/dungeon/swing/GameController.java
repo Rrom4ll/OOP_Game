@@ -1148,9 +1148,11 @@ public final class GameController implements GameAnimator.BeatListener {
                 case WARDEN_PILLAR:
                     feed.post("Pillar shattered. Attack now.", MessageFeed.Kind.WARNING, turn);
                     break;
-                case WARDEN_CRASH:
+                case WARDEN_CRASH, WARDEN_BRAKE:
+                    String stopMessage = ev.kind() == EnemyTurnEvent.Kind.WARDEN_CRASH
+                            ? "Wall impact. Attack now." : "Warden stopped. Attack now.";
                     feed.post(ev.intentAfter() == dungeon.EnemyIntent.WINDUP
-                            ? "Return charge in 3 turns." : "Wall impact. Attack now.", MessageFeed.Kind.WARNING, turn);
+                            ? "Return charge in 3 turns." : stopMessage, MessageFeed.Kind.WARNING, turn);
                     break;
                 case LOST_TARGET:
                     feed.recordJournalOnly(ev.enemyName() + " loses track of you.", MessageFeed.Kind.INFO, turn);
