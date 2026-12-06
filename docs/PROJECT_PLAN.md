@@ -45,7 +45,7 @@ scripts/test/        ทางเข้า Verify All
 scripts/playtest/    ส่งออก packet ใหม่พร้อม runtime / TEST-THIS / RESULT / BUILD-INFO
 test/                ชุดตรวจ 19 ชุดและข้อมูลทดสอบ
 docs/                กติกาและคู่มือปัจจุบัน
-build/ release/ supervision/   ผลบิลด์และบันทึกทดสอบ
+build/ release/    ผลบิลด์และชุดเปิดเกม
 ```
 
 ## ขอบเขต OOP

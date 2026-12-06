@@ -19,7 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 
-/** Authored by Antigravity Claude, integrated by Codex. */
+/** Checks reward rarity curves and generation bias. */
 public final class RarityCurveVerification {
     private static final int TOTAL = 10_000;
 

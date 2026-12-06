@@ -1,6 +1,6 @@
 # James — โลกเกม ภาพ และการรวมระบบ
 
-ความรับผิดชอบของ A (James) ในรุ่น **The Sunken Ward — Endless Swing**; สถานะด้านล่างระบุว่าระบบมีอยู่ใน repository แล้ว **ไม่ใช่การระบุว่า James เป็นผู้เขียนโค้ดที่พัฒนาผ่าน Antigravity/Codex**
+ขอบเขตความรับผิดชอบของ James ในรุ่น **The Sunken Ward — Endless Swing**
 
 ## ส่วนที่ดูแล
 
