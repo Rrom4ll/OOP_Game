@@ -37,7 +37,14 @@ final class FusionRenderer {
         Rectangle list = new Rectangle(card.x + 22, card.y + 96, paneWidth, h - 190);
         Rectangle result = new Rectangle(list.x + list.width + 14, list.y, paneWidth, list.height);
         UiTheme.drawBox(g, list, UiTheme.BG_PANE, UiTheme.BORDER_SUBTLE);
-        UiTheme.drawBox(g, result, UiTheme.BG_PANE, UiTheme.BORDER_SUBTLE);
+        if (preview == null) {
+            UiTheme.drawBox(g, result, UiTheme.BG_PANE, UiTheme.BORDER_SUBTLE);
+        } else {
+            var rarity = preview.getRarity();
+            UiTheme.drawRetroFrame(g, result, RewardOverlayRenderer.rarityBackgroundColor(rarity),
+                    RewardOverlayRenderer.rarityBorderColor(rarity));
+            RarityStyle.paintCardCorners(g, result, rarity);
+        }
         g.setFont(UiTheme.FONT_PIXEL_BODY_BOLD);
         g.setColor(UiTheme.TEXT_PRIMARY);
         UiTheme.drawText(g, first == null ? "Choose first item" : "Choose matching item", list.x + 13, list.y + 26);
@@ -52,14 +59,14 @@ final class FusionRenderer {
             for (int i = start; i < Math.min(rows.size(), start + visible); i++) {
                 Rectangle row = new Rectangle(list.x + 8, list.y + 35 + (i - start) * rowHeight,
                         list.width - 16, rowHeight - 4);
-                UiTheme.drawBox(g, row, i == selected ? UiTheme.BG_BUTTON_ACTIVE : UiTheme.BG_BUTTON,
-                        i == selected ? UiTheme.ACCENT_CYAN : UiTheme.BORDER_SUBTLE);
                 Item item = inventory.get(rows.get(i));
+                RarityStyle.paintRow(g, row, item.getRarity(), i == selected, UiTheme.ACCENT_CYAN);
                 OverlayRenderer.paintItemName(g, item, new Rectangle(row.x + 8, row.y + 2, row.width - 16, 20),
                         UiTheme.FONT_PIXEL_BODY);
-                g.setFont(UiTheme.FONT_PIXEL_SMALL);
+                int badgeWidth = RarityStyle.badgeWidth(g, item.getRarity());
+                RarityStyle.paintBadge(g, row.x + 9, row.y + 20, 17, row.width - 18, item.getRarity());
                 g.setColor(UiTheme.TEXT_SECONDARY);
-                UiTheme.drawText(g, itemTier(item), row.x + 8, row.y + 34);
+                UiTheme.drawText(g, itemLevel(item), row.x + 18 + badgeWidth, row.y + 34);
                 int index = i;
                 hits.add(new OverlayRenderer.HitRegion(row, () -> controller.selectFusionRow(index), null));
             }
@@ -74,17 +81,24 @@ final class FusionRenderer {
             UiTheme.drawText(g, "Select a pair to preview its result.", result.x + 14, result.y + 56);
         } else {
             g.setColor(UiTheme.TEXT_SECONDARY);
-            UiTheme.drawText(g, "First: " + first.getName() + " (" + itemTier(first) + ")", result.x + 14, result.y + 51);
+            UiTheme.drawText(g, "First: " + first.getName(), result.x + 14, result.y + 51);
             if (preview != null) {
                 OverlayRenderer.paintItemName(g, preview,
                         new Rectangle(result.x + 14, result.y + 65, result.width - 28, 29), UiTheme.FONT_PIXEL_LARGE);
-                g.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
-                g.setColor(RewardOverlayRenderer.rarityBorderColor(preview.getRarity()));
-                UiTheme.drawText(g, itemTier(preview), result.x + 14, result.y + 110);
+                int inputWidth = RarityStyle.badgeWidth(g, first.getRarity());
+                RarityStyle.paintBadge(g, result.x + 14, result.y + 95, 23, result.width - 28, first.getRarity());
+                int outputX = result.x + 44 + inputWidth;
+                g.setColor(UiTheme.TEXT_SECONDARY);
+                UiTheme.drawText(g, ">", outputX - 19, result.y + 112);
+                RarityStyle.paintBadge(g, outputX, result.y + 95, 23,
+                        result.x + result.width - outputX - 14, preview.getRarity());
                 g.setFont(UiTheme.FONT_PIXEL_BODY);
                 g.setColor(UiTheme.TEXT_SECONDARY);
                 int y = result.y + 134;
-                for (String line : UiTheme.wrapText(preview.getSummary(), g.getFontMetrics(), result.width - 28)) {
+                String summary = preview.getSummary();
+                String rarityPrefix = preview.getRarity().getLabel() + " | ";
+                if (summary.startsWith(rarityPrefix)) summary = summary.substring(rarityPrefix.length());
+                for (String line : UiTheme.wrapText(summary, g.getFontMetrics(), result.width - 28)) {
                     UiTheme.drawText(g, line, result.x + 14, y);
                     y += 20;
                 }
@@ -105,10 +119,10 @@ final class FusionRenderer {
         UiTheme.drawText(g, controller.getLastFusionFeedback(), card.x + 22, card.y + h - 18);
     }
 
-    private static String itemTier(Item item) {
-        if (item instanceof Weapon weapon) return item.getRarity().getLabel() + " | iLv " + weapon.getItemLevel();
-        if (item instanceof Armor armor) return item.getRarity().getLabel() + " | iLv " + armor.getItemLevel();
-        return item.getRarity().getLabel();
+    private static String itemLevel(Item item) {
+        if (item instanceof Weapon weapon) return "iLv " + weapon.getItemLevel();
+        if (item instanceof Armor armor) return "iLv " + armor.getItemLevel();
+        return "";
     }
 
     private void button(Graphics2D g, Rectangle bounds, String label, Point hover, Runnable action,

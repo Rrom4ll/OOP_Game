@@ -461,6 +461,7 @@ public class Renderer {
                 RewardPreview preview = card.preview(player);
                 String detail = card instanceof SkillRewardCard skill
                         ? skill.getManaLabel(player) + " | " + skill.getDescriptionForPlayer(player)
+                        : CapacityRewardDefinition.isCapacityCard(card) ? card.getDescriptionForPlayer(player)
                         : preview.statLabel() + ": " + preview.formatTransition();
                 String selectedTag = (offer.getSelectedIndex() == i) ? " << SELECTED" : "";
                 writeText(buf, row++, col, "  [" + (i + 1) + "] [" + card.getRarity().getLabel().toUpperCase() + "] "

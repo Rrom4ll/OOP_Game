@@ -61,15 +61,15 @@ final class MerchantRenderer {
                 boolean sold = !selling && merchant.isSold(index);
                 String price = sold ? "Sold" : (selling ? Merchant.sellPrice(item) : merchant.getOffers().get(index).price()) + " G";
                 Rectangle row = new Rectangle(list.x + 7, list.y + 7 + (i - first) * rowHeight, list.width - 14, rowHeight - 4);
-                UiTheme.drawBox(g, row, i == selected ? UiTheme.BG_BUTTON_ACTIVE : UiTheme.BG_BUTTON,
-                        i == selected ? UiTheme.ACCENT_GOLD : UiTheme.BORDER_SUBTLE);
+                RarityStyle.paintRow(g, row, item.getRarity(), i == selected, UiTheme.ACCENT_GOLD);
                 g.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
                 int priceWidth = UiTheme.textWidth(g.getFontMetrics(), price);
                 g.setColor(sold ? UiTheme.TEXT_MUTED : UiTheme.ACCENT_GOLD);
                 UiTheme.drawText(g, price, row.x + row.width - priceWidth - 9, row.y + 23);
+                int nameWidth = row.width - priceWidth - 29;
                 OverlayRenderer.paintItemName(g, item,
-                        new Rectangle(row.x + 9, row.y + 3, row.width - priceWidth - 29, row.height - 6),
-                        UiTheme.FONT_PIXEL_BODY);
+                        new Rectangle(row.x + 9, row.y, nameWidth, 19), UiTheme.FONT_PIXEL_BODY);
+                RarityStyle.paintBadge(g, row.x + 10, row.y + 18, 15, nameWidth, item.getRarity());
                 int selection = i;
                 hits.add(new OverlayRenderer.HitRegion(row, () -> controller.selectMerchantRow(selection), null));
             }
@@ -80,9 +80,7 @@ final class MerchantRenderer {
             int price = selling ? Merchant.sellPrice(item) : merchant.getOffers().get(index).price();
             OverlayRenderer.paintItemName(g, item,
                     new Rectangle(details.x + 14, details.y + 10, details.width - 28, 30), UiTheme.FONT_PIXEL_LARGE);
-            g.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
-            g.setColor(RewardOverlayRenderer.rarityBorderColor(item.getRarity()));
-            UiTheme.drawText(g, item.getRarity().getLabel(), details.x + 14, details.y + 59);
+            RarityStyle.paintBadge(g, details.x + 14, details.y + 43, 22, details.width - 28, item.getRarity());
             g.setFont(UiTheme.FONT_PIXEL_BODY);
             g.setColor(UiTheme.TEXT_SECONDARY);
             int baseline = details.y + 81;

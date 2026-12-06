@@ -74,7 +74,8 @@ public final class WardenVerification {
         turns(game, 1);
         ActionOutcome hit = ActionOutcome.execute(game, "D");
         check(hit.enemyPhaseHadMovement && hit.enemyPhaseHadCombat, "A charge reports motion and damage together");
-        check(hit.totalEnemyDamageTaken > 0 && game.getLastTurnEvents().size() == 1, "Charge applies one hit");
+        check(hit.totalEnemyDamageTaken == 11 - game.getPlayer().getDefense()
+                && game.getLastTurnEvents().size() == 1, "Charge deals 11 raw damage mitigated by armor, once");
     }
 
     private static void approachesBeforeCharging() {

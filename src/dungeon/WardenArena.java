@@ -14,6 +14,7 @@ public final class WardenArena {
     private static final int WARNING_TURNS = 2;
     private static final int CHARGE_RANGE = 5;
     private static final int RETURN_RANGE = 3;
+    private static final int ENRAGED_CHARGE_BONUS = 4;
     private static final int RECOVERY_TURNS = 4;
 
     private record Cell(int x, int y) {
@@ -43,7 +44,7 @@ public final class WardenArena {
                 zones[y][x] = TITLE;
             }
         }
-        Enemy warden = new Enemy(BOSS_ID, 8, 4, "Gate Warden", 48, 9, 28, 2, Behavior.INSTANCE);
+        Enemy warden = new Enemy(BOSS_ID, 8, 4, "Gate Warden", 48, 11, 28, 2, Behavior.INSTANCE);
         DungeonMap map = DungeonMap.createGenerated(WIDTH, HEIGHT, 8, 9, Direction.NORTH,
                 8, 1, layoutSeed, null, TITLE, false, false, 1, 8,
                 walls, zones, null, List.of(), List.of(warden), List.of());
@@ -161,7 +162,7 @@ public final class WardenArena {
         boolean brokePillar = hitObstacle && pillars.remove(chargeObstacle);
         boolean enraged = isEnraged(boss);
         int damage = isWarningTile(player.getX(), player.getY())
-                ? player.receiveStrike(boss.getAttack() + (enraged ? 3 : 0)) : 0;
+                ? player.receiveStrike(boss.getAttack() + (enraged ? ENRAGED_CHARGE_BONUS : 0)) : 0;
         if (stop.x == player.getX() && stop.y == player.getY()) {
             stop = stop.step(direction.turnLeft().turnLeft());
         }

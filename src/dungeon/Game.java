@@ -811,9 +811,12 @@ public class Game {
         if (activeRewardOffer.revealCard(index)) {
             RewardCard card = activeRewardOffer.getRevealedCard(index);
             RewardPreview preview = card.preview(player);
+            String detail = CapacityRewardDefinition.isCapacityCard(card)
+                    ? card.getDescriptionForPlayer(player)
+                    : preview.statLabel() + ": " + preview.formatTransition();
             addLog("Revealed Card " + (index + 1) + ": [" + card.getRarity().getLabel() + "] "
                     + card.getTitle() + " " + card.getHeadlineDeltaForPlayer(player)
-                    + " (" + preview.statLabel() + ": " + preview.formatTransition() + ").");
+                    + " (" + detail + ")");
         }
     }
 

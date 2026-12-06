@@ -358,6 +358,11 @@ public final class OverlayRenderer {
         if (!inv.isEmpty() && selected >= 0 && selected < inv.size()) {
             Item item = inv.get(selected);
             Color accent = itemAccentColor(item);
+            if (!(item instanceof KeyItem)) {
+                int badgeWidth = RarityStyle.badgeWidth(g2, item.getRarity());
+                RarityStyle.paintBadge(g2, rightPane.x + rightPane.width - 16 - badgeWidth, rightPane.y + 8,
+                        24, badgeWidth, item.getRarity());
+            }
 
             g2.setFont(UiTheme.FONT_PIXEL_TITLE);
             g2.setColor(accent);
@@ -499,7 +504,12 @@ public final class OverlayRenderer {
                 boolean isHov = isHovered(visibleRow, hover);
                 Color rowBg = isSel ? UiTheme.BG_BUTTON_ACTIVE
                         : (isHov ? UiTheme.BG_BUTTON_HOVER : new Color(23, 28, 39));
-                UiTheme.drawBox(listG, row, rowBg, isSel ? itemAccentColor(item) : UiTheme.BORDER_SUBTLE);
+                if (item instanceof KeyItem) {
+                    UiTheme.drawBox(listG, row, rowBg, isSel ? UiTheme.ACCENT_GOLD : UiTheme.BORDER_SUBTLE);
+                } else {
+                    RarityStyle.paintRow(listG, row, item.getRarity(), isSel || isHov,
+                            isSel ? UiTheme.TEXT_PRIMARY : UiTheme.BORDER_SUBTLE);
+                }
                 hits.add(new HitRegion(visibleRow,
                         () -> controller.selectInventoryIndex(index),
                         () -> controller.useInventorySlot(index + 1)));
@@ -512,10 +522,15 @@ public final class OverlayRenderer {
                 UiTheme.drawText(listG, displayNumbers[index] + ".", row.x + 10, baseline);
 
                 boolean equipped = player.getEquippedWeapon() == item || player.getEquippedArmor() == item;
-                listG.setFont(UiTheme.FONT_PIXEL_BODY_BOLD);
-                listG.setColor(itemAccentColor(item));
-                paintItemName(listG,item,new Rectangle(row.x+32,row.y+4,
-                        Math.max(20,row.width-42-(equipped?42:0)),26),UiTheme.FONT_PIXEL_BODY_BOLD);
+                int nameRight = row.x + row.width - (equipped ? 39 : 9);
+                if (!(item instanceof KeyItem)) {
+                    int badgeWidth = RarityStyle.badgeWidth(listG, item.getRarity());
+                    if (row.width < 280) badgeWidth = Math.min(badgeWidth, 43);
+                    RarityStyle.paintBadge(listG, nameRight - badgeWidth, row.y + 7, 20, badgeWidth, item.getRarity());
+                    nameRight -= badgeWidth + 7;
+                }
+                paintItemName(listG, item, new Rectangle(row.x + 32, row.y + 4,
+                        nameRight - row.x - 32, 26), UiTheme.FONT_PIXEL_BODY_BOLD);
                 if (equipped) {
                     listG.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
                     listG.setColor(UiTheme.ACCENT_CYAN);

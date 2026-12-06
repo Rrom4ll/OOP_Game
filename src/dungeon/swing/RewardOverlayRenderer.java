@@ -290,14 +290,10 @@ public final class RewardOverlayRenderer {
             }
 
             // Rarity badge + Category tag
-            String rarityLabel = rarity.getLabel().toUpperCase();
-            g2.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
-            FontMetrics rfm = g2.getFontMetrics();
-            int badgeW = Math.min(drawRect.width - 28, UiTheme.textWidth(rfm, rarityLabel) + 20);
-            Rectangle rarityBadge = new Rectangle(drawRect.x + (drawRect.width - badgeW) / 2, drawRect.y + 18, badgeW, 26);
-            UiTheme.drawBox(g2, rarityBadge, rarityBadgeFill(rarity), rarityColor);
-            g2.setColor(rarityColor);
-            drawCenteredString(g2, rarityLabel, rarityBadge.x, rarityBadge.width, rarityBadge.y + 19);
+            int badgeW = RarityStyle.badgeWidth(g2, rarity);
+            RarityStyle.paintBadge(g2, drawRect.x + Math.max(8, (drawRect.width - badgeW) / 2),
+                    drawRect.y + 18, 26, drawRect.width - 16, rarity);
+            RarityStyle.paintCardCorners(g2, drawRect, rarity);
 
             boolean equipmentFace=card instanceof dungeon.EquipmentRewardCard;
 
@@ -345,6 +341,15 @@ public final class RewardOverlayRenderer {
                         g2.getFontMetrics(), drawRect.width - 36);
                 int baseline = drawRect.y + 195;
                 for (String line : lines) {
+                    if (baseline >= drawRect.y + drawRect.height - 47) break;
+                    drawCenteredString(g2, line, drawRect.x + 18, drawRect.width - 36, baseline);
+                    baseline += 18;
+                }
+            } else if (dungeon.CapacityRewardDefinition.isCapacityCard(card)) {
+                g2.setFont(UiTheme.FONT_PIXEL_SMALL);
+                g2.setColor(UiTheme.TEXT_SECONDARY);
+                int baseline = drawRect.y + 170;
+                for (String line : UiTheme.wrapText(card.getDescription(), g2.getFontMetrics(), drawRect.width - 36)) {
                     if (baseline >= drawRect.y + drawRect.height - 47) break;
                     drawCenteredString(g2, line, drawRect.x + 18, drawRect.width - 36, baseline);
                     baseline += 18;
@@ -515,7 +520,7 @@ public final class RewardOverlayRenderer {
         }
     }
 
-    private static Color rarityBadgeFill(RewardRarity rarity) {
+    static Color rarityBadgeFill(RewardRarity rarity) {
         if (rarity == null) {
             return new Color(46, 52, 66);
         }

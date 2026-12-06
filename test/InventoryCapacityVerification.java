@@ -108,7 +108,13 @@ public final class InventoryCapacityVerification {
         check(p.getInventoryCapacity(InventoryPolicy.Category.WEAPON)==103,"No gameplay upgrade ceiling");
         var all=new CapacityRewardDefinition(null);
         check(!all.supportsRarity(RewardRarity.NORMAL)&&all.supportsRarity(RewardRarity.RARE),"All-capacity is rarer without rarity rerolls");
-        int mana=p.getMana(),hp=p.getHp(),turn=g.getWorldTurn();all.createCard(RewardRarity.RARE,RewardConfig.DEFAULT).apply(p);
+        int mana=p.getMana(),hp=p.getHp(),turn=g.getWorldTurn();
+        RewardCard allCard = all.createCard(RewardRarity.RARE,RewardConfig.DEFAULT);
+        check(allCard.getHeadlineDelta().equals("+2 Slots Each")
+                && allCard.getDescription().contains("weapons, armor, and consumables"),
+                "All-capacity card spells out the number and the affected bags");
+        check(!allCard.preview(p).formatTransition().contains("/") && !allCard.apply(p).contains("/"),
+                "Capacity preview and claim avoid unlabeled slash-separated values");
         check(p.getInventoryCapacity(InventoryPolicy.Category.WEAPON)==105&&p.getInventoryCapacity(InventoryPolicy.Category.ARMOR)==5
                 &&p.getInventoryCapacity(InventoryPolicy.Category.CONSUMABLE)==7,"All capacity increases each storage category");
         check(p.getMana()==mana&&p.getHp()==hp&&g.getWorldTurn()==turn,"Growth does not refill resources or pay a turn");
