@@ -1,6 +1,6 @@
 THE SUNKEN WARD — Endless Swing v2
 
-Double-click Play.vbs to start a normal endless run (no Java install needed).
+Double-click Play.vbs to open the main menu, then choose New Run. The bundled runtime includes Java.
 Keep the entire folder together, including runtime/. Play.cmd shows launch errors.
 ReviewScenarios.vbs opens separate test scenarios. Select:
   New Skills, Gear & Enemy Roles (tactical-loadout)
@@ -46,7 +46,7 @@ Font: Pixelify Sans (SIL OFL), license OFL.txt. Numeric text uses system bold mo
 Audio: Esc Pause -> M mute/unmute; Left/Right adjust volume. Skills [1-4] preserved.
 New magic skills share the existing surge.wav; chest-open falls back to door.wav.
 
-NEW: 1-4 casts the corresponding skill in the game; E + 1-4 assigns the selected learned skill.
+Keys 1-4 cast the corresponding skill in the game; E + 1-4 assigns the selected learned skill.
 Inventory uses mouse/arrows + Enter, not digit shortcuts; X asks before permanent discard.
 Bags start at Weapons 3 / Armor 3 / Consumables 5. Each item uses one slot,
 including equipped gear and identical consumables. Keys have no capacity limit.
@@ -60,3 +60,5 @@ Gain 1 WP per level. Settings saves volume and mute for future runs.
 Open ReviewScenarios.vbs next to game.jar to try the merchant, fusion table, or Gate Warden.
 Gate Warden - Floor 5 also opens from ReviewScenarios.vbs or with --scenario warden-arena.
 Normal Play reaches the same arena at Floor 5 and continues to Floor 6 after defeating the boss.
+At a Fusion Table, press F in Inventory to select a matching item as the first ingredient.
+Fusing equipped gear equips the result. Two 10 HP Healing Potions create one 20 HP potion.

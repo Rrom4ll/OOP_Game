@@ -2,6 +2,8 @@
 
 อัปเดต 6 ธันวาคม 2026 ดู [กติกา/ค่าปัจจุบัน](GAME_DESIGN.md) และ [สถาปัตยกรรม](PROJECT_PLAN.md)
 
+ไฟล์เพิ่มเนื้อหาอยู่ใน `src/dungeon/item/` (อุปกรณ์และของใช้), `skill/` (สกิล), `reward/` (การ์ด), `enemy/` (มอน), `world/` (ชั้นและบอส), `trade/` (พ่อค้าและฟิวชั่น) และ `review/` (ฉากทดสอบ)
+
 ## อุปกรณ์
 
 เพิ่ม `ItemDefinition` ใน `EquipmentCatalog.ALL` เลือก WEAPON/ARMOR, base power, WeaponTrait และ Mana modifier ตัวอย่าง:
@@ -45,7 +47,7 @@ new TacticalSkill("example_bolt", "Example Bolt", 3, 4, 5,
 
 เพิ่ม RewardDefinition ใน RewardCatalog.STATUS_POOL แยก eligibility, supportsRarity และ selectionWeight การ์ดช่องสกิลมีเฉพาะ Rare: rarity ยังสุ่มครั้งเดียวตามตาราง เมื่อสุ่ม Rare แล้วจึงเลือกเนื้อหาที่เข้ากัน ไม่ reroll จนกว่าจะได้ slot card
 
-apply อยู่ core package ผ่าน RewardOffer.claimSelected ครั้งเดียว UI อ่าน preview เท่านั้น ถ้าการ์ดเพิ่ม source modifier ต้องคำนวณจาก source ที่ใส่จริง ให้ถอดแล้วค่ากลับฐาน ไม่บวกค่าสะสมทุกครั้งที่กด Equip
+apply อยู่ใน `dungeon.reward` และทำงานผ่าน RewardOffer.claimSelected ครั้งเดียว UI อ่าน preview เท่านั้น ถ้าการ์ดเพิ่ม source modifier ต้องคำนวณจาก source ที่ใส่จริง ให้ถอดแล้วค่ากลับฐาน ไม่บวกค่าสะสมทุกครั้งที่กด Equip
 
 ## ชั้นและ RNG
 

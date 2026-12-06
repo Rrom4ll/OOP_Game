@@ -1,6 +1,6 @@
 # ขอบเขตวิชาและตัวอย่าง OOP จากโค้ดจริง
 
-โปรเจกต์ใช้ Java มาตรฐานสำหรับ Core กติกา (`package dungeon`) และ Java Swing / Java2D สำหรับหน้าต่าง, ปุ่ม, ภาพ First-Person ASCII และแอนิเมชัน (`package dungeon.swing`) ไม่มี game engine หรือ dependency ภายนอก Build target **Java 21**
+โปรเจกต์ใช้ Java มาตรฐานสำหรับกติกาเกมใน `dungeon.game` และแพ็กเกจระบบที่เกี่ยวข้อง และ Java Swing / Java2D สำหรับหน้าต่าง, ปุ่ม, ภาพ First-Person ASCII และแอนิเมชัน (`package dungeon.swing`) ไม่มี game engine หรือ dependency ภายนอก Build target **Java 21**
 
 เอกสารนี้ชี้หลักฐานในโค้ดจริงสำหรับอธิบายแนวคิด OOP ไม่ใช่การรับรอง rubric ของรายวิชา ทีมยังต้องตรวจเทียบโจทย์อาจารย์เองตาม [CHECKLIST](CHECKLIST.md)
 
@@ -15,7 +15,7 @@
 | Polymorphism & Strategy Pattern | `Enemy` มอบหมายการตัดสินใจในเทิร์นให้ `EnemyBehavior` (`PursuerBehavior`, `GuardBehavior`, `RoleBehavior`); `RewardOffer` เรียก `RewardCard.preview(Player)` / `apply(Player)` โดยไม่แยก if-else ตามชนิด (`StatusRewardCard`, `EquipmentRewardCard`, `SkillRewardCard`); `Game` สร้างโลกผ่าน `DungeonMapFactory` (`ProceduralDungeonGenerator` vs `FixedFloor1MapFactory`) |
 | Composition | `Game` ประกอบด้วย `Player`, `DungeonMap`, `RewardGenerator`, `EnemyTurnScheduler`; `Player` มี `inventory` และ `Map<String, SkillProgress>`; `GameController` ประกอบด้วย `Game`, `GameAnimator`, `Presentation`, `MessageFeed` |
 | Factory vs Mutable State | `ItemDefinition.createItem(RewardRarity)` สร้างอินสแตนซ์ `Weapon`/`Armor` ใหม่ทุกครั้ง; `Skill` เป็นนิยามไม่เปลี่ยนค่า แยกจาก `SkillProgress` ต่อผู้เล่น; `DungeonMap.copyFresh()` สร้างสำเนาโลกใหม่ที่สะอาดทุกครั้งเมื่อ Restart |
-| Separation of Concerns | `dungeon` คำนวณกติกา/สุ่ม/AI แบบไร้ Swing dependency (ทดสอบ headless และรัน Terminal fallback ได้); `dungeon.swing` จัดการอินพุต, แอนิเมชัน และการวาดโดยไม่แก้สูตร HP/EXP/รางวัล |
+| Separation of Concerns | `dungeon.game`, `dungeon.world` และ `dungeon.enemy` คำนวณกติกา/สุ่ม/AI แบบไร้ Swing dependency (ทดสอบ headless และรัน Terminal fallback ได้); `dungeon.swing` จัดการอินพุต, แอนิเมชัน และการวาดโดยไม่แก้สูตร HP/EXP/รางวัล |
 
 ## 2. ลำดับการทำงานที่ใช้อธิบายหน้าห้องได้ตรงโค้ด
 
@@ -26,7 +26,7 @@
 
 ## 3. เทคโนโลยีและขอบเขตที่ส่งมอบ
 
-- Java 21 มาตรฐาน (`java.base`, `java.desktop`), Swing `JFrame`/`JPanel`, key bindings, `javax.swing.Timer`, Java2D `Graphics2D`/`BufferedImage`, records, enums และ Collections
+- Java 21 มาตรฐาน (`java.base`, `java.desktop`, `java.prefs`), Swing `JFrame`/`JPanel`, key bindings, `javax.swing.Timer`, Java2D `Graphics2D`/`BufferedImage`, records, enums และ Collections
 - PowerShell (`Build.ps1`, `scripts/launch/`) ใช้สำหรับ build, `jlink` runtime, รันชุดตรวจ 19 suites และเปิดเกมเท่านั้น ไม่ใช่กติกาเกม
 - ฟอนต์ `Pixelify Sans` เป็น asset ภายใต้ SIL OFL พร้อมไฟล์ใบอนุญาต `OFL.txt`
 - **ขอบเขตปัจจุบัน:** Endless หลายชั้นสุ่มผัง/ขนาด, การ์ด/หีบ/ช่องสกิล/อุปกรณ์หลายแบบ, AI หลายบทบาท ห้องเสี่ยง พ่อค้าเร่ และโต๊ะฟิวชั่น; Relic, save/load และ multiplayer ยังพักไว้

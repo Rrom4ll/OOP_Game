@@ -149,7 +149,7 @@ classDiagram
 | `EnemyTurnVerification` | `worldTurn`, `PursuerBehavior`/`GuardBehavior`, leash 6, `WINDUP`, threat-gated LEARN + PNG |
 | `DungeonGenerationVerification` | 1,000 seeds 3 ขนาด, scaling, RNG stream isolation, fallback, broken-map diagnostics, 10 bot victories + PNG |
 | `RiskRewardVerification` | Cursed Chest confirm/decline/non-lethal/atomic empty-pool, Dormant Elite optionality 3 ขนาด+fallback, Improved floor + PNG |
-| `FinalIntegrationVerification` | ตรวจ `game.jar`/resources, random diversity, Q/Esc/Pause/Focus, Log Seed header, 8 review scenarios + resets, death/restart, Small/Medium/Large bot victories + full explored map previews + PNG |
+| `FinalIntegrationVerification` | ตรวจ `game.jar`/resources, random diversity, Esc/Pause/Focus, Log Seed header, review scenarios + resets, death/restart, Small/Medium/Large bot victories + full explored map previews + PNG |
 
 ดูแผนภาพลำดับเทิร์นและรางวัลใน [PROJECT_PLAN.md](PROJECT_PLAN.md) และตัวอย่างการเพิ่มเนื้อหาใน [ADDING_CONTENT.md](ADDING_CONTENT.md)
 
@@ -161,7 +161,7 @@ classDiagram
 | RunFloorFactory | เลือกขนาดตามชั้น F1–2/F3–4/F6–8/F9+ และใช้ WardenArena ที่ F5 แล้วตรวจ FloorValidator |
 | SeedCode | encode/parse รหัส 8 ตัวแบบกลับค่าได้ normalize integer เก่าเข้าช่วงรหัส |
 | Item / ItemDefinition | artId คงที่ ไม่อิงชื่อ/rarity/iLv |
-| ItemArtCatalog / ItemArtPainter | โหลดภาพ ASCII 16 แบบจาก resources/art/items และวาด portrait จริง |
+| ItemArtCatalog / ItemArtPainter | โหลดภาพ ASCII 15 แบบจาก resources/art/items และวาด portrait จริง |
 | ItemArtSeedSizeVerification | floor corpus 3,000, code round-trip 10,000, unique rendered portraits/held poses และ preview/browse read-only |
 
 ### กระเป๋าและปุ่มสกิล
@@ -174,7 +174,7 @@ classDiagram
 | CapacityRewardDefinition | Status cards เพิ่มความจุอาวุธ เกราะ ของใช้ หรือทุกประเภท |
 | SkillStatusView | คีย์จริงและ Ready/Active/CD/No mana/No target อ่านอย่างเดียวจาก core |
 | InventoryChoiceRenderer | รายการสำรองที่เปลี่ยนได้และยืนยันถาวร; เมาส์/ล้อ/ลูกศร/Enter/Esc |
-| InventoryCapacityVerification / SkillInventoryUiVerification | ชุดตรวจที่ 16 รวมธุรกรรม/เทิร์น/รีเซ็ต/Escหีบและปุ่มจริง พร้อมภาพ UI |
+| InventoryCapacityVerification / SkillInventoryUiVerification | ชุดตรวจรวมธุรกรรม/เทิร์น/รีเซ็ต/Escหีบและปุ่มจริง พร้อมภาพ UI |
 
 Game เก็บ offer ที่ออกจากหน้าหีบไว้ใน Chest; จบแล้วเอา chest ออกจาก DungeonMap เพื่อคืนช่องเดิน ไม่สร้างสถานะ GameMode ใหม่เพื่อรอเปลี่ยนของ ใช้ InventoryDecision และ OverlayMode.INVENTORY_CHOICE คุมการรับคำสั่งแทน
 
@@ -184,8 +184,8 @@ Game เก็บ offer ที่ออกจากหน้าหีบไว�
 
 ### โต๊ะฟิวชั่น
 
-`FusionTable` สุ่มตำแหน่งและตรวจคู่ตามชนิดและ rarity พร้อมสร้างผลลัพธ์สำหรับตัวอย่าง `Player.fuseItems` แลกวัตถุดิบสองชิ้นกับผลลัพธ์หนึ่งชิ้น ส่วน `FusionRenderer` แสดงผลก่อนยืนยัน
+`FusionTable` สุ่มตำแหน่งและตรวจคู่ตามชนิดและ rarity พร้อมสร้างผลลัพธ์สำหรับตัวอย่าง `Player.fuseItems` แลกวัตถุดิบสองชิ้นกับผลลัพธ์หนึ่งชิ้น ผลลัพธ์สวมแทนชิ้นที่สวมอยู่และรวมพลังของใช้ทั้งสองชิ้น ส่วน `FusionRenderer` แสดงผลก่อนยืนยัน
 
 ### Warden
 
-`WardenArena` ถือสถานะผัง เสา เตือน พุ่ง และพักฟื้นของชั้น 5; `RunFloorFactory` เลือกผัง; `DungeonMap` ให้ renderer อ่านเสาและตำแหน่งเตือน; `WardenVerification` ตรวจรอบปกติและฉากทดลอง
+`WardenArena` ถือสถานะผัง เสา เตือน พุ่ง และพักฟื้นของชั้น 5; `RunFloorFactory` เลือกผัง; `DungeonMap` ให้ renderer อ่านตำแหน่งเสาและสถานะสนาม; `WardenVerification` ตรวจรอบปกติและฉากทดลอง

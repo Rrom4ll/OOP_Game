@@ -1,13 +1,15 @@
 > ปรับความอ่านง่ายล่าสุด: ชื่อทุก rarity ใช้เนื้ออักษรสีสว่างทึบ Normal ใช้ keyline มืด ส่วน Rare/Epic/Legendary ใช้ขอบสีลดความสว่าง ไม่ใช้ข้อความกลวงหรือ glow ซ้อนหลายชั้น ขอบหนึ่งพิกเซลตามตัวอักษรและ clip ภายในพื้นที่ชื่อ
-> รอบใหม่: ItemArtCatalog/ItemArtPainter ใช้ภาพไอเทม 16 แบบ รหัสปุ่ม/สถานะอ่าน SkillStatusView; สี rarity เป็นเส้นขอบหนึ่งพิกเซลตามรูปตัวอักษร ไม่วาดสี่เหลี่ยมเล็กคลุมชื่อ คง Layout B และกรอบเลือกแถวตามเดิม
+> ItemArtCatalog/ItemArtPainter ใช้ภาพไอเทม 15 แบบ ป้าย Normal, Rare, Epic และ Legendary ใช้สีและเครื่องหมาย 1–4 ดวงร่วมกันในหน้าการ์ด กระเป๋า ร้านค้า และฟิวชั่น
 > ส่วนเพิ่ม 6 ธันวาคม 2026: RoleAsciiArt เพิ่ม silhouette Archer/Brute/Venom Crawler/Mage พร้อม recoil/lunge pipeline เดิมและ mask ทึบบังผนัง มุมมอง/ขนาดมอนยังต่อเนื่อง; Skills มีช่อง 1–4 และ HUD แสดง POISON/BRACE เฉพาะขณะมีสถานะ ดูกติกาที่ [GAME_DESIGN](GAME_DESIGN.md)
 # แนวทางภาพและ UI — Swing v2 (Release)
 
 หน้าจอหลักคือ **Layout B: ฉากใหญ่ HUD น้อย** มุม First Person ASCII สี วาดด้วย Java2D ใน Swing รองรับหน้าต่างตั้งแต่ `1024×720` ถึง `1440×900+` ไม่เพิ่มแถบ debug หรือ tutorial clutter บน HUD ถาวร
 
-![ภาพเกมปัจจุบัน](images/gameplay.png)
+![ตัวอย่างฉาก ASCII และ HUD](images/gameplay.png)
 
-## 1. ฉาก, คบเพลิง และ art
+ไฟล์ตัววาดและธีมอยู่ใน `src/dungeon/swing/render/` ส่วนเมนูหลักอยู่ใน `src/dungeon/swing/menu/`
+
+## 1. ฉาก คบเพลิง และภาพ ASCII
 
 - `SceneRenderer.java`: ray/DDA projection (รองรับระยะทางเดินของแผนที่ใหญ่สุด `45×31`), depth-buffer การบังด้วยผนัง/ประตู, ฉากมอน/หีบ/ไอเทม/ประตู
 - `AsciiArt.java`: art/mask ของมอน (รวมท่าปกติและ `GOBLIN_CLOSE_WINDUP` ยกปังตอง้างตี), หีบปิดแบบกลางเหมือนกันทุกประเภท และหีบเปิด, มือ/ดาบ/ของบนพื้น

@@ -41,4 +41,4 @@ java -jar game.jar --scenario warden-arena
 
 ## เอกสาร
 
-[กติกาปัจจุบัน](docs/GAME_DESIGN.md) · [สถานะและผลตรวจ](docs/EXECUTION_STATUS.md) · [คู่มือทดลองเล่น](docs/PLAYTEST_GUIDE.md) · [โครงสร้าง](docs/PROJECT_PLAN.md) · [เพิ่มเนื้อหา](docs/ADDING_CONTENT.md)
+[งานที่อัปเดตวันนี้](docs/CHANGELOG.md) · [กติกาปัจจุบัน](docs/GAME_DESIGN.md) · [สถานะและผลตรวจ](docs/EXECUTION_STATUS.md) · [คู่มือทดลองเล่น](docs/PLAYTEST_GUIDE.md) · [โครงสร้าง](docs/PROJECT_PLAN.md) · [เพิ่มเนื้อหา](docs/ADDING_CONTENT.md)

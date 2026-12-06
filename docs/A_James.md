@@ -4,6 +4,8 @@
 
 ## ส่วนที่ดูแล
 
+ดูตำแหน่งไฟล์จริงตาม [แพ็กเกจปัจจุบัน](PROJECT_PLAN.md) โดยเฉพาะ `world/`, `enemy/` และ `swing/render/`
+
 | ส่วน | ไฟล์หลัก |
 |---|---|
 | โลกและแผนที่สุ่ม | `src/dungeon/game/Game.java`, `DungeonMap.java`, `Direction.java`, `Door.java`, `DungeonMapFactory.java`, `ProceduralDungeonGenerator.java`, `FixedFloor1MapFactory.java`, `DungeonValidator.java`, `DungeonSizePreset.java`, `DungeonGenerationConfig.java` |
@@ -13,7 +15,7 @@
 | ภาพ ASCII / UI | `SceneRenderer.java`, `AsciiArt.java`, `ScenePalette.java`, `WallTorch.java`, `OverlayRenderer.java`, `RewardOverlayRenderer.java`, `UiTheme.java` |
 | รวมงาน / แพ็ก / ทดสอบ | `Build.ps1`, `scripts/launch/`, `.github/workflows/verify.yml`, `test/SwingVerification.java`, `test/MonsterVisualVerifier.java`, `test/EnemyTurnVerification.java`, `test/DungeonGenerationVerification.java`, `test/FinalIntegrationVerification.java` |
 
-Core กติกาและเทิร์นโลกอยู่ใน `dungeon` ส่วน renderer และ `GameAnimator` อ่านผลเพื่อแสดงภาพเท่านั้น ห้ามหัก HP/Mana หรือแจกรางวัลซ้ำจาก `Timer` การเปลี่ยน API ที่เกี่ยวกับ `Player`/`Item`/`Reward`/`Skill` ต้องประสานกับ Jezz และอัปเดต `PROJECT_PLAN.md`
+Core กติกาและเทิร์นโลกอยู่ใน `dungeon.game`, `dungeon.world` และ `dungeon.enemy` ส่วน renderer และ `GameAnimator` อ่านผลเพื่อแสดงภาพเท่านั้น ห้ามหัก HP/Mana หรือแจกรางวัลซ้ำจาก `Timer` การเปลี่ยน API ที่เกี่ยวกับ `Player`/`Item`/`Reward`/`Skill` ต้องประสานกับ Jezz และอัปเดต `PROJECT_PLAN.md`
 
 ## ระบบที่มีแล้วใน Repository
 
