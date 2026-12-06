@@ -249,7 +249,11 @@ if ($RebuildRuntime -or -not $runtimeComplete) {
 Write-Host "[5/5] Copying launchers, README, and font license to release..."
 $releaseFiles = @('Play.cmd', 'Play.vbs', 'ReviewScenarios.cmd', 'ReviewScenarios.vbs', 'Launch.ps1', 'README.txt')
 foreach ($fileName in $releaseFiles) {
-    $srcFile = Join-Path $launcherDir $fileName
+    $srcFile = if ($fileName -eq 'ReviewScenarios.vbs') {
+        Join-Path $rootDir $fileName
+    } else {
+        Join-Path $launcherDir $fileName
+    }
     if (-not (Test-Path -LiteralPath $srcFile)) {
         Write-Error "Missing launcher asset: $srcFile"
         exit 1

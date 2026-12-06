@@ -16,15 +16,15 @@ final class MainMenuPanel extends JPanel {
     private final MenuBackdrop backdrop = new MenuBackdrop();
     private final Timer timer = new Timer(1000 / 24, event -> repaint());
     private final JButton play;
-    private final JButton trials;
+    private final JButton settings;
     private final JButton quit;
     private long startedAt;
 
-    MainMenuPanel(Runnable startRun, Runnable openScenarios, Runnable closeMenu) {
+    MainMenuPanel(Runnable startRun, Runnable openSettings, Runnable closeMenu) {
         setLayout(null);
         setBackground(UiTheme.BG_CARD);
         play = addButton("New Run", startRun);
-        trials = addButton("Review Scenarios", openScenarios);
+        settings = addButton("Settings", openSettings);
         quit = addButton("Quit", closeMenu);
         addHierarchyListener(event -> {
             if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) == 0) return;
@@ -74,7 +74,7 @@ final class MainMenuPanel extends JPanel {
         int left = leftMargin();
         int top = titleBaseline() + 30;
         play.setBounds(left, top, 256, 46);
-        trials.setBounds(left, top + 58, 256, 46);
+        settings.setBounds(left, top + 58, 256, 46);
         quit.setBounds(left, top + 116, 256, 46);
     }
 

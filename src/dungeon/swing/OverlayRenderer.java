@@ -393,15 +393,25 @@ public final class OverlayRenderer {
             }
 
             String btnLabel = itemActionLabel(item, p);
+            boolean hasFusionMatch = controller.hasFusionMatch(item);
+            int fusionWidth = hasFusionMatch ? 110 : 0;
             Rectangle actionBtn = new Rectangle(
                     rightPane.x + 16,
                     rightPane.y + rightPane.height - 56,
-                    rightPane.width - 136,
+                    rightPane.width - 136 - fusionWidth,
                     42
             );
             UiTheme.drawFlatButton(g2, actionBtn, btnLabel, isHovered(actionBtn, hover), false, accent, UiTheme.FONT_PIXEL_MED);
             hits.add(new HitRegion(actionBtn, controller::useSelectedInventoryItem, null));
-            Rectangle discard=new Rectangle(actionBtn.x+actionBtn.width+8,actionBtn.y,96,42);
+            int nextButtonX = actionBtn.x + actionBtn.width + 8;
+            if (hasFusionMatch) {
+                Rectangle fuse = new Rectangle(nextButtonX, actionBtn.y, fusionWidth - 8, 42);
+                UiTheme.drawFlatButton(g2, fuse, "[F] Fuse", isHovered(fuse, hover), false,
+                        UiTheme.ACCENT_CYAN, UiTheme.FONT_PIXEL_SMALL_BOLD);
+                hits.add(new HitRegion(fuse, controller::openFusionFromInventory, null));
+                nextButtonX += fusionWidth;
+            }
+            Rectangle discard=new Rectangle(nextButtonX,actionBtn.y,96,42);
             boolean disposable=!(item instanceof KeyItem) && item!=p.getEquippedWeapon() && item!=p.getEquippedArmor();
             UiTheme.drawFlatButton(g2,discard,"[X] Discard",isHovered(discard,hover),false,
                     disposable?UiTheme.ACCENT_RED:UiTheme.TEXT_MUTED,UiTheme.FONT_PIXEL_SMALL);

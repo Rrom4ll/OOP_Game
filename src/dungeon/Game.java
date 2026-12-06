@@ -1135,8 +1135,12 @@ public class Game {
                 Item first = inventory.get(Integer.parseInt(parts[1]) - 1);
                 Item second = inventory.get(Integer.parseInt(parts[2]) - 1);
                 Item result = player.fuseItems(first, second);
-                addLog(result == null ? "Choose two matching unequipped items below Legendary."
-                        : "Fused two " + first.getLootLabel() + " into " + result.getLootLabel() + ".");
+                if (result == null) {
+                    addLog("Choose two of the same item and rarity below Legendary.");
+                } else {
+                    boolean equipped = result == player.getEquippedWeapon() || result == player.getEquippedArmor();
+                    addLog("Fused into " + result.getLootLabel() + (equipped ? " and equipped it." : "."));
+                }
                 return;
             } catch (NumberFormatException | IndexOutOfBoundsException ignored) {
                 // Fall through to usage guidance.

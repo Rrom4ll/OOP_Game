@@ -62,7 +62,7 @@ public final class SwingMain {
         frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         MainMenuPanel menu = new MainMenuPanel(
                 () -> showFromMenu(frame, new GameWindow(createGameFromArgs(new String[0]))),
-                () -> showFromMenu(frame, ReviewScenarioLauncherMain.createLauncherFrame()),
+                () -> SettingsDialog.show(frame),
                 frame::dispose);
         frame.setContentPane(menu);
         frame.setMinimumSize(new Dimension(780, 500));

@@ -115,7 +115,7 @@ public final class ReviewScenarios {
             new ScenarioDescriptor(TACTICAL_LOADOUT, "New Skills, Gear & Enemy Roles",
                     "Combat sandbox: six learned skills, four slots, all gear, Archer/Brute/Crawler/Mage. Select a learned skill in E and press 1-4 to assign its hotkey.", 7201L),
             new ScenarioDescriptor(FUSION_TABLE, "Fusion Table",
-                    "Press F at the table. Try fusing pairs of swords, armor, or potions to the next rarity.", 7205L),
+                    "Fuse equipped gear or combine two 10 HP potions into one 20 HP potion.", 7205L),
             new ScenarioDescriptor(MERCHANT_STALL, "Wandering Merchant",
                     "Press T to trade with a merchant directly ahead. Buy from fixed stock or sell spare items.", 7204L),
             new ScenarioDescriptor(WARDEN_ARENA, "Gate Warden - Floor 5",
@@ -238,11 +238,12 @@ public final class ReviewScenarios {
                 map.getStartX(), map.getStartY(), map.getStartDirection(), RewardConfig.DEFAULT,
                 RiskRewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY, EnemyAiConfig.DEFAULT, game -> {
                     Player player = game.getPlayer();
-                    player.addItem(EquipmentCatalog.IRON_SWORD.createItem(RewardRarity.NORMAL, 1));
+                    player.equipWeapon((Weapon) EquipmentCatalog.IRON_SWORD.createItem(RewardRarity.NORMAL, 1));
                     player.addItem(EquipmentCatalog.IRON_SWORD.createItem(RewardRarity.NORMAL, 3));
                     player.addItem(EquipmentCatalog.IRON_SWORD.createItem(RewardRarity.RARE, 2));
+                    player.equipArmor((Armor) EquipmentCatalog.LEATHER_ARMOR.createItem(RewardRarity.RARE));
+                    player.addItem(EquipmentCatalog.LEATHER_ARMOR.createItem(RewardRarity.RARE));
                     for (int i = 0; i < 2; i++) {
-                        player.addItem(EquipmentCatalog.LEATHER_ARMOR.createItem(RewardRarity.RARE));
                         player.addItem(new Potion(RewardRarity.NORMAL));
                         player.addItem(new ManaPotion(RewardRarity.EPIC));
                     }

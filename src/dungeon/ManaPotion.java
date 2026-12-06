@@ -9,7 +9,13 @@ public final class ManaPotion extends Item {
     }
 
     public ManaPotion(RewardRarity rarity) {
-        this("Mana Potion", '?', 8 + 2 * rarity.ordinal(), rarity);
+        this(rarity, baseMana(rarity));
+    }
+
+    static int baseMana(RewardRarity rarity) { return 8 + 2 * rarity.ordinal(); }
+
+    ManaPotion(RewardRarity rarity, int manaAmount) {
+        this("Mana Potion", '?', manaAmount, rarity);
     }
 
     private ManaPotion(String name, char symbol, int manaAmount, RewardRarity rarity) {

@@ -25,9 +25,10 @@ final class FusionRenderer {
                 controller::closeOverlay, hits);
         g.setFont(UiTheme.FONT_PIXEL_BODY);
         g.setColor(UiTheme.TEXT_SECONDARY);
-        UiTheme.drawText(g, "Combine 2 matching items to raise rarity by 1 tier.", card.x + 22, card.y + 73);
+        UiTheme.drawText(g, "Combine two of the same item and rarity.", card.x + 22, card.y + 73);
 
-        List<Item> inventory = controller.getGame().getPlayer().getInventory();
+        var player = controller.getGame().getPlayer();
+        List<Item> inventory = player.getInventory();
         List<Integer> rows = controller.getFusionItemIndices();
         int selected = controller.getFusionSelection();
         Item first = controller.getFusionFirst();
@@ -51,7 +52,12 @@ final class FusionRenderer {
         if (rows.isEmpty()) {
             g.setFont(UiTheme.FONT_PIXEL_SMALL);
             g.setColor(UiTheme.TEXT_MUTED);
-            UiTheme.drawText(g, "No matching items available.", list.x + 13, list.y + 55);
+            int y = list.y + 55;
+            for (String line : UiTheme.wrapText("Bring two of the same item and rarity below Legendary.",
+                    g.getFontMetrics(), list.width - 26)) {
+                UiTheme.drawText(g, line, list.x + 13, y);
+                y += 18;
+            }
         } else {
             int rowHeight = 44;
             int visible = Math.max(1, (list.height - 47) / rowHeight);
@@ -61,7 +67,13 @@ final class FusionRenderer {
                         list.width - 16, rowHeight - 4);
                 Item item = inventory.get(rows.get(i));
                 RarityStyle.paintRow(g, row, item.getRarity(), i == selected, UiTheme.ACCENT_CYAN);
-                OverlayRenderer.paintItemName(g, item, new Rectangle(row.x + 8, row.y + 2, row.width - 16, 20),
+                boolean equipped = item == player.getEquippedWeapon() || item == player.getEquippedArmor();
+                if (equipped) {
+                    g.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
+                    g.setColor(UiTheme.ACCENT_CYAN);
+                    UiTheme.drawText(g, "[E]", row.x + row.width - 33, row.y + 16);
+                }
+                OverlayRenderer.paintItemName(g, item, new Rectangle(row.x + 8, row.y + 2, row.width - (equipped ? 49 : 16), 20),
                         UiTheme.FONT_PIXEL_BODY);
                 int badgeWidth = RarityStyle.badgeWidth(g, item.getRarity());
                 RarityStyle.paintBadge(g, row.x + 9, row.y + 20, 17, row.width - 18, item.getRarity());
@@ -100,6 +112,14 @@ final class FusionRenderer {
                 if (summary.startsWith(rarityPrefix)) summary = summary.substring(rarityPrefix.length());
                 for (String line : UiTheme.wrapText(summary, g.getFontMetrics(), result.width - 28)) {
                     UiTheme.drawText(g, line, result.x + 14, y);
+                    y += 20;
+                }
+                Item second = controller.getSelectedFusionPartner();
+                if (first == player.getEquippedWeapon() || first == player.getEquippedArmor()
+                        || second == player.getEquippedWeapon() || second == player.getEquippedArmor()) {
+                    g.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
+                    g.setColor(UiTheme.ACCENT_GOLD);
+                    UiTheme.drawText(g, "Result is equipped automatically.", result.x + 14, y);
                     y += 20;
                 }
                 int artHeight = result.y + result.height - y - 9;

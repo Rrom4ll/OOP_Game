@@ -56,6 +56,7 @@ Collected chests disappear and their tile is walkable.
 ReviewScenarios -> Skill Hotkeys & Full Bags (inventory-capacity) tests these rules directly.
 
 Main Menu pans and zooms through randomly ordered game scenes. New Run starts with 10 Gold and 0 WP.
-Gain 1 WP per level. Select Review Scenarios to try the merchant, fusion table, or Gate Warden.
+Gain 1 WP per level. Settings saves volume and mute for future runs.
+Open ReviewScenarios.vbs next to game.jar to try the merchant, fusion table, or Gate Warden.
 Gate Warden - Floor 5 also opens from ReviewScenarios.vbs or with --scenario warden-arena.
 Normal Play reaches the same arena at Floor 5 and continues to Floor 6 after defeating the boss.

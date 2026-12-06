@@ -1,8 +1,23 @@
 $ErrorActionPreference = 'Stop'
 
 $baseDir = [System.IO.Path]::GetFullPath($PSScriptRoot).TrimEnd('\', '/')
-$javaExe = Join-Path $baseDir 'runtime\bin\java.exe'
-$javawExe = Join-Path $baseDir 'runtime\bin\javaw.exe'
+$useRepoRoot = $args -contains '--repo-root'
+if ($useRepoRoot) {
+    $baseDir = [System.IO.Path]::GetFullPath((Join-Path $baseDir '../..'))
+    $runtimeDir = Join-Path $baseDir 'release\runtime\bin'
+} else {
+    $runtimeDir = Join-Path $baseDir 'runtime\bin'
+}
+$javaExe = Join-Path $runtimeDir 'java.exe'
+$javawExe = Join-Path $runtimeDir 'javaw.exe'
+if ($useRepoRoot -and -not (Test-Path -LiteralPath $javaExe)) {
+    $systemJava = Get-Command java.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($systemJava) { $javaExe = $systemJava.Source }
+}
+if ($useRepoRoot -and -not (Test-Path -LiteralPath $javawExe)) {
+    $systemJavaw = Get-Command javaw.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($systemJavaw) { $javawExe = $systemJavaw.Source }
+}
 $jarPath = Join-Path $baseDir 'game.jar'
 $logFile = Join-Path $baseDir 'launch-error.log'
 
@@ -68,6 +83,7 @@ $cliArgs = New-Object System.Collections.ArrayList
 
 foreach ($a in $rawArgs) {
     $argStr = [string]$a
+    if ($argStr -eq '--repo-root') { continue }
     if ($argStr -eq '--cli') {
         $useCliMode = $true
         continue
@@ -119,7 +135,7 @@ if ($useCliMode -or $useConsoleOutput) {
 }
 
 if (-not (Test-Path -LiteralPath $javawExe)) {
-    Show-LaunchError -Message "Bundled GUI Java runtime (javaw.exe) not found at: $javawExe" -AllowDialog
+    Show-LaunchError -Message "Java launcher (javaw.exe) not found. Install Java 21 or use the portable build." -AllowDialog
     exit 1
 }
 

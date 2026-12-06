@@ -82,7 +82,7 @@ public final class ReviewScenarioLauncherMain {
         });
     }
 
-    static JFrame createLauncherFrame() {
+    private static JFrame createLauncherFrame() {
         JFrame frame = new JFrame("Floor 1: The Sunken Ward — Deterministic Review Scenarios");
         frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         frame.setMinimumSize(new Dimension(780, 620));
@@ -117,7 +117,7 @@ public final class ReviewScenarioLauncherMain {
         header.add(title);
 
         JLabel subtitle = new JLabel(
-                "Runs the real Floor 1 engine (same rules, HUD & controls). Closing a game window returns here; Play.vbs launches normal random runs.");
+                "Launch a focused test scene or replay a run from its seed.");
         subtitle.setForeground(TEXT_SUB);
         subtitle.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
         header.add(Box.createVerticalStrut(4));

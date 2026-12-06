@@ -44,6 +44,7 @@ public final class GameWindow extends JFrame {
 
         configureInitialBounds();
 
+        gamePanel.getController().loadAudioSettings();
         gamePanel.getController().setQuitHandler(this::closeCleanly);
 
         addWindowListener(new WindowAdapter() {

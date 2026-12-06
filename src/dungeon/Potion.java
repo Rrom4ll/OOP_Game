@@ -8,7 +8,13 @@ public class Potion extends Item {
     }
 
     public Potion(RewardRarity rarity) {
-        this("Healing Potion", '!', 10 + 3 * rarity.ordinal(), rarity);
+        this(rarity, baseHeal(rarity));
+    }
+
+    static int baseHeal(RewardRarity rarity) { return 10 + 3 * rarity.ordinal(); }
+
+    Potion(RewardRarity rarity, int healAmount) {
+        this("Healing Potion", '!', healAmount, rarity);
     }
 
     private Potion(String name, char symbol, int healAmount, RewardRarity rarity) {

@@ -104,8 +104,12 @@ public class Player {
     Item fuseItems(Item first, Item second) {
         Item result = FusionTable.preview(this, first, second);
         if (result == null) return null;
+        boolean replaceWeapon = first == equippedWeapon || second == equippedWeapon;
+        boolean replaceArmor = first == equippedArmor || second == equippedArmor;
         inventory.set(inventory.indexOf(first), result);
         inventory.remove(second);
+        if (replaceWeapon) equippedWeapon = (Weapon) result;
+        if (replaceArmor) equippedArmor = (Armor) result;
         return result;
     }
 

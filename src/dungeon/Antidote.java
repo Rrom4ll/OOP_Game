@@ -1,10 +1,19 @@
 package dungeon;
 public final class Antidote extends Item {
+    private final int healAmount;
+
     public Antidote() { this(RewardRarity.NORMAL); }
 
-    public Antidote(RewardRarity rarity) { super("Antidote", '!', "potion", rarity, "antidote"); }
+    public Antidote(RewardRarity rarity) { this(rarity, baseHeal(rarity)); }
 
-    public int getHealAmount() { return 2 * getRarity().ordinal(); }
+    static int baseHeal(RewardRarity rarity) { return 2 * rarity.ordinal(); }
+
+    Antidote(RewardRarity rarity, int healAmount) {
+        super("Antidote", '!', "potion", rarity, "antidote");
+        this.healAmount = healAmount;
+    }
+
+    public int getHealAmount() { return healAmount; }
 
     public String getSummary() {
         return getHealAmount() == 0 ? "Cures poison" : "Cures poison and heals " + getHealAmount() + " HP";

@@ -19,6 +19,7 @@ public final class FusionVerification {
     public static void main(String[] args) throws Exception {
         placement();
         recipes();
+        consumablePower();
         coreFlow();
         swing(Path.of(args[0]));
         System.out.println("FusionVerification: " + checks + " checks passed.");
@@ -88,16 +89,80 @@ public final class FusionVerification {
         player.addItem(high);
         player.addItem(different);
         player.equipWeapon(low);
-        check(player.fuseItems(low, high) == null, "Equipped gear is protected");
-        player.equipWeapon(null);
-        check(player.fuseItems(low, different) == null && player.fuseItems(high, high) == null, "Different types and same instance are rejected");
-        Weapon upgraded = (Weapon) player.fuseItems(low, high);
+        check(FusionTable.candidates(player, null).equals(List.of(0, 1))
+                && FusionTable.candidates(player, low).equals(List.of(1)), "Equipped gear and its spare are selectable");
+        check(player.fuseItems(low, different) == null && player.fuseItems(high, high) == null
+                && player.getEquippedWeapon() == low, "Invalid pairs preserve equipment");
+        Weapon upgraded = (Weapon) player.fuseItems(high, low);
         check(upgraded.getItemLevel() == 4 && upgraded.getAttackBonus() == 10, "Equipment preserves the higher item level");
+        check(player.getEquippedWeapon() == upgraded && !player.getInventory().contains(low),
+                "Fusing an equipped second ingredient equips the result and consumes the original");
+        check(FusionTable.candidates(player, low).isEmpty(), "Consumed item cannot select a partner");
+
+        Armor armor = (Armor) EquipmentCatalog.LEATHER_ARMOR.createItem(RewardRarity.NORMAL);
+        Armor spare = (Armor) EquipmentCatalog.LEATHER_ARMOR.createItem(RewardRarity.NORMAL);
+        player.equipArmor(armor);
+        player.addItem(spare);
+        Item upgradedArmor = player.fuseItems(armor, spare);
+        check(player.getEquippedArmor() == upgradedArmor && !player.getInventory().contains(armor)
+                && player.getEquippedWeapon() == upgraded, "Armor upgrade only changes the armor slot");
         Item key = new KeyItem("Copper Key", 'k', "copper", "Copper Door");
         Item anotherKey = new KeyItem("Copper Key", 'k', "copper", "Copper Door");
         player.addItem(key);
         player.addItem(anotherKey);
         check(player.fuseItems(key, anotherKey) == null && player.getInventory().contains(key), "Keys are excluded");
+    }
+
+    private static void consumablePower() {
+        Game game = trial();
+        Player player = game.getPlayer();
+        Potion healing = (Potion) player.getInventory().stream().filter(Potion.class::isInstance).findFirst().orElseThrow();
+        Potion other = (Potion) player.getInventory().stream().filter(i -> i instanceof Potion && i != healing)
+                .findFirst().orElseThrow();
+        Potion preview = (Potion) FusionTable.preview(player, healing, other);
+        check(preview.getHealAmount() == 20 && new Potion(RewardRarity.RARE).getHealAmount() == 13,
+                "Fused healing potency is separate from standard rarity loot");
+        game.handleCommand("F");
+        int first = player.getInventory().indexOf(healing) + 1;
+        int second = player.getInventory().indexOf(other) + 1;
+        game.handleCommand("FUSE " + first + " " + second);
+        Potion fused = (Potion) player.getInventory().get(first - 1);
+        player.increaseMaxHp(10);
+        player.takeDamage(16);
+        game.handleCommand("0");
+        game.handleCommand("I");
+        game.handleCommand(Integer.toString(first));
+        check(player.getHp() == 24 && !player.getInventory().contains(fused),
+                "Drinking a fused potion restores the previewed 20 HP exactly once");
+
+        Player test = new Player(1, 1, Direction.NORTH);
+        test.addItem(preview);
+        Potion found = new Potion(RewardRarity.RARE);
+        test.addItem(found);
+        check(((Potion) FusionTable.preview(test, found, preview)).getHealAmount() == 33,
+                "Mixed found and fused bottles sum both strengths");
+        test.addItem(new ManaPotion(RewardRarity.NORMAL));
+        test.addItem(new ManaPotion(RewardRarity.NORMAL));
+        test.addItem(new Bomb());
+        check(((ManaPotion) FusionTable.preview(test, test.getInventory().get(2), test.getInventory().get(3)))
+                .getManaAmount() == 16, "Two 8 Mana bottles fuse into a 16 Mana bottle");
+        test.removeItem(found);
+        Bomb secondBomb = new Bomb();
+        test.addItem(secondBomb);
+        Bomb firstBomb = (Bomb) test.getInventory().get(test.getInventory().indexOf(secondBomb) - 1);
+        check(((Bomb) test.fuseItems(firstBomb, secondBomb)).getDamage() == 20, "Two bombs fuse into a 20-damage bomb");
+
+        Player antidoteUser = new Player(1, 1, Direction.NORTH);
+        Antidote a = new Antidote();
+        Antidote b = new Antidote();
+        antidoteUser.addItem(a);
+        antidoteUser.addItem(b);
+        Antidote antidote = (Antidote) antidoteUser.fuseItems(a, b);
+        antidoteUser.takeDamage(5);
+        antidoteUser.poison(3);
+        antidote.useFromInventory(antidoteUser);
+        check(antidoteUser.getPoisonTurns() == 0 && antidoteUser.getHp() == 17,
+                "Fused Normal antidotes cure poison and grant the Rare healing floor");
     }
 
     private static void coreFlow() {
@@ -114,8 +179,9 @@ public final class FusionVerification {
         game.handleCommand("FUSE 1 3");
         check(player.getInventory().size() == count, "Different rarity cannot combine");
         game.handleCommand("FUSE 1 2");
-        check(player.getInventory().size() == count - 1 && player.getInventory().getFirst().getRarity() == RewardRarity.RARE,
-                "Matching swords yield one Rare sword");
+        check(player.getInventory().size() == count - 1 && player.getInventory().getFirst().getRarity() == RewardRarity.RARE
+                        && player.getEquippedWeapon() == player.getInventory().getFirst(),
+                "Matching swords yield one Rare sword and keep it equipped");
         game.handleCommand("FUSE 1 2");
         check(player.getInventory().size() == count - 2 && player.getInventory().getFirst().getRarity() == RewardRarity.EPIC,
                 "Two Rare swords yield one Epic sword");
@@ -148,10 +214,17 @@ public final class FusionVerification {
                 controller.dispatchKey("LEFT");
                 check(controller.getFusionFirst() == null && game.getPlayer().getInventory().size() == count,
                         "Changing the first item is free");
+                controller.dispatchKey("ESCAPE");
+                controller.dispatchKey("I");
+                controller.selectInventoryIndex(0);
+                save(panel, out.resolve("inventory-pair.png"));
+                controller.dispatchKey("F");
+                check(controller.getOverlay() == OverlayMode.FUSION && controller.getFusionFirst() == game.getPlayer().getEquippedWeapon(),
+                        "Inventory F at the table preselects the equipped ingredient");
                 controller.dispatchKey("ENTER");
-                controller.dispatchKey("ENTER");
-                check(game.getPlayer().getInventory().size() == count - 1 && controller.getFusionFirst() == null,
-                        "Confirm fuses one pair and clears its selection");
+                check(game.getPlayer().getInventory().size() == count - 1 && controller.getFusionFirst() == null
+                                && game.getPlayer().getEquippedWeapon().getRarity() == RewardRarity.RARE,
+                        "Confirm fuses one pair, auto-equips the result and clears its selection");
                 controller.dispatchKey("ESCAPE");
                 check(controller.getOverlay() == OverlayMode.NONE && game.getMode() == GameMode.EXPLORE,
                         "Esc leaves the workbench");

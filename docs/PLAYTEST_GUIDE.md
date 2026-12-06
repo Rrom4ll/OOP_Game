@@ -2,7 +2,7 @@
 
 ## Gate Warden
 
-จาก **Review Scenarios** ในเมนูหลัก เลือก **Gate Warden - Floor 5** ฉากนี้มีหอก เกราะหนัง Brace และยาฟื้น HP สองขวด เปิดตรงได้จากตัวเลือกเดียวกันใน ReviewScenarios.vbs หรือใช้ --scenario warden-arena
+เปิดไฟล์ **ReviewScenarios.vbs** ข้าง game.jar แล้วเลือก **Gate Warden - Floor 5** ฉากนี้มีหอก เกราะหนัง Brace และยาฟื้น HP สองขวด เปิดตรงด้วย --scenario warden-arena ได้
 
 ลองอ่านท่าทางของบอสจากฉากจริง ใช้พื้นที่ในห้องและเสาสี่ต้น ทดลองเข้าบันไดขณะที่บอสยังอยู่ จากนั้นชนะและลงบันไดเพื่อจบฉาก
 
@@ -12,7 +12,7 @@
 
 ## โต๊ะฟิวชั่น
 
-เลือก **Fusion Table** ใน ReviewScenarios แล้วกด F กด Enter เลือก Iron Sword Normal ชิ้นแรก ดูตัวอย่าง Iron Sword Rare ที่ใช้ iLv ของดาบชิ้นที่สูงกว่า แล้วกด Enter เพื่อรวม ในฉากมี Iron Sword Rare อีกเล่มให้รวมต่อเป็น Epic พร้อมคู่เกราะ Rare และ Mana Potion Epic ให้ลอง
+เลือก **Fusion Table** ใน ReviewScenarios แล้วกด F กด Enter เลือก Iron Sword Normal ชิ้นที่สวมอยู่ ดูตัวอย่าง Iron Sword Rare ที่ใช้ iLv ของดาบชิ้นที่สูงกว่า แล้วกด Enter เพื่อรวมและสวมผลลัพธ์อัตโนมัติ หรือเปิด Inventory เลือกดาบ แล้วกด F เพื่อตั้งเป็นชิ้นแรกจากกระเป๋า ในฉากมี Iron Sword Rare อีกเล่มให้รวมต่อเป็น Epic พร้อมคู่เกราะ Rare และ Mana Potion Epic ให้ลอง เลือก Healing Potion ปกติสองขวดเพื่อดูผลรวม 20 HP
 
 ## รอบปกติ
 

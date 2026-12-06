@@ -48,7 +48,8 @@ public final class SoundManager implements AutoCloseable {
     private boolean closed;
     private boolean ambienceWanted = true;
     private boolean muted;
-    private int volume = 65;
+    static final int DEFAULT_VOLUME = 65;
+    private int volume = DEFAULT_VOLUME;
     private int playbackGeneration;
 
     /** Starts loading and playing sound in the background. Headless games keep only the settings. */

@@ -130,6 +130,19 @@ public final class GameController implements GameAnimator.BeatListener {
         return feed;
     }
 
+    private boolean usePersistentAudioSettings;
+
+    void loadAudioSettings() {
+        AudioSettings settings = AudioSettings.load();
+        sound.setVolume(settings.volume());
+        sound.setMuted(settings.muted());
+        usePersistentAudioSettings = true;
+    }
+
+    private void saveAudioSettings() {
+        if (usePersistentAudioSettings) new AudioSettings(sound.getVolume(), sound.isMuted()).save();
+    }
+
     public void startAudio() {
         sound.start();
     }
@@ -148,11 +161,13 @@ public final class GameController implements GameAnimator.BeatListener {
 
     public void toggleSoundMuted() {
         sound.setMuted(!sound.isMuted());
+        saveAudioSettings();
         sound.play(Cue.UI_CLICK);
     }
 
     public void adjustSoundVolume(int delta) {
         sound.setVolume((int) Math.clamp((long) sound.getVolume() + delta, 0L, 100L));
+        saveAudioSettings();
         sound.play(Cue.UI_CLICK);
     }
 
@@ -350,10 +365,38 @@ public final class GameController implements GameAnimator.BeatListener {
     public String getLastFusionFeedback() { return lastFusionFeedback; }
 
     public Item getFusionPreview() {
+        Item second = getSelectedFusionPartner();
+        return second == null ? null : dungeon.FusionTable.preview(game.getPlayer(), fusionFirst, second);
+    }
+
+    public Item getSelectedFusionPartner() {
         List<Integer> rows = getFusionItemIndices();
-        if (fusionFirst == null || fusionSelection >= rows.size()) return null;
-        Player player = game.getPlayer();
-        return dungeon.FusionTable.preview(player, fusionFirst, player.getInventory().get(rows.get(fusionSelection)));
+        return fusionFirst == null || fusionSelection >= rows.size()
+                ? null : game.getPlayer().getInventory().get(rows.get(fusionSelection));
+    }
+
+    boolean hasFusionMatch(Item item) {
+        return item != null && !dungeon.FusionTable.candidates(game.getPlayer(), item).isEmpty();
+    }
+
+    void openFusionFromInventory() {
+        if (overlay != OverlayMode.INVENTORY || animator.isInputLocked()) return;
+        List<Item> inventory = game.getPlayer().getInventory();
+        Item item = selectedInventoryIndex < inventory.size() ? inventory.get(selectedInventoryIndex) : null;
+        if (!hasFusionMatch(item)) {
+            lastInventoryFeedback = "Choose an item that has a matching copy.";
+        } else if (!game.isFusionTableInReach()) {
+            lastInventoryFeedback = "Face a Fusion Table to combine this pair.";
+        } else if (game.isInClosePursuitOrAdjacentThreat()) {
+            lastInventoryFeedback = "Get to safety before fusing.";
+        } else {
+            closeOverlay();
+            executeCoreAction("F");
+            if (overlay == OverlayMode.FUSION) {
+                fusionFirst = item;
+                fusionSelection = 0;
+            }
+        }
     }
 
     public void selectFusionRow(int selection) {
@@ -606,6 +649,10 @@ public final class GameController implements GameAnimator.BeatListener {
     }
 
     private boolean handleInventoryKey(String keyId) {
+        if ("F".equals(keyId)) {
+            openFusionFromInventory();
+            return true;
+        }
         if("X".equals(keyId)) { discardSelectedInventoryItem();return true; }
         if ("I".equals(keyId)) {
             toggleOverlay(OverlayMode.INVENTORY);
