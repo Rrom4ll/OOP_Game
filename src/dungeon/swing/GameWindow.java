@@ -1,7 +1,5 @@
 package dungeon.swing;
 
-import javax.swing.JFrame;
-import javax.swing.WindowConstants;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.GraphicsEnvironment;
@@ -9,6 +7,8 @@ import java.awt.Rectangle;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.awt.event.WindowFocusListener;
+import javax.swing.JFrame;
+import javax.swing.WindowConstants;
 
 /**
  * Resizable top-level Swing window hosting {@link GamePanel}.
@@ -28,8 +28,8 @@ public final class GameWindow extends JFrame {
         this(new GamePanel());
     }
 
-    public GameWindow(dungeon.Game game) {
-        this(new GamePanel(new GameController(game != null ? game : new dungeon.Game())));
+    public GameWindow(dungeon.game.Game game) {
+        this(new GamePanel(new GameController(game != null ? game : new dungeon.game.Game())));
     }
 
     public GameWindow(GamePanel gamePanel) {

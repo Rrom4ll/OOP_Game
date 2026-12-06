@@ -1,13 +1,42 @@
 package dungeon;
 
+import dungeon.game.PlayerTestAccess;
+import dungeon.enemy.Enemy;
+import dungeon.enemy.EnemyAiConfig;
+import dungeon.enemy.EnemyTurnEvent;
+import dungeon.enemy.GuardBehavior;
+import dungeon.game.Game;
+import dungeon.game.Player;
+import dungeon.item.Antidote;
+import dungeon.item.Bomb;
+import dungeon.item.EquipmentCatalog;
+import dungeon.item.Potion;
+import dungeon.item.Weapon;
+import dungeon.review.ReviewScenarios;
+import dungeon.reward.RewardConfig;
+import dungeon.reward.RewardRarity;
+import dungeon.skill.Skill;
+import dungeon.skill.SkillCatalog;
 import dungeon.swing.*;
-import dungeon.swing.SoundManager.Cue;
-import javax.swing.SwingUtilities;
-import javax.imageio.ImageIO;
+import dungeon.swing.ActionOutcome;
+import dungeon.swing.GameAnimator;
+import dungeon.swing.GameController;
+import dungeon.swing.GamePanel;
+import dungeon.swing.OverlayMode;
+import dungeon.swing.audio.ActionSoundPolicy;
+import dungeon.swing.audio.SoundManager.Cue;
+import dungeon.swing.render.OverlayRenderer;
+import dungeon.world.Chest;
+import dungeon.world.ChestType;
+import dungeon.world.Direction;
+import dungeon.world.DungeonMap;
+
 import java.awt.image.BufferedImage;
 import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicInteger;
+import javax.imageio.ImageIO;
+import javax.swing.SwingUtilities;
 
 /** Tests real input, typed cue routing and animation beats without requiring an audio device. */
 public final class AudioIntegrationVerification {
@@ -143,7 +172,7 @@ public final class AudioIntegrationVerification {
         check(chest.getWorldTurn()==1&&opening.getOverlay()==OverlayMode.REWARD,"Chest open cue retains mandatory reward/deferred turn");opening.closeAudio();
         Game run=new Game(42);Player p=run.getPlayer();DungeonMap map=run.getMap();Direction entry=null;
         for(Direction d:Direction.values())if(!map.isWall(map.getStairsX()-d.getDx(),map.getStairsY()-d.getDy())&&map.getChestAt(map.getStairsX()-d.getDx(),map.getStairsY()-d.getDy())==null){entry=d;break;}
-        check(entry!=null,"Stairs entry exists");p.relocate(map.getStairsX()-entry.getDx(),map.getStairsY()-entry.getDy(),entry);p.takeDamage(3);p.spendMana(2);
+        check(entry!=null,"Stairs entry exists");PlayerTestAccess.relocate(p, map.getStairsX()-entry.getDx(),map.getStairsY()-entry.getDy(),entry);p.takeDamage(3);p.spendMana(2);
         GameController descending=controller(run);descending.adjustSoundVolume(-20);descending.toggleSoundMuted();
         ActionOutcome floor=descending.executeCoreAction("W");cues(floor,Cue.STEP);descending.completeAnimations();
         check(run.getFloorNumber()==2&&run.getPlayer()==p&&!run.isWon(),"Audio merge preserves endless descent");

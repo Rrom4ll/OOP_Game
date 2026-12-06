@@ -1,25 +1,19 @@
-import dungeon.Direction;
-import dungeon.Enemy;
-import dungeon.Game;
-import dungeon.Item;
-import dungeon.ManaPotion;
-import dungeon.RewardRarity;
-import dungeon.Player;
-import dungeon.Skill;
-import dungeon.SkillCatalog;
-import dungeon.Weapon;
+import dungeon.enemy.Enemy;
+import dungeon.game.Game;
+import dungeon.game.Player;
+import dungeon.item.ManaPotion;
+import dungeon.item.Weapon;
+import dungeon.reward.RewardRarity;
+import dungeon.skill.Skill;
+import dungeon.skill.SkillCatalog;
 import dungeon.swing.ActionOutcome;
-import dungeon.swing.GameController;
 import dungeon.swing.GameAnimator;
+import dungeon.swing.GameController;
 import dungeon.swing.GamePanel;
 import dungeon.swing.OverlayMode;
-import dungeon.swing.OverlayRenderer;
+import dungeon.swing.render.OverlayRenderer;
+import dungeon.world.Direction;
 
-import javax.imageio.ImageIO;
-import javax.swing.Action;
-import javax.swing.JComponent;
-import javax.swing.KeyStroke;
-import javax.swing.SwingUtilities;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
@@ -30,6 +24,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import javax.imageio.ImageIO;
+import javax.swing.Action;
+import javax.swing.JComponent;
+import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 
 /** Domain and actual Swing input verification for Mana, WP, Surge and the Skill overlay. */
 public final class ManaSkillVerification {
@@ -235,7 +234,7 @@ public final class ManaSkillVerification {
         equals(1, secondKill.wpGained, "Only the new level awards WP");
         equals(11, secondKill.afterMaxMana, "Killing-level snapshot captures small Max Mana increase");
         equals(10, secondKill.afterMana, "Basic attack caps at prior Max Mana with no free level refill");
-        equals(dungeon.GameMode.REWARD, game.getMode(), "Level-up kill enters mandatory REWARD mode");
+        equals(dungeon.game.GameMode.REWARD, game.getMode(), "Level-up kill enters mandatory REWARD mode");
 
         Enemy enemy = new Enemy(0, 0, "Reward probe", 1, 1, 5, 2);
         equals(new Enemy.Reward(0, 0), enemy.claimReward(), "Living enemy grants no rewards");
@@ -289,7 +288,7 @@ public final class ManaSkillVerification {
         tap(panel, KeyEvent.VK_I);
         tap(panel, KeyEvent.VK_E);
         equals(OverlayMode.SKILLS, controller.getOverlay(), "E switches directly from Inventory to Skill");
-        equals(dungeon.GameMode.EXPLORE, panel.getGame().getMode(), "Leaving Inventory for Skill restores core EXPLORE");
+        equals(dungeon.game.GameMode.EXPLORE, panel.getGame().getMode(), "Leaving Inventory for Skill restores core EXPLORE");
         tap(panel, KeyEvent.VK_E);
 
         player.gainExp(10);

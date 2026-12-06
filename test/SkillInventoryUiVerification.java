@@ -1,6 +1,12 @@
 package dungeon.swing;
 
-import dungeon.*;
+import dungeon.game.Game;
+import dungeon.game.Player;
+import dungeon.item.Item;
+import dungeon.review.ReviewScenarios;
+import dungeon.reward.RewardOffer;
+import dungeon.skill.SkillCatalog;
+
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.nio.file.*;

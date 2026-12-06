@@ -1,12 +1,12 @@
-import dungeon.Direction;
-import dungeon.Door;
-import dungeon.DungeonMap;
-import dungeon.Enemy;
-import dungeon.Game;
-import dungeon.GameMode;
-import dungeon.Player;
-import dungeon.RenderSize;
-import dungeon.Renderer;
+import dungeon.cli.RenderSize;
+import dungeon.cli.Renderer;
+import dungeon.enemy.Enemy;
+import dungeon.game.Game;
+import dungeon.game.GameMode;
+import dungeon.game.Player;
+import dungeon.world.Direction;
+import dungeon.world.Door;
+import dungeon.world.DungeonMap;
 
 public class RuleVerifier {
     private static int passed = 0;

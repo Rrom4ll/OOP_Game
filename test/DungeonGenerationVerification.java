@@ -1,46 +1,44 @@
-import dungeon.Armor;
-import dungeon.Chest;
-import dungeon.ChestType;
-import dungeon.Direction;
-import dungeon.Door;
-import dungeon.DungeonGenerationConfig;
-import dungeon.DungeonMap;
-import dungeon.DungeonSizePreset;
-import dungeon.DungeonValidationResult;
-import dungeon.DungeonValidator;
-import dungeon.Enemy;
-import dungeon.EnemyAiConfig;
-import dungeon.EnemyPathfinder;
-import dungeon.FixedFloor1MapFactory;
-import dungeon.Game;
-import dungeon.GameMode;
-import dungeon.GuardBehavior;
-import dungeon.Item;
-import dungeon.KeyItem;
 import dungeon.Main;
-import dungeon.ManaPotion;
-import dungeon.Player;
-import dungeon.Potion;
-import dungeon.ProceduralDungeonGenerator;
-import dungeon.PursuerBehavior;
-import dungeon.RenderSize;
-import dungeon.Renderer;
-import dungeon.RewardCard;
-import dungeon.RewardConfig;
-import dungeon.RewardOffer;
-import dungeon.RiskRewardConfig;
-import dungeon.SkillCatalog;
-import dungeon.StatusRewardCard;
-import dungeon.StatusStatType;
-import dungeon.Weapon;
+import dungeon.cli.RenderSize;
+import dungeon.cli.Renderer;
+import dungeon.enemy.Enemy;
+import dungeon.enemy.EnemyAiConfig;
+import dungeon.enemy.EnemyPathfinder;
+import dungeon.enemy.GuardBehavior;
+import dungeon.enemy.PursuerBehavior;
+import dungeon.game.Game;
+import dungeon.game.GameMode;
+import dungeon.game.Player;
+import dungeon.item.Armor;
+import dungeon.item.Item;
+import dungeon.item.KeyItem;
+import dungeon.item.ManaPotion;
+import dungeon.item.Potion;
+import dungeon.item.Weapon;
+import dungeon.reward.RewardCard;
+import dungeon.reward.RewardConfig;
+import dungeon.reward.RewardOffer;
+import dungeon.reward.RiskRewardConfig;
+import dungeon.reward.StatusRewardCard;
+import dungeon.reward.StatusStatType;
+import dungeon.skill.SkillCatalog;
 import dungeon.swing.GameController;
 import dungeon.swing.GamePanel;
 import dungeon.swing.MessageFeed;
 import dungeon.swing.OverlayMode;
 import dungeon.swing.SwingMain;
+import dungeon.world.Chest;
+import dungeon.world.ChestType;
+import dungeon.world.Direction;
+import dungeon.world.Door;
+import dungeon.world.DungeonGenerationConfig;
+import dungeon.world.DungeonMap;
+import dungeon.world.DungeonSizePreset;
+import dungeon.world.DungeonValidationResult;
+import dungeon.world.DungeonValidator;
+import dungeon.world.FixedFloor1MapFactory;
+import dungeon.world.ProceduralDungeonGenerator;
 
-import javax.imageio.ImageIO;
-import javax.swing.SwingUtilities;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
@@ -54,6 +52,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import javax.imageio.ImageIO;
+import javax.swing.SwingUtilities;
 
 /**
  * Headless Phase 5 verification suite covering:
@@ -116,8 +116,8 @@ public final class DungeonGenerationVerification {
             seeds.add(g.getSeed());
             dims.add(m.getWidth() + "x" + m.getHeight());
             layoutHashes.add(wallFingerprint(m));
-            dungeon.FloorValidator.requireValid(m, dungeon.FloorPlan.roll(g.getSeed(), 1));
-            DungeonValidationResult vr = DungeonValidator.validate(new dungeon.ProceduralDungeonGenerator(DungeonGenerationConfig.DEFAULT).createMap(m.getSeed(), dungeon.RewardConfig.DEFAULT), g.getAiConfig());
+            dungeon.world.FloorValidator.requireValid(m, dungeon.world.FloorPlan.roll(g.getSeed(), 1));
+            DungeonValidationResult vr = DungeonValidator.validate(new dungeon.world.ProceduralDungeonGenerator(DungeonGenerationConfig.DEFAULT).createMap(m.getSeed(), dungeon.reward.RewardConfig.DEFAULT), g.getAiConfig());
             assertTrue(vr.isValid(), "Default production Game() map valid: " + vr.formatSummary());
         }
         assertTrue(seeds.size() >= 15, "Production Game() produces fresh random seeds (unique=" + seeds.size() + ")");
@@ -1006,7 +1006,7 @@ public final class DungeonGenerationVerification {
             // Verify seed recorded in Log/Journal (NOT added as extra HUD chrome)
             boolean seedInJournal = false;
             for (MessageFeed.Entry entry : ctrl.getMessageFeed().getJournalEntries()) {
-                if (entry.text.contains("Seed: " + dungeon.SeedCode.encode(seed))) {
+                if (entry.text.contains("Seed: " + dungeon.world.SeedCode.encode(seed))) {
                     seedInJournal = true;
                     break;
                 }
@@ -1041,7 +1041,7 @@ public final class DungeonGenerationVerification {
         // Verify CLI Victory frame includes seed & dimensions
         String[] cliVicFrame = cliRenderer.render(vicGame, RenderSize.LARGE);
         assertCliFrameValid(cliVicFrame, RenderSize.LARGE, "CLI VICTORY");
-        assertTrue(String.join("\n", cliVicFrame).contains("Seed: " + dungeon.SeedCode.encode(vicSeed)),
+        assertTrue(String.join("\n", cliVicFrame).contains("Seed: " + dungeon.world.SeedCode.encode(vicSeed)),
                 "CLI Victory summary displays run seed");
 
         GamePanel vicPanel = new GamePanel(new GameController(vicGame));

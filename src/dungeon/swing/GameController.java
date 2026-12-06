@@ -1,32 +1,37 @@
 package dungeon.swing;
 
-import dungeon.Armor;
-import dungeon.Chest;
-import dungeon.ChestType;
-import dungeon.CurseSpec;
-import dungeon.Direction;
-import dungeon.Door;
-import dungeon.DungeonMap;
-import dungeon.Enemy;
-import dungeon.EnemyTurnEvent;
-import dungeon.Game;
-import dungeon.GameMode;
-import dungeon.Item;
-import dungeon.KeyItem;
-import dungeon.Player;
-import dungeon.Potion;
-import dungeon.ManaPotion;
-import dungeon.RewardOffer;
-import dungeon.Skill;
-import dungeon.Weapon;
-import dungeon.swing.SoundManager.Cue;
+import dungeon.enemy.Enemy;
+import dungeon.enemy.EnemyTurnEvent;
+import dungeon.game.Game;
+import dungeon.game.GameMode;
+import dungeon.game.Player;
+import dungeon.item.Armor;
+import dungeon.item.Item;
+import dungeon.item.KeyItem;
+import dungeon.item.ManaPotion;
+import dungeon.item.Potion;
+import dungeon.item.Weapon;
+import dungeon.reward.RewardOffer;
+import dungeon.skill.Skill;
+import dungeon.swing.audio.ActionSoundPolicy;
+import dungeon.swing.audio.AudioSettings;
+import dungeon.swing.audio.SoundManager;
+import dungeon.swing.audio.SoundManager.Cue;
+import dungeon.swing.render.Presentation;
+import dungeon.swing.render.UiTheme;
+import dungeon.world.Chest;
+import dungeon.world.ChestType;
+import dungeon.world.CurseSpec;
+import dungeon.world.Direction;
+import dungeon.world.Door;
+import dungeon.world.DungeonMap;
 
-import javax.swing.Timer;
 import java.awt.Color;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import javax.swing.Timer;
 
 /**
  * Coordinates the core {@link Game} model, {@link GameAnimator}, {@link MessageFeed},
@@ -66,7 +71,7 @@ public final class GameController implements GameAnimator.BeatListener {
     private int fusionSelection;
     private String lastFusionFeedback = "";
     private String lastMerchantFeedback = "";
-    private dungeon.InventoryDecision shownInventoryDecision;
+    private dungeon.game.InventoryDecision shownInventoryDecision;
     private int pauseSelectionIndex = 0;
     private int journalScrollFromBottom = 0;
     private String lastInventoryFeedback = "";
@@ -357,7 +362,7 @@ public final class GameController implements GameAnimator.BeatListener {
     }
 
     public List<Integer> getFusionItemIndices() {
-        return dungeon.FusionTable.candidates(game.getPlayer(), fusionFirst);
+        return dungeon.trade.FusionTable.candidates(game.getPlayer(), fusionFirst);
     }
 
     public Item getFusionFirst() { return fusionFirst; }
@@ -366,7 +371,7 @@ public final class GameController implements GameAnimator.BeatListener {
 
     public Item getFusionPreview() {
         Item second = getSelectedFusionPartner();
-        return second == null ? null : dungeon.FusionTable.preview(game.getPlayer(), fusionFirst, second);
+        return second == null ? null : dungeon.trade.FusionTable.preview(game.getPlayer(), fusionFirst, second);
     }
 
     public Item getSelectedFusionPartner() {
@@ -375,11 +380,11 @@ public final class GameController implements GameAnimator.BeatListener {
                 ? null : game.getPlayer().getInventory().get(rows.get(fusionSelection));
     }
 
-    boolean hasFusionMatch(Item item) {
-        return item != null && !dungeon.FusionTable.candidates(game.getPlayer(), item).isEmpty();
+    public boolean hasFusionMatch(Item item) {
+        return item != null && !dungeon.trade.FusionTable.candidates(game.getPlayer(), item).isEmpty();
     }
 
-    void openFusionFromInventory() {
+    public void openFusionFromInventory() {
         if (overlay != OverlayMode.INVENTORY || animator.isInputLocked()) return;
         List<Item> inventory = game.getPlayer().getInventory();
         Item item = selectedInventoryIndex < inventory.size() ? inventory.get(selectedInventoryIndex) : null;
@@ -457,7 +462,7 @@ public final class GameController implements GameAnimator.BeatListener {
             return java.util.stream.IntStream.range(0, merchant.getOffers().size()).boxed().toList();
         }
         return java.util.stream.IntStream.range(0, inventory.size())
-                .filter(index -> dungeon.Merchant.canSell(game.getPlayer(), inventory.get(index))).boxed().toList();
+                .filter(index -> dungeon.trade.Merchant.canSell(game.getPlayer(), inventory.get(index))).boxed().toList();
     }
 
     public void showMerchantTab(boolean sell) {
@@ -859,7 +864,7 @@ public final class GameController implements GameAnimator.BeatListener {
         ActionOutcome outcome = executeCoreAction((player.hasLearnedSkill(skill) ? "CAST " : "LEARN ")
                 + skill.getId());
         lastSkillFeedback = outcome.lastCoreMessage;
-        if (outcome.worldTurnAdvanced && outcome.usedSkill instanceof dungeon.TacticalSkill) overlay = OverlayMode.NONE;
+        if (outcome.worldTurnAdvanced && outcome.usedSkill instanceof dungeon.skill.TacticalSkill) overlay = OverlayMode.NONE;
     }
 
     public void equipSelectedSkill(int slot) {
@@ -973,7 +978,7 @@ public final class GameController implements GameAnimator.BeatListener {
     /** Original inventory indices in the same category order used by the item list. */
     public List<Integer> getInventoryDisplayOrder() {
         List<Integer> order=new ArrayList<>();
-        for(dungeon.InventoryPolicy.Row row:dungeon.InventoryPolicy.rows(game.getPlayer())) order.add(row.inventoryIndex());
+        for(dungeon.game.InventoryPolicy.Row row:dungeon.game.InventoryPolicy.rows(game.getPlayer())) order.add(row.inventoryIndex());
         return order;
     }
 
@@ -1033,9 +1038,9 @@ public final class GameController implements GameAnimator.BeatListener {
         if(overlay!=OverlayMode.INVENTORY || animator.isInputLocked() || game.getPlayer().getInventory().isEmpty()) return;
         executeCoreAction("DROP "+(getSelectedInventoryIndex()+1));
     }
-    public List<dungeon.InventoryPolicy.Row> getInventoryReplacementRows() {
+    public List<dungeon.game.InventoryPolicy.Row> getInventoryReplacementRows() {
         var decision=game.getInventoryDecision();
-        return decision==null?List.of():dungeon.InventoryPolicy.replacementRows(game.getPlayer(),decision.item());
+        return decision==null?List.of():dungeon.game.InventoryPolicy.replacementRows(game.getPlayer(),decision.item());
     }
     public int getInventoryChoiceIndex() { return inventoryChoiceIndex; }
     public void selectInventoryReplacement(int index) {
@@ -1047,7 +1052,7 @@ public final class GameController implements GameAnimator.BeatListener {
     public void confirmInventoryChoice() {
         if(animator.isInputLocked()) return;
         var decision=game.getInventoryDecision();if(decision==null) return;
-        if(decision.kind()==dungeon.InventoryDecision.Kind.DISCARD) executeCoreAction("CONFIRM");
+        if(decision.kind()==dungeon.game.InventoryDecision.Kind.DISCARD) executeCoreAction("CONFIRM");
         else {
             var rows=getInventoryReplacementRows();
             if(!rows.isEmpty()) executeCoreAction("REPLACE "+(rows.get(Math.min(inventoryChoiceIndex,rows.size()-1)).inventoryIndex()+1));
@@ -1659,7 +1664,7 @@ public final class GameController implements GameAnimator.BeatListener {
             );
         }
 
-        dungeon.Item ground=map.getFloorItemAt(player.getX(),player.getY());
+        dungeon.item.Item ground=map.getFloorItemAt(player.getX(),player.getY());
         if(ground!=null) return new ContextHint(ground.getName(),"[Enter] Pick up",UiTheme.ACCENT_SILVER);
         return null;
     }

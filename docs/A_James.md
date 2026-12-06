@@ -6,7 +6,7 @@
 
 | ส่วน | ไฟล์หลัก |
 |---|---|
-| โลกและแผนที่สุ่ม | `src/dungeon/Game.java`, `DungeonMap.java`, `Direction.java`, `Door.java`, `DungeonMapFactory.java`, `ProceduralDungeonGenerator.java`, `FixedFloor1MapFactory.java`, `DungeonValidator.java`, `DungeonSizePreset.java`, `DungeonGenerationConfig.java` |
+| โลกและแผนที่สุ่ม | `src/dungeon/game/Game.java`, `DungeonMap.java`, `Direction.java`, `Door.java`, `DungeonMapFactory.java`, `ProceduralDungeonGenerator.java`, `FixedFloor1MapFactory.java`, `DungeonValidator.java`, `DungeonSizePreset.java`, `DungeonGenerationConfig.java` |
 | AI เทิร์นโลก | `EnemyBehavior.java`, `PursuerBehavior.java`, `GuardBehavior.java`, `EnemyTurnScheduler.java`, `EnemyTurnContext.java`, `EnemyPathfinder.java`, `EnemyAiConfig.java` |
 | ปุ่มและหน้าต่าง | `src/dungeon/swing/SwingMain.java`, `GameWindow.java`, `GamePanel.java`, `GameController.java`, `ReviewScenarioLauncherMain.java` |
 | จังหวะภาพ | `ActionOutcome.java`, `GameAnimator.java`, `Presentation.java`, `RewardUiState.java`, `MessageFeed.java` |

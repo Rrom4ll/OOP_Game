@@ -1,5 +1,38 @@
 package dungeon;
 
+import dungeon.reward.RewardTestAccess;
+import dungeon.game.PlayerTestAccess;
+import dungeon.enemy.Enemy;
+import dungeon.enemy.EnemyAiConfig;
+import dungeon.enemy.GuardBehavior;
+import dungeon.game.Game;
+import dungeon.game.GameMode;
+import dungeon.game.InventoryPolicy;
+import dungeon.game.Player;
+import dungeon.item.Armor;
+import dungeon.item.EquipmentCatalog;
+import dungeon.item.Item;
+import dungeon.item.KeyItem;
+import dungeon.item.ManaPotion;
+import dungeon.item.Potion;
+import dungeon.item.Weapon;
+import dungeon.review.ReviewScenarios;
+import dungeon.reward.CapacityRewardDefinition;
+import dungeon.reward.RewardCard;
+import dungeon.reward.RewardCatalog;
+import dungeon.reward.RewardConfig;
+import dungeon.reward.RewardOffer;
+import dungeon.reward.RewardQualityTier;
+import dungeon.reward.RewardRarity;
+import dungeon.reward.RewardSource;
+import dungeon.skill.SkillCatalog;
+import dungeon.world.Chest;
+import dungeon.world.ChestType;
+import dungeon.world.CurseCostType;
+import dungeon.world.CurseSpec;
+import dungeon.world.Direction;
+import dungeon.world.DungeonMap;
+
 import java.util.*;
 
 /** Capacity, identity, transaction boundaries and paid turns, using the authoritative engine. */
@@ -104,7 +137,7 @@ public final class InventoryCapacityVerification {
     private static void growth() {
         Game g=new Game(777);Player p=g.getPlayer();
         var weapon=new CapacityRewardDefinition(InventoryPolicy.Category.WEAPON);
-        for(int i=0;i<100;i++)weapon.createCard(RewardRarity.NORMAL,RewardConfig.DEFAULT).apply(p);
+        for(int i=0;i<100;i++)RewardTestAccess.apply(weapon.createCard(RewardRarity.NORMAL,RewardConfig.DEFAULT), p);
         check(p.getInventoryCapacity(InventoryPolicy.Category.WEAPON)==103,"No gameplay upgrade ceiling");
         var all=new CapacityRewardDefinition(null);
         check(!all.supportsRarity(RewardRarity.NORMAL)&&all.supportsRarity(RewardRarity.RARE),"All-capacity is rarer without rarity rerolls");
@@ -113,7 +146,7 @@ public final class InventoryCapacityVerification {
         check(allCard.getHeadlineDelta().equals("+2 Slots Each")
                 && allCard.getDescription().contains("weapons, armor, and consumables"),
                 "All-capacity card spells out the number and the affected bags");
-        check(!allCard.preview(p).formatTransition().contains("/") && !allCard.apply(p).contains("/"),
+        check(!allCard.preview(p).formatTransition().contains("/") && !RewardTestAccess.apply(allCard, p).contains("/"),
                 "Capacity preview and claim avoid unlabeled slash-separated values");
         check(p.getInventoryCapacity(InventoryPolicy.Category.WEAPON)==105&&p.getInventoryCapacity(InventoryPolicy.Category.ARMOR)==5
                 &&p.getInventoryCapacity(InventoryPolicy.Category.CONSUMABLE)==7,"All capacity increases each storage category");
@@ -122,7 +155,7 @@ public final class InventoryCapacityVerification {
             DungeonMap map=g.getMap();Direction direction=Direction.NORTH;
             for(Direction d:Direction.values())if(!map.isWall(map.getStairsX()-d.getDx(),map.getStairsY()-d.getDy())
                     &&map.getChestAt(map.getStairsX()-d.getDx(),map.getStairsY()-d.getDy())==null){direction=d;break;}
-            p.relocate(map.getStairsX()-direction.getDx(),map.getStairsY()-direction.getDy(),direction);g.handleCommand("W");
+            PlayerTestAccess.relocate(p, map.getStairsX()-direction.getDx(),map.getStairsY()-direction.getDy(),direction);g.handleCommand("W");
             check(p.getInventoryCapacity(InventoryPolicy.Category.WEAPON)==105,"Capacity persists between floors");
         }
         p.takeDamage(p.getHp());g.handleCommand("A");g.handleCommand("R");

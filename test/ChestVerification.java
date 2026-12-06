@@ -1,39 +1,33 @@
-import dungeon.Armor;
-import dungeon.Chest;
-import dungeon.ChestType;
-import dungeon.Direction;
-import dungeon.DungeonMap;
-import dungeon.EquipmentCatalog;
-import dungeon.EquipmentRewardCard;
-import dungeon.EquipmentSlot;
-import dungeon.Game;
-import dungeon.GameMode;
-import dungeon.Item;
-import dungeon.ItemDefinition;
-import dungeon.Player;
-import dungeon.RewardCard;
-import dungeon.RewardCatalog;
-import dungeon.RewardCategory;
-import dungeon.RewardOffer;
-import dungeon.RewardPreview;
-import dungeon.RewardRarity;
-import dungeon.RewardSource;
-import dungeon.SkillCatalog;
-import dungeon.StatusRewardCard;
-import dungeon.Weapon;
+import dungeon.game.Game;
+import dungeon.game.GameMode;
+import dungeon.game.Player;
+import dungeon.item.Armor;
+import dungeon.item.EquipmentCatalog;
+import dungeon.item.EquipmentSlot;
+import dungeon.item.Item;
+import dungeon.item.ItemDefinition;
+import dungeon.item.Weapon;
+import dungeon.reward.EquipmentRewardCard;
+import dungeon.reward.RewardCard;
+import dungeon.reward.RewardCatalog;
+import dungeon.reward.RewardCategory;
+import dungeon.reward.RewardOffer;
+import dungeon.reward.RewardPreview;
+import dungeon.reward.RewardRarity;
+import dungeon.reward.RewardSource;
+import dungeon.skill.SkillCatalog;
 import dungeon.swing.GameAnimator;
 import dungeon.swing.GameController;
 import dungeon.swing.GamePanel;
 import dungeon.swing.OverlayMode;
-import dungeon.swing.OverlayRenderer;
-import dungeon.swing.Presentation;
-import dungeon.swing.SceneRenderer;
+import dungeon.swing.render.OverlayRenderer;
+import dungeon.swing.render.Presentation;
+import dungeon.swing.render.SceneRenderer;
+import dungeon.world.Chest;
+import dungeon.world.ChestType;
+import dungeon.world.Direction;
+import dungeon.world.DungeonMap;
 
-import javax.imageio.ImageIO;
-import javax.swing.Action;
-import javax.swing.JComponent;
-import javax.swing.KeyStroke;
-import javax.swing.SwingUtilities;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
@@ -46,6 +40,11 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import javax.imageio.ImageIO;
+import javax.swing.Action;
+import javax.swing.JComponent;
+import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 
 /**
  * Headless Phase 2 verification suite covering:
@@ -415,8 +414,8 @@ public final class ChestVerification {
         tapKey(panel, KeyEvent.VK_2);
         tapKey(panel, KeyEvent.VK_3);
         RewardCard c0 = offer.getRevealedCard(0);
-        assertEquals(dungeon.RewardCategory.STATUS,c0.getCategory(),"Status chest includes stat and capacity rewards");
-        int beforeCapacity=p.getInventoryCapacity(dungeon.InventoryPolicy.Category.WEAPON)+p.getInventoryCapacity(dungeon.InventoryPolicy.Category.ARMOR)+p.getInventoryCapacity(dungeon.InventoryPolicy.Category.CONSUMABLE);
+        assertEquals(dungeon.reward.RewardCategory.STATUS,c0.getCategory(),"Status chest includes stat and capacity rewards");
+        int beforeCapacity=p.getInventoryCapacity(dungeon.game.InventoryPolicy.Category.WEAPON)+p.getInventoryCapacity(dungeon.game.InventoryPolicy.Category.ARMOR)+p.getInventoryCapacity(dungeon.game.InventoryPolicy.Category.CONSUMABLE);
         int beforeMaxHp = p.getMaxHp(), beforeHp = p.getHp(), beforeMaxMana = p.getMaxMana();
         int beforeMana = p.getMana(), beforeAtk = p.getBaseAttack(), beforeDef = p.getBaseDefense();
         int beforeExpBonus = p.getExpBonusPercent();
@@ -430,7 +429,7 @@ public final class ChestVerification {
                 p.getMaxHp() != beforeMaxHp || p.getHp() != beforeHp || p.getMaxMana() != beforeMaxMana
                         || p.getMana() != beforeMana || p.getBaseAttack() != beforeAtk
                         || p.getBaseDefense() != beforeDef || p.getExpBonusPercent() != beforeExpBonus
-                        || beforeCapacity!=p.getInventoryCapacity(dungeon.InventoryPolicy.Category.WEAPON)+p.getInventoryCapacity(dungeon.InventoryPolicy.Category.ARMOR)+p.getInventoryCapacity(dungeon.InventoryPolicy.Category.CONSUMABLE),
+                        || beforeCapacity!=p.getInventoryCapacity(dungeon.game.InventoryPolicy.Category.WEAPON)+p.getInventoryCapacity(dungeon.game.InventoryPolicy.Category.ARMOR)+p.getInventoryCapacity(dungeon.game.InventoryPolicy.Category.CONSUMABLE),
                 "Status chest applied exact Phase 1 status effect"
         );
     }

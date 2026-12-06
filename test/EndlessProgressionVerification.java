@@ -1,11 +1,58 @@
 package dungeon;
 
+import dungeon.reward.RewardTestAccess;
+import dungeon.game.PlayerTestAccess;
+import dungeon.enemy.Enemy;
+import dungeon.enemy.EnemyAiConfig;
+import dungeon.enemy.GuardBehavior;
+import dungeon.enemy.PursuerBehavior;
+import dungeon.enemy.RoleBehavior;
+import dungeon.game.Game;
+import dungeon.game.GameMode;
+import dungeon.game.Player;
+import dungeon.item.Antidote;
+import dungeon.item.Armor;
+import dungeon.item.Bomb;
+import dungeon.item.EquipmentCatalog;
+import dungeon.item.Item;
+import dungeon.item.KeyItem;
+import dungeon.item.ManaPotion;
+import dungeon.item.Potion;
+import dungeon.item.Weapon;
+import dungeon.review.ReviewScenarios;
+import dungeon.reward.RewardConfig;
+import dungeon.reward.RewardDefinition;
+import dungeon.reward.RewardGenerator;
+import dungeon.reward.RewardOffer;
+import dungeon.reward.RewardRarity;
+import dungeon.reward.RewardSource;
+import dungeon.reward.RiskRewardConfig;
+import dungeon.reward.SkillRewardDefinition;
+import dungeon.reward.SkillSlotRewardDefinition;
+import dungeon.skill.Skill;
+import dungeon.skill.SkillCatalog;
 import dungeon.swing.*;
-import java.util.*;
-import javax.swing.SwingUtilities;
+import dungeon.swing.ActionOutcome;
+import dungeon.swing.GameController;
+import dungeon.swing.GamePanel;
+import dungeon.swing.OverlayMode;
+import dungeon.world.Chest;
+import dungeon.world.ChestType;
+import dungeon.world.Direction;
+import dungeon.world.Door;
+import dungeon.world.DungeonGenerationConfig;
+import dungeon.world.DungeonMap;
+import dungeon.world.DungeonSizePreset;
+import dungeon.world.FloorPlan;
+import dungeon.world.FloorValidator;
+import dungeon.world.ProceduralDungeonGenerator;
+import dungeon.world.RunFloorFactory;
+
 import java.awt.image.BufferedImage;
 import java.nio.file.*;
+import java.util.*;
 import javax.imageio.ImageIO;
+import javax.swing.SwingUtilities;
 
 /** New production-policy coverage, separate from focused historical geometry fixtures. */
 public final class EndlessProgressionVerification {
@@ -140,7 +187,7 @@ public final class EndlessProgressionVerification {
         SkillSlotRewardDefinition def=new SkillSlotRewardDefinition();
         check(!def.isEligible(p,RewardConfig.DEFAULT),"Slot card gated to L3");p.gainExp(25);
         check(def.isEligible(p,RewardConfig.DEFAULT),"Slot card eligible at L3");
-        for(int i=0;i<3;i++)def.createCard(RewardRarity.RARE,RewardConfig.DEFAULT).apply(p);
+        for(int i=0;i<3;i++)RewardTestAccess.apply(def.createCard(RewardRarity.RARE,RewardConfig.DEFAULT), p);
         check(p.getSkillCapacity()==4&&!def.isEligible(p,RewardConfig.DEFAULT),"Four slot cap");
         check(!p.unlockSkillSlot(),"Cap enforced by model");
         game.handleCommand("EQUIPSKILL surge 4");
@@ -308,7 +355,7 @@ public final class EndlessProgressionVerification {
                     &&!before.isStationAt(before.getStairsX()-d.getDx(),before.getStairsY()-d.getDy())
                     &&before.getChestAt(before.getStairsX()-d.getDx(),before.getStairsY()-d.getDy())==null){entrance=d;break;}
             check(entrance!=null,"Stairs accessible");
-            same.relocate(before.getStairsX()-entrance.getDx(),before.getStairsY()-entrance.getDy(),entrance);
+            PlayerTestAccess.relocate(same, before.getStairsX()-entrance.getDx(),before.getStairsY()-entrance.getDy(),entrance);
             same.addItem(new KeyItem("Old key",'k',"copper","Old floor key"));
             ActionOutcome outcome=ActionOutcome.execute(game,"W");
             check(outcome.type==ActionOutcome.Type.FLOOR_DESCENDED,"Typed descent event");

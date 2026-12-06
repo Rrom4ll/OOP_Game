@@ -1,17 +1,14 @@
 package dungeon.swing;
 
-import dungeon.Direction;
-import dungeon.DungeonMap;
-import dungeon.Game;
-import dungeon.Player;
+import dungeon.game.Game;
+import dungeon.game.Player;
+import dungeon.swing.render.OverlayRenderer;
+import dungeon.swing.render.Presentation;
+import dungeon.swing.render.SceneRenderer;
+import dungeon.swing.render.UiTheme;
+import dungeon.world.Direction;
+import dungeon.world.DungeonMap;
 
-import javax.swing.AbstractAction;
-import javax.swing.ActionMap;
-import javax.swing.InputMap;
-import javax.swing.JComponent;
-import javax.swing.JPanel;
-import javax.swing.KeyStroke;
-import javax.swing.Timer;
 import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
@@ -31,6 +28,13 @@ import java.awt.event.MouseEvent;
 import java.awt.event.MouseWheelEvent;
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.AbstractAction;
+import javax.swing.ActionMap;
+import javax.swing.InputMap;
+import javax.swing.JComponent;
+import javax.swing.JPanel;
+import javax.swing.KeyStroke;
+import javax.swing.Timer;
 
 /**
  * Main Swing game surface implementing the retro pixel Layout B:
@@ -583,7 +587,7 @@ public final class GamePanel extends JPanel {
         int left=(w-(cellWidth+8)*ids.size()+8)/2;
         int column = 0;
         for (int slot = 0; slot < p.getSkillCapacity(); slot++) {
-            dungeon.Skill skill = p.getEquippedSkill(slot);
+            dungeon.skill.Skill skill = p.getEquippedSkill(slot);
             if (skill == null) continue;
             SkillStatusView.Status status=SkillStatusView.status(controller.getGame(),skill);
             Color color=SkillStatusView.color(status);

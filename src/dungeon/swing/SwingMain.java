@@ -1,17 +1,19 @@
 package dungeon.swing;
 
-import dungeon.DungeonGenerationConfig;
-import dungeon.DungeonSizePreset;
-import dungeon.Game;
-import dungeon.ReviewScenarios;
+import dungeon.game.Game;
+import dungeon.review.ReviewScenarios;
+import dungeon.swing.menu.MainMenuPanel;
+import dungeon.swing.menu.SettingsDialog;
+import dungeon.world.DungeonGenerationConfig;
+import dungeon.world.DungeonSizePreset;
 
-import javax.swing.JFrame;
-import javax.swing.WindowConstants;
 import java.awt.Dimension;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
+import javax.swing.WindowConstants;
 
 /**
  * Entry point for the Swing edition of Floor 1: The Sunken Ward.
@@ -150,7 +152,7 @@ public final class SwingMain {
     }
 
     private static long parseSeed(String raw) {
-        return dungeon.SeedCode.parse(raw);
+        return dungeon.world.SeedCode.parse(raw);
     }
 
     private static void printHelp() {

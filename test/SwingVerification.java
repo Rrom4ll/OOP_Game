@@ -1,33 +1,23 @@
-import dungeon.Direction;
-import dungeon.Enemy;
-import dungeon.Game;
-import dungeon.GameMode;
-import dungeon.Item;
-import dungeon.Player;
-import dungeon.RewardCard;
-import dungeon.RewardOffer;
-import dungeon.StatusRewardCard;
-import dungeon.swing.ActionOutcome;
+import dungeon.enemy.Enemy;
+import dungeon.game.Game;
+import dungeon.game.GameMode;
+import dungeon.game.Player;
+import dungeon.item.Item;
+import dungeon.reward.RewardCard;
+import dungeon.reward.RewardOffer;
+import dungeon.reward.StatusRewardCard;
 import dungeon.swing.GameAnimator;
 import dungeon.swing.GameController;
 import dungeon.swing.GamePanel;
 import dungeon.swing.MessageFeed;
 import dungeon.swing.OverlayMode;
-import dungeon.swing.OverlayRenderer;
-import dungeon.swing.Presentation;
-import dungeon.swing.SceneRenderer;
-import dungeon.swing.SoundManager;
-import dungeon.swing.UiTheme;
+import dungeon.swing.audio.SoundManager;
+import dungeon.swing.render.OverlayRenderer;
+import dungeon.swing.render.Presentation;
+import dungeon.swing.render.SceneRenderer;
+import dungeon.swing.render.UiTheme;
+import dungeon.world.Direction;
 
-import javax.sound.sampled.AudioFormat;
-import javax.sound.sampled.AudioInputStream;
-import javax.sound.sampled.AudioSystem;
-import javax.swing.Action;
-import javax.swing.ActionMap;
-import javax.swing.InputMap;
-import javax.swing.JComponent;
-import javax.swing.KeyStroke;
-import javax.swing.SwingUtilities;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
@@ -44,10 +34,19 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.HashSet;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import javax.sound.sampled.AudioFormat;
+import javax.sound.sampled.AudioInputStream;
+import javax.sound.sampled.AudioSystem;
+import javax.swing.Action;
+import javax.swing.ActionMap;
+import javax.swing.InputMap;
+import javax.swing.JComponent;
+import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 
 /**
  * Headless Swing verification suite executed on the Swing EDT (-Djava.awt.headless=true).
@@ -789,7 +788,7 @@ public final class SwingVerification {
                 assertTrue(offer != null && offer.areAllRevealed(), "Win route revealed all 3 cards before confirm");
                 assertEquals(0, offer.getSelectedIndex(), "Win route selected card 1 before confirm");
                 RewardCard chosen = offer.getRevealedCard(0);
-                assertEquals(dungeon.RewardCategory.STATUS,chosen.getCategory(),"Level-up status/capacity category");
+                assertEquals(dungeon.reward.RewardCategory.STATUS,chosen.getCategory(),"Level-up status/capacity category");
                 if(chosen instanceof StatusRewardCard sc) {
                 int mag = sc.getMagnitude();
                 switch (sc.getStatType()) {

@@ -1,16 +1,37 @@
 package dungeon;
 
+import dungeon.world.FloorTestAccess;
+import dungeon.game.PlayerTestAccess;
+import dungeon.enemy.Enemy;
+import dungeon.enemy.EnemyAiConfig;
+import dungeon.game.Game;
+import dungeon.game.GameMode;
+import dungeon.game.InventoryPolicy;
+import dungeon.game.Player;
+import dungeon.item.EquipmentCatalog;
+import dungeon.item.Item;
+import dungeon.item.KeyItem;
+import dungeon.item.Potion;
+import dungeon.review.ReviewScenarios;
+import dungeon.reward.RewardConfig;
+import dungeon.reward.RewardRarity;
+import dungeon.skill.SkillCatalog;
 import dungeon.swing.GameController;
 import dungeon.swing.GamePanel;
 import dungeon.swing.OverlayMode;
+import dungeon.trade.Merchant;
+import dungeon.world.Direction;
+import dungeon.world.DungeonMap;
+import dungeon.world.ProceduralDungeonGenerator;
+import dungeon.world.RunFloorFactory;
 
-import javax.imageio.ImageIO;
-import javax.swing.SwingUtilities;
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
+import javax.imageio.ImageIO;
+import javax.swing.SwingUtilities;
 
 public final class MerchantVerification {
     private static int checks;
@@ -36,7 +57,7 @@ public final class MerchantVerification {
             if (stall == null) continue;
             found++;
             int x = stall.getX(), y = stall.getY();
-            boolean[][] reachable = FloorValidator.reachable(a, Set.of());
+            boolean[][] reachable = FloorTestAccess.reachable(a, Set.of());
             check(!reachable[y][x], "Merchant is a solid tile");
             check(java.util.Arrays.stream(Direction.values())
                     .anyMatch(direction -> reachable[y + direction.getDy()][x + direction.getDx()]),
@@ -166,7 +187,7 @@ public final class MerchantVerification {
             int x = floor.getStairsX() - dir.getDx(), y = floor.getStairsY() - dir.getDy();
             if (!floor.isWall(x, y) && floor.getLivingEnemyAt(x, y) == null
                     && floor.getChestAt(x, y) == null) {
-                traveler.relocate(x, y, dir);
+                PlayerTestAccess.relocate(traveler, x, y, dir);
                 break;
             }
         }

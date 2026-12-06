@@ -1,6 +1,6 @@
 package dungeon.swing;
 
-import dungeon.RewardOffer;
+import dungeon.reward.RewardOffer;
 
 import java.util.Arrays;
 

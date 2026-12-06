@@ -2,19 +2,50 @@
 
 โครงสร้าง Java Swing Endless บน main ดู [กติกา](GAME_DESIGN.md) และ [สถานะ](EXECUTION_STATUS.md)
 
-## โฟลเดอร์
+## โครงสร้างซอร์สโค้ด
+
+ซอร์สเกมจัดอยู่ใน `src/dungeon` และแบ่งเป็นแพ็กเกจ Java ดังนี้
+
+| แพ็กเกจ | หน้าที่ |
+|---|---|
+| `dungeon.game` | การประสานงานของโลกเกมและเทิร์น (`Game`), `Player` และนโยบายของช่องเก็บของ (inventory) |
+| `dungeon.world` | แผนที่ การสร้างด่าน ประตู หีบ seed และสนามต่อสู้ของ Warden |
+| `dungeon.enemy` | AI ของศัตรู พฤติกรรม และการทำงานตามเทิร์น |
+| `dungeon.item` | อุปกรณ์ ไอเทมใช้สิ้นเปลือง และนิยามของไอเทม |
+| `dungeon.skill` | สกิล ความก้าวหน้า และชุดสกิลที่เลือกใช้ (loadout) |
+| `dungeon.reward` | การ์ด ความหายาก ตัวเลือกรางวัล และค่าตั้งความเสี่ยง |
+| `dungeon.trade` | พ่อค้าและการหลอมรวม (fusion) |
+| `dungeon.review` | ฉากทดสอบแบบกำหนดค่าเริ่มต้น |
+| `dungeon.cli` | ตัวแสดงผลบนเทอร์มินัล |
+| `dungeon.swing` | การรับอินพุตของเกม หน้าต่าง และสถานะของ UI |
+| `dungeon.swing.render` | ฉาก (scene) โอเวอร์เลย์ งานภาพ และธีม UI |
+| `dungeon.swing.menu` | เมนูหลักและหน้าตั้งค่า |
+| `dungeon.swing.audio` | เสียง และการตั้งค่าเสียงที่บันทึกไว้ |
+
+### จุดเริ่มต้นของโปรแกรม
+
+- CLI `dungeon.Main`
+- GUI (Swing) `dungeon.swing.SwingMain`
+- ตัวเปิดฉากทดสอบ `dungeon.swing.ReviewScenarioLauncherMain`
+
+### ต้องแก้ตรงไหน
+
+- **การสร้างด่าน** แก้ในแพ็กเกจ `dungeon.world` ซึ่งดูแลแผนที่ การสร้างด่าน ประตู หีบ และ seed
+- **Warden** แก้สนามและแพตเทิร์นของบอสที่ `dungeon.world.WardenArena`
+- **ไอเทมใหม่** แก้นิยามและประเภทไอเทมใน `dungeon.item` หากไอเทมมีผลต่อช่องเก็บของหรือ `Player` ให้ดูนโยบายใน `dungeon.game` ด้วย
+
+## โฟลเดอร์ประกอบ
 
 ```text
-src/dungeon/          Core Java: player, world, rewards, skills, AI, floor policies
-src/dungeon/swing/    View/controller, ASCII art, presentation animation, input
 resources/fonts/     Pixelify Sans + OFL
 scripts/build/       Build.ps1 ตัวจริง (root Build.ps1 เป็น wrapper)
-scripts/launch/      ต้นฉบับ launchers; build คัดลอกไป release แบบ flat
+scripts/launch/     ตัวเปิดเกมและสคริปต์ที่ใช้ร่วมกัน
+ReviewScenarios.vbs ตัวเปิดฉากทดสอบข้าง game.jar
 scripts/test/        ทางเข้า Verify All
 scripts/playtest/    ส่งออก packet ใหม่พร้อม runtime / TEST-THIS / RESULT / BUILD-INFO
- test/               16 verification suites + focused fixtures + win-route
- docs/               กติกา/คู่มือปัจจุบัน
- build/ release/ supervision/   ผลสร้างและ CLI logs, ไม่ commit
+test/                ชุดตรวจ 19 ชุดและข้อมูลทดสอบ
+docs/                กติกาและคู่มือปัจจุบัน
+build/ release/ supervision/   ผลบิลด์และบันทึกทดสอบ
 ```
 
 ## ขอบเขต OOP

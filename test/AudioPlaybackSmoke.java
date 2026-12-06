@@ -1,6 +1,7 @@
-import dungeon.swing.SoundManager;
-import javax.sound.sampled.*;
+import dungeon.swing.audio.SoundManager;
+
 import java.awt.GraphicsEnvironment;
+import javax.sound.sampled.*;
 
 /** Optional real-device smoke test. Excluded from headless/CI suites; --play explicitly enables output. */
 public final class AudioPlaybackSmoke {

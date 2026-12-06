@@ -1,12 +1,14 @@
 package dungeon.swing;
 
-import dungeon.ChestType;
-import dungeon.Direction;
-import dungeon.Enemy;
-import dungeon.EnemyTurnEvent;
-import dungeon.Game;
-import dungeon.GameMode;
-import dungeon.Player;
+import dungeon.enemy.Enemy;
+import dungeon.enemy.EnemyTurnEvent;
+import dungeon.game.Game;
+import dungeon.game.GameMode;
+import dungeon.game.Player;
+import dungeon.swing.render.Presentation;
+import dungeon.swing.render.UiTheme;
+import dungeon.world.ChestType;
+import dungeon.world.Direction;
 
 import java.awt.Color;
 import java.util.ArrayDeque;

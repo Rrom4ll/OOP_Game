@@ -1,15 +1,31 @@
 package dungeon;
 
+import dungeon.game.PlayerTestAccess;
+import dungeon.enemy.Enemy;
+import dungeon.enemy.EnemyTurnEvent;
+import dungeon.game.Game;
+import dungeon.game.GameMode;
+import dungeon.game.Player;
+import dungeon.item.EquipmentCatalog;
+import dungeon.item.Weapon;
+import dungeon.review.ReviewScenarios;
+import dungeon.reward.RewardConfig;
+import dungeon.reward.RewardOffer;
+import dungeon.reward.RewardRarity;
 import dungeon.swing.ActionOutcome;
 import dungeon.swing.GameController;
 import dungeon.swing.GamePanel;
 import dungeon.swing.SwingMain;
+import dungeon.world.Direction;
+import dungeon.world.DungeonMap;
+import dungeon.world.ProceduralDungeonGenerator;
+import dungeon.world.RunFloorFactory;
 
-import javax.imageio.ImageIO;
-import javax.swing.SwingUtilities;
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import javax.imageio.ImageIO;
+import javax.swing.SwingUtilities;
 
 public final class WardenVerification {
     private static int checks;
@@ -35,7 +51,7 @@ public final class WardenVerification {
         check(game.getFloorNumber() == 5 && game.getPlayer().getFloorNumber() == 5, "Trial starts on floor 5");
         DungeonMap map = game.getMap();
         check(map.getWardenArena().getPillarsRemaining() == 4 && map.isStairsSealed(), "Four pillars and sealed stairs");
-        game.getPlayer().relocate(8, 2, Direction.NORTH);
+        PlayerTestAccess.relocate(game.getPlayer(), 8, 2, Direction.NORTH);
         game.handleCommand("W");
         check(game.getWorldTurn() == 0 && game.getPlayer().getY() == 2, "Sealed stairs never step or consume turns");
         map.getWarden().takeDamage(12);
@@ -81,7 +97,7 @@ public final class WardenVerification {
     private static void approachesBeforeCharging() {
         Game game = trial();
         DungeonMap map = game.getMap();
-        game.getPlayer().relocate(8, 10, Direction.NORTH);
+        PlayerTestAccess.relocate(game.getPlayer(), 8, 10, Direction.NORTH);
         game.handleCommand("D");
         check(map.getWarden().getY() == 5 && !map.isChargeWarning(8, 10), "Warden approaches an aligned player outside range");
         game.handleCommand("D");
@@ -94,7 +110,7 @@ public final class WardenVerification {
         Player player = game.getPlayer();
         int hp = player.getHp();
         map.getWarden().setPosition(5, 2);
-        player.relocate(5, 7, Direction.NORTH);
+        PlayerTestAccess.relocate(player, 5, 7, Direction.NORTH);
         game.handleCommand("D");
         check(map.isChargeWarning(5, 3) && !map.isChargeWarning(5, 7), "Intact pillar clips warning");
         turns(game, 2);
@@ -102,12 +118,12 @@ public final class WardenVerification {
         check(map.isPillar(5, 8) && map.getWarden().getY() == 3, "Charge stops at first pillar only");
         check(game.getLastTurnEvents().getFirst().kind() == EnemyTurnEvent.Kind.WARDEN_PILLAR, "Pillar impact event");
 
-        player.relocate(5, 6, Direction.NORTH);
+        PlayerTestAccess.relocate(player, 5, 6, Direction.NORTH);
         turns(game, 7);
         check(map.getWardenArena().getPillarsRemaining() == 2 && !map.isPillar(5, 8), "The next charge enters the broken tile and breaks the second pillar");
         check(player.getHp() < hp, "A pillar behind the player does not protect them");
 
-        player.relocate(5, 10, Direction.NORTH);
+        PlayerTestAccess.relocate(player, 5, 10, Direction.NORTH);
         turns(game, 7);
         check(map.getWarden().getY() == 11 && game.getLastTurnEvents().getFirst().kind() == EnemyTurnEvent.Kind.WARDEN_CRASH,
                 "Broken pillars stay gone and the arena wall still stops the charge");
@@ -133,10 +149,10 @@ public final class WardenVerification {
         Game game = trial();
         DungeonMap map = game.getMap();
         Player player = game.getPlayer();
-        player.relocate(8, 5, Direction.NORTH);
+        PlayerTestAccess.relocate(player, 8, 5, Direction.NORTH);
         game.handleCommand("D");
         turns(game, 1);
-        player.relocate(8, 5, Direction.NORTH);
+        PlayerTestAccess.relocate(player, 8, 5, Direction.NORTH);
         map.getWarden().takeDamage(47);
         int hp = player.getHp();
         game.handleCommand("W");
@@ -148,7 +164,7 @@ public final class WardenVerification {
             game.handleCommand("SELECT 1");
             game.handleCommand("CONFIRM");
         }
-        player.relocate(8, 2, Direction.NORTH);
+        PlayerTestAccess.relocate(player, 8, 2, Direction.NORTH);
         game.handleCommand("W");
         check(game.isWon(), "Rehearsal has a complete victory path");
     }

@@ -1,10 +1,21 @@
 package dungeon.swing;
 
-import dungeon.DungeonGenerationConfig;
-import dungeon.DungeonSizePreset;
-import dungeon.Game;
-import dungeon.ReviewScenarios;
+import dungeon.game.Game;
+import dungeon.review.ReviewScenarios;
+import dungeon.world.DungeonGenerationConfig;
+import dungeon.world.DungeonSizePreset;
 
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.GridLayout;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.util.ArrayList;
+import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -19,17 +30,6 @@ import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.WindowConstants;
-import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.Component;
-import java.awt.Dimension;
-import java.awt.FlowLayout;
-import java.awt.Font;
-import java.awt.GridLayout;
-import java.awt.event.WindowAdapter;
-import java.awt.event.WindowEvent;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
  * Separate Swing entry point for launching deterministic playable review scenarios
@@ -208,7 +208,7 @@ public final class ReviewScenarioLauncherMain {
             String raw = seedField.getText().trim();
             long parsedSeed;
             try {
-                parsedSeed = dungeon.SeedCode.parse(raw);
+                parsedSeed = dungeon.world.SeedCode.parse(raw);
             } catch (IllegalArgumentException ex) {
                 JOptionPane.showMessageDialog(frame,
                         "Enter an 8-character run code (e.g. K7MP4X9R).",

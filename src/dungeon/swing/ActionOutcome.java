@@ -1,24 +1,24 @@
 package dungeon.swing;
 
-import dungeon.Armor;
-import dungeon.Chest;
-import dungeon.ChestType;
-import dungeon.Direction;
-import dungeon.Door;
-import dungeon.DungeonMap;
-import dungeon.Enemy;
-import dungeon.EnemyTurnEvent;
-import dungeon.Game;
-import dungeon.GameMode;
-import dungeon.Item;
-import dungeon.KeyItem;
-import dungeon.ManaPotion;
-import dungeon.Player;
-import dungeon.Potion;
-import dungeon.RewardCard;
-import dungeon.RewardOffer;
-import dungeon.Skill;
-import dungeon.Weapon;
+import dungeon.enemy.Enemy;
+import dungeon.enemy.EnemyTurnEvent;
+import dungeon.game.Game;
+import dungeon.game.GameMode;
+import dungeon.game.Player;
+import dungeon.item.Armor;
+import dungeon.item.Item;
+import dungeon.item.KeyItem;
+import dungeon.item.ManaPotion;
+import dungeon.item.Potion;
+import dungeon.item.Weapon;
+import dungeon.reward.RewardCard;
+import dungeon.reward.RewardOffer;
+import dungeon.skill.Skill;
+import dungeon.world.Chest;
+import dungeon.world.ChestType;
+import dungeon.world.Direction;
+import dungeon.world.Door;
+import dungeon.world.DungeonMap;
 
 import java.util.Collections;
 import java.util.List;
@@ -314,11 +314,11 @@ public final class ActionOutcome {
         Enemy aheadEnemy = (beforeMode == GameMode.EXPLORE && beforeAlive)
                 ? beforeMap.getLivingEnemyAt(aheadX, aheadY)
                 : null;
-        if (normalized.startsWith("CAST ") && requestedSkill instanceof dungeon.TacticalSkill) {
+        if (normalized.startsWith("CAST ") && requestedSkill instanceof dungeon.skill.TacticalSkill) {
             List<Enemy> targets = game.getSkillTargets(requestedSkill);
             aheadEnemy = targets.isEmpty() ? null : targets.get(0);
         }
-        int attackRange = requestedSkill instanceof dungeon.TacticalSkill tactical ? tactical.getRange()
+        int attackRange = requestedSkill instanceof dungeon.skill.TacticalSkill tactical ? tactical.getRange()
                 : beforeWeapon != null ? beforeWeapon.getRange() : 1;
         if (beforeMode == GameMode.EXPLORE && (normalized.equals("W") || normalized.startsWith("CAST "))) {
             for (int distance = 1; aheadEnemy == null && distance <= attackRange; distance++) {

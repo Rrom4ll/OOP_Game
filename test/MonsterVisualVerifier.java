@@ -1,5 +1,8 @@
-import dungeon.Game;
+import dungeon.game.Game;
 import dungeon.swing.*;
+import dungeon.swing.render.Presentation;
+import dungeon.swing.render.SceneRenderer;
+
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.nio.file.*;

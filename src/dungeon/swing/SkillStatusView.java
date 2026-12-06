@@ -1,23 +1,24 @@
 package dungeon.swing;
 
-import dungeon.Game;
-import dungeon.PendingSkillEffect;
-import dungeon.Player;
-import dungeon.Skill;
-import dungeon.TacticalSkill;
+import dungeon.game.Game;
+import dungeon.game.Player;
+import dungeon.skill.PendingSkillEffect;
+import dungeon.skill.Skill;
+import dungeon.skill.TacticalSkill;
+import dungeon.swing.render.UiTheme;
 
 /** Read-only skill status helper for the GUI. Never mutates game state. */
-final class SkillStatusView {
+public final class SkillStatusView {
 
-    enum State { READY, ACTIVE, COOLDOWN, NO_MANA, NO_TARGET, UNEQUIPPED, BLOCKED }
+    public enum State { READY, ACTIVE, COOLDOWN, NO_MANA, NO_TARGET, UNEQUIPPED, BLOCKED }
 
-    record Status(State state, String text) {
-        boolean usable() {
+    public record Status(State state, String text) {
+        public boolean usable() {
             return state == State.READY;
         }
     }
 
-    static java.awt.Color color(Status status) {
+    public static java.awt.Color color(Status status) {
         return switch(status.state()) {
             case READY -> UiTheme.ACCENT_GREEN;
             case ACTIVE -> UiTheme.ACCENT_CYAN;
@@ -31,14 +32,14 @@ final class SkillStatusView {
     }
 
     /** Returns the 1..4 hotkey slot if the skill is equipped, otherwise 0. */
-    static int key(Player player, Skill skill) {
+    public static int key(Player player, Skill skill) {
         if (player == null || skill == null) {
             return 0;
         }
         return player.getEquippedSkillSlot(skill) + 1;
     }
 
-    static Status status(Game game, Skill skill) {
+    public static Status status(Game game, Skill skill) {
         Player player = game.getPlayer();
         if (key(player, skill) == 0) {
             return new Status(State.UNEQUIPPED, "Not equipped");

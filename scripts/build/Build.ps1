@@ -313,7 +313,7 @@ if (-not $SkipTests) {
         @{ Name = 'dungeon.RarityCurveVerification'; Label = 'Current-level rarity / singleton-pool statistical regression'; OutDir = $null },
         @{ Name = 'dungeon.EndlessProgressionVerification'; Label = 'Endless floors / ten-floor bots / skills / roles'; OutDir = $null },
         @{ Name = 'dungeon.AudioIntegrationVerification'; Label = 'Merged audio / skill hotkeys 1-4 / typed cues and animation beats'; OutDir = $null },
-        @{ Name = 'dungeon.swing.ItemArtSeedSizeVerification'; Label = 'Unique item art / progressive sizes / replay codes'; OutDir = $null },
+        @{ Name = 'dungeon.swing.render.ItemArtSeedSizeVerification'; Label = 'Unique item art / progressive sizes / replay codes'; OutDir = $null },
         @{ Name = 'dungeon.InventoryCapacityVerification'; Label = 'Per-item capacity / atomic replace / skill status / dismissible chests'; OutDir = $null },
         @{ Name = 'dungeon.WardenVerification'; Label = 'Warden arena / charge warning / pillar cover / enrage / Swing'; OutDir = (Join-Path $rootDir 'build/warden-previews') },
         @{ Name = 'dungeon.MerchantVerification'; Label = 'Wandering merchant / fixed stock / atomic trade / Swing'; OutDir = (Join-Path $rootDir 'build/merchant-previews') },

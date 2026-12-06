@@ -1,5 +1,13 @@
 package dungeon;
 
+import dungeon.cli.RenderSize;
+import dungeon.cli.Renderer;
+import dungeon.cli.TerminalDisplay;
+import dungeon.game.Game;
+import dungeon.review.ReviewScenarios;
+import dungeon.world.DungeonGenerationConfig;
+import dungeon.world.DungeonSizePreset;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -170,7 +178,7 @@ public class Main {
     }
 
     private static long parseSeed(String raw) {
-        return dungeon.SeedCode.parse(raw);
+        return dungeon.world.SeedCode.parse(raw);
     }
 
     private static BufferedReader openCommandReader(Path scriptPath) throws IOException {

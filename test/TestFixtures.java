@@ -1,4 +1,12 @@
-import dungeon.*;
+import dungeon.enemy.EnemyAiConfig;
+import dungeon.game.Game;
+import dungeon.reward.RewardConfig;
+import dungeon.skill.SkillCatalog;
+import dungeon.skill.SkillRegistry;
+import dungeon.world.DungeonGenerationConfig;
+import dungeon.world.DungeonMap;
+import dungeon.world.ProceduralDungeonGenerator;
+
 import java.util.List;
 
 /** Focused Surge regressions use an explicit one-skill registry; production pools are tested separately. */

@@ -68,24 +68,24 @@ classDiagram
 
 > **ข้อควรแยกให้ชัด:** `Item` คือ superclass, `Armor` คือ subclass, `Leather Armor` คือออบเจ็กต์ที่สร้างจาก `Armor` (หรือผ่าน `ItemDefinition.createItem(RewardRarity)`); ส่วน `RewardCard` คือ abstract superclass ของการ์ด และ `EnemyBehavior`, `RewardDefinition`, `DungeonMapFactory` คือ interface ที่ใช้ polymorphism/strategy เพื่อให้ขยายพฤติกรรมและเนื้อหาใหม่โดยไม่ต้องแก้ controller/UI
 
-## 2. คลาส Core กติกา โลก และตัวละคร (`src/dungeon/`)
+## 2. กติกา ตัวละคร แผนที่ และไอเทม
 
 | คลาส / Enum / Interface | ชนิด | หน้าที่หลัก |
 |---|---|---|
 | `Main` (`src/Main.java`) | class (default pkg) | ทางเข้าสำหรับ IDE ส่งต่อไป `dungeon.swing.SwingMain` |
-| `dungeon.Game` | class | ตัวคุมกติกา, `worldTurn`, คำสั่ง, คิวรางวัล, `RISK_CONFIRM`, reset/scenario preparer, `toStateJson()` |
-| `dungeon.GameMode` | enum | `EXPLORE`, `INVENTORY`, `MAP`, `REWARD`, `RISK_CONFIRM`, `VICTORY`, `GAME_OVER` |
-| `dungeon.Player` | class | สถานะผู้เล่น, HP/Mana/WP, EXP/ตัวคูณ/เศษ 1/100, Base ATK/DEF ถาวรในรอบ, อุปกรณ์, กระเป๋า, `SkillProgress` |
-| `dungeon.Enemy` | class | ศัตรูมี `id` คงที่, `homeX/homeY`, พิกัดปัจจุบัน, `EnemyBehavior`, ธง `elite`/`dormant`, `claimReward()` ครั้งเดียว |
-| `dungeon.DungeonMap` | class | โลกต่อรอบ: ขนาด `width×height`, `walls`, `zoneNames`, `discovered`, `floorItems`, `doors`, `enemies`, `chests`, `copyFresh()` |
-| `dungeon.Direction` | enum | `NORTH`, `EAST`, `SOUTH`, `WEST` พร้อม `dx/dy`, `turnLeft()`, `turnRight()` |
-| `dungeon.Door` | class | ประตูและชนิดกุญแจที่ต้องการ (`copper`, `silver`, `iron`), `unlock()`, `isOpen()` |
-| `dungeon.Item` | abstract class | คลาสแม่ของ `Weapon`, `Armor`, `Potion`, `ManaPotion`, `KeyItem` พร้อม `RewardRarity` |
-| `dungeon.Weapon` / `Armor` | class extends `Item` | อาวุธ (+ATK) / เกราะ (+DEF) สลับ Equip/Unequip ในกระเป๋า |
-| `dungeon.Potion` / `ManaPotion` | class extends `Item` | ฟื้น HP / ฟื้น Mana ตามค่าของขวด (ไม่ใช้ทิ้งเมื่อเต็ม) |
-| `dungeon.KeyItem` | class extends `Item` | กุญแจเปิดประตูชนิดที่ตรงกัน (`copper`, `silver`, `iron`) |
+| `dungeon.game.Game` | class | ตัวคุมกติกา, `worldTurn`, คำสั่ง, คิวรางวัล, `RISK_CONFIRM`, reset/scenario preparer, `toStateJson()` |
+| `dungeon.game.GameMode` | enum | `EXPLORE`, `INVENTORY`, `MAP`, `REWARD`, `RISK_CONFIRM`, `VICTORY`, `GAME_OVER` |
+| `dungeon.game.Player` | class | สถานะผู้เล่น, HP/Mana/WP, EXP/ตัวคูณ/เศษ 1/100, Base ATK/DEF ถาวรในรอบ, อุปกรณ์, กระเป๋า, `SkillProgress` |
+| `dungeon.enemy.Enemy` | class | ศัตรูมี `id` คงที่, `homeX/homeY`, พิกัดปัจจุบัน, `EnemyBehavior`, ธง `elite`/`dormant`, `claimReward()` ครั้งเดียว |
+| `dungeon.world.DungeonMap` | class | โลกต่อรอบ: ขนาด `width×height`, `walls`, `zoneNames`, `discovered`, `floorItems`, `doors`, `enemies`, `chests`, `copyFresh()` |
+| `dungeon.world.Direction` | enum | `NORTH`, `EAST`, `SOUTH`, `WEST` พร้อม `dx/dy`, `turnLeft()`, `turnRight()` |
+| `dungeon.world.Door` | class | ประตูและชนิดกุญแจที่ต้องการ (`copper`, `silver`, `iron`), `unlock()`, `isOpen()` |
+| `dungeon.item.Item` | abstract class | คลาสแม่ของ `Weapon`, `Armor`, `Potion`, `ManaPotion`, `KeyItem` พร้อม `RewardRarity` |
+| `dungeon.item.Weapon` / `Armor` | class extends `Item` | อาวุธ (+ATK) / เกราะ (+DEF) สลับ Equip/Unequip ในกระเป๋า |
+| `dungeon.item.Potion` / `ManaPotion` | class extends `Item` | ฟื้น HP / ฟื้น Mana ตามค่าของขวด (ไม่ใช้ทิ้งเมื่อเต็ม) |
+| `dungeon.item.KeyItem` | class extends `Item` | กุญแจเปิดประตูชนิดที่ตรงกัน (`copper`, `silver`, `iron`) |
 
-## 3. ระบบ Reward, Chest และ Skill (`src/dungeon/`)
+## 3. รางวัล หีบ และสกิล
 
 | คลาส / Enum / Interface | ชนิด | หน้าที่หลัก |
 |---|---|---|
@@ -105,7 +105,7 @@ classDiagram
 | `RewardCatalog` / `RewardGenerator` / `RewardOffer` | class | แค็ตตาล็อกรวม, ตัวสุ่มกรอง eligibility/improved floor, และสถานะการ์ดซ่อน→เปิด→เลือก→ยืนยัน |
 | `ChestType` / `ChestRiskType` / `Chest` | enum / class | หีบ 3 ประเภท (`EQUIPMENT`, `STATUS`, `SKILL`) + modifier (`NONE`, `CURSED`, `ELITE_GUARDED`), ปิดไม่สปอยล์, `hasEligibleOffer` preflight |
 
-## 4. ระบบ AI เทิร์นโลก, แผนที่สุ่ม, ห้องเสี่ยง และฉากทดสอบ (`src/dungeon/`)
+## 4. AI แผนที่สุ่ม ห้องเสี่ยง และฉากทดสอบ
 
 | คลาส / Enum / Interface | ชนิด | หน้าที่หลัก |
 |---|---|---|
@@ -116,17 +116,17 @@ classDiagram
 | `DungeonMapFactory` / `ProceduralDungeonGenerator` / `FixedFloor1MapFactory` | interface / class | Factory แผนที่สุ่ม 4 โซนแยก RNG streams + fallback และผังอ้างอิง 35×25 สำหรับ regression |
 | `DungeonValidator` / `DungeonValidationResult` | class | ตรวจ topology 4 ขั้น (`Copper→Silver→Iron→Stairs`), ไม่มี bypass, จุดเกิดปลอดภัย, ยาม, และความ optional ของห้องเสี่ยง |
 | `RiskRewardConfig` / `CurseCostType` / `CurseSpec` / `RiskPrompt` | class / enum | ค่าทดลอง Elite/Cursed/Improved, ตรวจ non-lethal HP / Mana, และข้อความรับรองที่ดึงจาก config จริง |
-| `ReviewScenarios` | class | ตัวสร้าง 8 ฉากทดสอบที่กำหนดผลได้ด้วยกติกาและคลังจริง (ไม่แก้คลังผลิต) |
+| `ReviewScenarios` | class | ตัวสร้างฉากทดสอบที่กำหนดผลได้ด้วยกติกาและคลังจริง (ไม่แก้คลังผลิต) |
 | `dungeon.Main` / `Renderer` / `RenderSize` / `TerminalDisplay` / `SpriteLibrary` | class / enum | Terminal frontend รอง (ใช้ core ร่วมกันได้ แต่ต้อง Enter ทุกคำสั่งและไม่มีแอนิเมชัน Swing) |
 
-## 5. ระบบแสดงผล Swing (`src/dungeon/swing/`)
+## 5. Swing และแพ็กเกจย่อย render, menu, audio
 
 | คลาส / Enum | ชนิด | หน้าที่หลัก |
 |---|---|---|
 | `SwingMain` | class | ทางเข้า Swing หลัก รองรับ `--seed`, `--scenario`, `--map-size`, `--fixed-map`, `--list-scenarios` |
 | `ReviewScenarioLauncherMain` | class | ทางเข้า Swing แยกต่างหากสำหรับเลือกเปิดฉากทดสอบ (`ReviewScenarios.vbs/.cmd`) |
 | `GameWindow` | class extends `JFrame` | หน้าต่างหลักปรับขนาดได้ (`1024×720`–`1440×900+`), จัดการ focus/close |
-| `GamePanel` | class extends `JPanel` | พื้นที่วาดฉาก + HUD ล่าง/แถบบน + key bindings (`W/A/D/E/I/M/F3/1-9/Y/N/Esc/Q/R`; ไม่มี `S/J/F1`) |
+| `GamePanel` | class extends `JPanel` | พื้นที่วาดฉาก + HUD ล่าง/แถบบน + key bindings (`W/A/D/E/I/M/F3/1-4/T/F/Y/N/Esc/R`; ไม่มี `S/J/F1`) |
 | `GameController` | class implements `BeatListener` | ประสาน input (anti-repeat/animation lock), core, animator, overlays, และ context hint |
 | `ActionOutcome` / `GameAnimator` / `Presentation` | class | Snapshot ก่อน/หลังคำสั่ง, จังหวะภาพ (กล้อง/ฟัน/เดินมอน/ตี/เปิดหีบ), ข้อมูลภาพแบบอ่านอย่างเดียว |
 | `SceneRenderer` / `AsciiArt` / `ScenePalette` / `WallTorch` | class | วาดฉาก First Person ASCII, มอนขยายต่อเนื่อง, ท่าง้าง `WINDUP`, หีบ 3D, คบเพลิง 4 เฟรม |

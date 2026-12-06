@@ -1,17 +1,39 @@
 package dungeon;
 
+import dungeon.world.FloorTestAccess;
+import dungeon.game.PlayerTestAccess;
+import dungeon.game.Game;
+import dungeon.game.GameMode;
+import dungeon.game.Player;
+import dungeon.item.Antidote;
+import dungeon.item.Armor;
+import dungeon.item.Bomb;
+import dungeon.item.EquipmentCatalog;
+import dungeon.item.Item;
+import dungeon.item.KeyItem;
+import dungeon.item.ManaPotion;
+import dungeon.item.Potion;
+import dungeon.item.Weapon;
+import dungeon.review.ReviewScenarios;
+import dungeon.reward.RewardConfig;
+import dungeon.reward.RewardRarity;
 import dungeon.swing.GameController;
 import dungeon.swing.GamePanel;
 import dungeon.swing.OverlayMode;
+import dungeon.trade.FusionTable;
+import dungeon.world.Direction;
+import dungeon.world.DungeonMap;
+import dungeon.world.ProceduralDungeonGenerator;
+import dungeon.world.RunFloorFactory;
 
-import javax.imageio.ImageIO;
-import javax.swing.SwingUtilities;
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
+import javax.imageio.ImageIO;
+import javax.swing.SwingUtilities;
 
 public final class FusionVerification {
     private static int checks;
@@ -37,7 +59,7 @@ public final class FusionVerification {
             if (table == null) continue;
             tables++;
             int x = table.x(), y = table.y();
-            boolean[][] reachable = FloorValidator.reachable(floor, Set.of());
+            boolean[][] reachable = FloorTestAccess.reachable(floor, Set.of());
             check(!reachable[y][x], "Table occupies a solid tile");
             check(java.util.Arrays.stream(Direction.values())
                     .anyMatch(direction -> reachable[y + direction.getDy()][x + direction.getDx()]),
@@ -66,17 +88,17 @@ public final class FusionVerification {
                 player.addItem(second);
                 Item preview = FusionTable.preview(player, first, second);
                 if (rarity.isLegendary()) {
-                    check(preview == null && player.fuseItems(first, second) == null
+                    check(preview == null && PlayerTestAccess.fuseItems(player, first, second) == null
                             && player.getInventory().size() == 2, "Legendary is the cap");
                     continue;
                 }
                 check(preview != null && preview.getRarity().ordinal() == rarity.ordinal() + 1
                         && preview.getArtId().equals(first.getArtId()), "Each recipe upgrades the same item by one tier");
                 check(player.getInventory().size() == 2, "Preview never spends ingredients");
-                Item result = player.fuseItems(first, second);
+                Item result = PlayerTestAccess.fuseItems(player, first, second);
                 check(player.getInventory().equals(List.of(result)) && result.getSummary().equals(preview.getSummary()),
                         "Commit exchanges exactly two inputs for the previewed output");
-                check(player.fuseItems(first, second) == null && player.getInventory().size() == 1,
+                check(PlayerTestAccess.fuseItems(player, first, second) == null && player.getInventory().size() == 1,
                         "Consumed references cannot be reused");
             }
         }
@@ -91,9 +113,9 @@ public final class FusionVerification {
         player.equipWeapon(low);
         check(FusionTable.candidates(player, null).equals(List.of(0, 1))
                 && FusionTable.candidates(player, low).equals(List.of(1)), "Equipped gear and its spare are selectable");
-        check(player.fuseItems(low, different) == null && player.fuseItems(high, high) == null
+        check(PlayerTestAccess.fuseItems(player, low, different) == null && PlayerTestAccess.fuseItems(player, high, high) == null
                 && player.getEquippedWeapon() == low, "Invalid pairs preserve equipment");
-        Weapon upgraded = (Weapon) player.fuseItems(high, low);
+        Weapon upgraded = (Weapon) PlayerTestAccess.fuseItems(player, high, low);
         check(upgraded.getItemLevel() == 4 && upgraded.getAttackBonus() == 10, "Equipment preserves the higher item level");
         check(player.getEquippedWeapon() == upgraded && !player.getInventory().contains(low),
                 "Fusing an equipped second ingredient equips the result and consumes the original");
@@ -103,14 +125,14 @@ public final class FusionVerification {
         Armor spare = (Armor) EquipmentCatalog.LEATHER_ARMOR.createItem(RewardRarity.NORMAL);
         player.equipArmor(armor);
         player.addItem(spare);
-        Item upgradedArmor = player.fuseItems(armor, spare);
+        Item upgradedArmor = PlayerTestAccess.fuseItems(player, armor, spare);
         check(player.getEquippedArmor() == upgradedArmor && !player.getInventory().contains(armor)
                 && player.getEquippedWeapon() == upgraded, "Armor upgrade only changes the armor slot");
         Item key = new KeyItem("Copper Key", 'k', "copper", "Copper Door");
         Item anotherKey = new KeyItem("Copper Key", 'k', "copper", "Copper Door");
         player.addItem(key);
         player.addItem(anotherKey);
-        check(player.fuseItems(key, anotherKey) == null && player.getInventory().contains(key), "Keys are excluded");
+        check(PlayerTestAccess.fuseItems(player, key, anotherKey) == null && player.getInventory().contains(key), "Keys are excluded");
     }
 
     private static void consumablePower() {
@@ -150,14 +172,14 @@ public final class FusionVerification {
         Bomb secondBomb = new Bomb();
         test.addItem(secondBomb);
         Bomb firstBomb = (Bomb) test.getInventory().get(test.getInventory().indexOf(secondBomb) - 1);
-        check(((Bomb) test.fuseItems(firstBomb, secondBomb)).getDamage() == 20, "Two bombs fuse into a 20-damage bomb");
+        check(((Bomb) PlayerTestAccess.fuseItems(test, firstBomb, secondBomb)).getDamage() == 20, "Two bombs fuse into a 20-damage bomb");
 
         Player antidoteUser = new Player(1, 1, Direction.NORTH);
         Antidote a = new Antidote();
         Antidote b = new Antidote();
         antidoteUser.addItem(a);
         antidoteUser.addItem(b);
-        Antidote antidote = (Antidote) antidoteUser.fuseItems(a, b);
+        Antidote antidote = (Antidote) PlayerTestAccess.fuseItems(antidoteUser, a, b);
         antidoteUser.takeDamage(5);
         antidoteUser.poison(3);
         antidote.useFromInventory(antidoteUser);
