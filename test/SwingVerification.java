@@ -107,7 +107,7 @@ public final class SwingVerification {
         int[] requiredKeys = {
                 KeyEvent.VK_W, KeyEvent.VK_A, KeyEvent.VK_D,
                 KeyEvent.VK_I, KeyEvent.VK_M, KeyEvent.VK_F3,
-                KeyEvent.VK_R, KeyEvent.VK_Q,
+                KeyEvent.VK_R,
                 KeyEvent.VK_ESCAPE, KeyEvent.VK_UP, KeyEvent.VK_DOWN,
                 KeyEvent.VK_0, KeyEvent.VK_1, KeyEvent.VK_9
         };
@@ -115,6 +115,7 @@ public final class SwingVerification {
             assertTrue(findBoundAction(panel, vk, false) != null, "Missing press binding for keyCode " + vk);
             assertTrue(findBoundAction(panel, vk, true) != null, "Missing release binding for keyCode " + vk);
         }
+        assertTrue(findBoundAction(panel, KeyEvent.VK_Q, false) == null, "Q has no quit binding");
         // Removed bindings: J and F1 must NOT be bound
         assertTrue(findBoundAction(panel, KeyEvent.VK_J, false) == null, "Removed J press binding must not exist");
         assertTrue(findBoundAction(panel, KeyEvent.VK_F1, false) == null, "Removed F1 press binding must not exist");
@@ -480,6 +481,9 @@ public final class SwingVerification {
         assertEquals(2, ctrl.getPauseSelectionIndex(), "Pause UP wraps from Resume to Quit (2)");
         tapKey(panel, KeyEvent.VK_ESCAPE);
         assertEquals(OverlayMode.NONE, ctrl.getOverlay(), "ESCAPE closes Pause");
+
+        assertTrue(!ctrl.dispatchKey("Q") && ctrl.getGame().isRunning(),
+                "Q no longer exits from gameplay");
 
         // Verify 3-option Pause Quit (option index 2) via keyboard UP + ENTER
         GamePanel quitPanel = new GamePanel(new GameController(TestFixtures.surgeFixture()));

@@ -323,7 +323,7 @@ public final class ActionOutcome {
         if (beforeMode == GameMode.EXPLORE && (normalized.equals("W") || normalized.startsWith("CAST "))) {
             for (int distance = 1; aheadEnemy == null && distance <= attackRange; distance++) {
                 int tx = beforeX + beforeDir.getDx() * distance, ty = beforeY + beforeDir.getDy() * distance;
-                if (beforeMap.isSolidForRay(tx, ty) || beforeMap.getChestAt(tx, ty) != null) break;
+                if (beforeMap.isSolidForRay(tx, ty) || beforeMap.getChestAt(tx, ty) != null || beforeMap.isStationAt(tx, ty)) break;
                 aheadEnemy = beforeMap.getLivingEnemyAt(tx, ty);
             }
         }

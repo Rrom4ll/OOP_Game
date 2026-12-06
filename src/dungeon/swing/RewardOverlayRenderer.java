@@ -335,7 +335,21 @@ public final class RewardOverlayRenderer {
                 }
             }
 
-            if(!equipmentFace) {
+            if (card instanceof dungeon.SkillRewardCard skillCard) {
+                g2.setFont(UiTheme.FONT_PIXEL_SMALL);
+                g2.setColor(UiTheme.TEXT_PRIMARY);
+                drawCenteredClipped(g2, skillCard.getManaLabel(player),
+                        drawRect.x + 14, drawRect.width - 28, drawRect.y + 167);
+                g2.setColor(UiTheme.TEXT_SECONDARY);
+                List<String> lines = UiTheme.wrapText(skillCard.getDescriptionForPlayer(player),
+                        g2.getFontMetrics(), drawRect.width - 36);
+                int baseline = drawRect.y + 195;
+                for (String line : lines) {
+                    if (baseline >= drawRect.y + drawRect.height - 47) break;
+                    drawCenteredString(g2, line, drawRect.x + 18, drawRect.width - 36, baseline);
+                    baseline += 18;
+                }
+            } else if (!equipmentFace) {
                 // Before -> After Stat Preview box (pure read-only preview)
                 RewardPreview preview = card.preview(player);
                 Rectangle previewBox = new Rectangle(drawRect.x + 14, drawRect.y + 156, drawRect.width - 28, 66);

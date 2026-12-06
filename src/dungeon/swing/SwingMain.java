@@ -5,13 +5,17 @@ import dungeon.DungeonSizePreset;
 import dungeon.Game;
 import dungeon.ReviewScenarios;
 
-import javax.swing.JOptionPane;
+import javax.swing.JFrame;
+import javax.swing.WindowConstants;
+import java.awt.Dimension;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 
 /**
  * Entry point for the Swing edition of Floor 1: The Sunken Ward.
- * Default launch starts a fresh random Floor 1 dungeon (varying layout and map size).
+ * Default launch shows the main menu.
  * Supports optional {@code --seed <code>}, {@code --scenario <id>}, {@code --fixed-map},
  * {@code --map-size <preset>}, and {@code --list-scenarios} flags for reproducible runs
  * and deterministic scenario inspection.
@@ -24,14 +28,14 @@ public final class SwingMain {
     public static void main(String[] args) {
         Game initialGame;
         try {
-            initialGame = createGameFromArgs(args);
+            initialGame = args.length == 0 ? null : createGameFromArgs(args);
         } catch (IllegalArgumentException e) {
             System.err.println("Error: " + e.getMessage());
             printHelp();
             System.exit(2);
             return;
         }
-        if (initialGame == null) {
+        if (args.length != 0 && initialGame == null) {
             return; // --help requested
         }
 
@@ -45,19 +49,39 @@ public final class SwingMain {
             } catch (Exception ignored) {
                 // Default L&F is fine; GamePanel custom-paints its UI.
             }
-            Game selectedGame = gameToRun;
-            if (args.length == 0) {
-                String play = "Play Endless";
-                String warden = "Try Gate Warden";
-                String[] options = {play, warden};
-                int choice = JOptionPane.showOptionDialog(null, "Choose where to start.", "The Sunken Ward",
-                        JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, options, play);
-                if (choice < 0) return;
-                if (choice == 1) selectedGame = ReviewScenarios.createScenario(ReviewScenarios.WARDEN_ARENA);
+            if (gameToRun == null) {
+                showMainMenu();
+            } else {
+                new GameWindow(gameToRun).setVisible(true);
             }
-            GameWindow window = new GameWindow(selectedGame);
-            window.setVisible(true);
         });
+    }
+
+    private static void showMainMenu() {
+        JFrame frame = new JFrame("The Sunken Ward");
+        frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+        MainMenuPanel menu = new MainMenuPanel(
+                () -> showFromMenu(frame, new GameWindow(createGameFromArgs(new String[0]))),
+                () -> showFromMenu(frame, ReviewScenarioLauncherMain.createLauncherFrame()),
+                frame::dispose);
+        frame.setContentPane(menu);
+        frame.setMinimumSize(new Dimension(780, 500));
+        frame.setSize(1100, 720);
+        frame.setLocationRelativeTo(null);
+        frame.setVisible(true);
+        menu.focusNewRun();
+    }
+
+    private static void showFromMenu(JFrame menu, JFrame child) {
+        child.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosed(WindowEvent event) {
+                menu.setVisible(true);
+                ((MainMenuPanel) menu.getContentPane()).focusNewRun();
+            }
+        });
+        menu.setVisible(false);
+        child.setVisible(true);
     }
 
     /**
@@ -131,7 +155,7 @@ public final class SwingMain {
 
     private static void printHelp() {
         System.out.println("Floor 1 - The Sunken Ward (Swing Edition)");
-        System.out.println("Default launch starts a fresh compact Floor 1; maps grow to 45x31 at Floor 9.");
+        System.out.println("Launch without arguments for the main menu.");
         System.out.println("Usage:");
         System.out.println("  java -jar game.jar [--seed <code>] [--scenario <id>] [--fixed-map] [--map-size small|medium|large]");
         System.out.println("Options:");

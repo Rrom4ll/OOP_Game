@@ -13,7 +13,7 @@ import java.awt.event.WindowFocusListener;
 /**
  * Resizable top-level Swing window hosting {@link GamePanel}.
  * Sizes cleanly to the desktop working area (~1440x900 when available, minimum 1024x720),
- * clears held keys on focus loss, and stops timers cleanly on Q or window close.
+ * clears held keys on focus loss, and stops timers cleanly on Quit or window close.
  */
 public final class GameWindow extends JFrame {
 

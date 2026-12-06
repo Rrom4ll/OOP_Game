@@ -777,12 +777,6 @@ public final class SceneRenderer {
         int tx = (int) Math.floor(fx);
         int ty = (int) Math.floor(fy);
 
-        if (map.isChargeWarning(tx, ty)) {
-            rowChars[c] = frac(fx * 2) < 0.10 || frac(fy * 2) < 0.14 ? '+' : '/';
-            rowColors[c] = fd < 4.0 ? 0xF5794F : 0xBD513D;
-            return;
-        }
-
         Door door = map.getDoorAt(tx, ty);
         if (door != null && door.isOpen()) {
             double lx = frac(fx);
@@ -1004,7 +998,8 @@ public final class SceneRenderer {
         double idleBob = (opacity > 0.95 && clampedRecoil < 0.05 && clampedLunge < 0.05 && !windingUp)
                 ? Math.sin(timeSeconds * 2.4 + wx * 1.3 + wy * 0.7) * 0.012
                 : 0.0;
-        double heightFrac = (elite ? 0.75 : 0.70) + idleBob + clampedLunge * 0.03 + (windingUp ? 0.02 : 0.0);
+        double windupPose = windingUp ? ("Gate Warden".equals(name) ? -0.08 : 0.02) : 0;
+        double heightFrac = (elite ? 0.75 : 0.70) + idleBob + clampedLunge * 0.03 + windupPose;
         if (name != null && name.contains("Crawler")) heightFrac *= .55;
         if (name != null && name.contains("Brute")) heightFrac *= 1.12;
 
@@ -1247,7 +1242,11 @@ public final class SceneRenderer {
         ws.clipZ = z;
         ws.drawZ = z;
         ws.screenCol = screenCol;
-        ws.heightFraction = 0.88;
+        ws.heightFraction = switch (variant) {
+            case "merchant" -> 0.66;
+            case "fusion" -> 0.58;
+            default -> 0.88;
+        };
         ws.liftFraction = 0.0;
         ws.opacity = 1.0;
         ws.shimmer = 0.35 + 0.35 * Math.sin(timeSeconds * 1.8);
@@ -1714,7 +1713,7 @@ public final class SceneRenderer {
             Object prevAa = g2.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
             UiTheme.enablePixelRendering(g2);
 
-            if (el.windingUp) {
+            if (el.windingUp && !baseName.equals("Gate Warden")) {
                 String tag = baseName.contains("Mage") ? "! MARKED TILE - MOVE TO DODGE"
                         : baseName.contains("Archer") ? "! BOW DRAWN" : "! WINDING UP";
                 int tagW = UiTheme.textWidth(fm, tag) + 18;

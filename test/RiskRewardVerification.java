@@ -881,7 +881,7 @@ public final class RiskRewardVerification {
         assertEquals(11, elite.getHp(), "Escaped Elite Goblin NEVER regenerates HP (stays 11/18)");
         assertFalse(elite.isRewardGranted(), "Escaped Elite Goblin has not granted rewards yet");
 
-        // 3. Re-engage and finish off Elite Goblin -> grants 10 EXP & 2 WP EXACTLY ONCE, unseals Elite Chest!
+        // 3. Re-engage and finish off Elite Goblin -> grants 10 EXP exactly once, unseals Elite Chest!
         g.handleCommand("D");
         g.handleCommand("D"); // facing EAST
         int safety = 0;
@@ -891,9 +891,9 @@ public final class RiskRewardVerification {
         }
         assertFalse(elite.isAlive(), "Elite Goblin defeated cleanly");
         assertTrue(elite.isRewardGranted(), "Elite reward flag set on defeat");
-        // Defeating Elite (10 EXP) reaches Level 2 (10 EXP threshold -> +1 auto WP + 2 Elite WP = 3 WP!)
+        // Defeating Elite (10 EXP) reaches Level 2 (10 EXP threshold grants +1 WP)
         assertEquals(2, p.getLevel(), "10 EXP from Elite Goblin reaches Level 2");
-        assertEquals(3, p.getWishdomPoints(), "2 WP from Elite + 1 auto Level-2 WP = 3 WP");
+        assertEquals(1, p.getWishdomPoints(), "Elite defeat awards WP only for the level gained");
         // Verify claimReward() can NEVER grant a second time!
         Enemy.Reward secondClaim = elite.claimReward();
         assertEquals(0, secondClaim.exp(), "Elite EXP reward granted strictly ONCE");

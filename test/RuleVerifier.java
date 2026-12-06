@@ -336,7 +336,7 @@ public class RuleVerifier {
             assertTrue(mapJoined.contains("24 "), size.getLabel() + " MAP shows row 24");
             assertTrue(mapJoined.contains("@^/>/v/< You | ?? Unknown | ## Wall | K/L/M Locked | / Open | g Goblin"),
                     size.getLabel() + " MAP legend line 1 fits without truncation");
-            assertTrue(mapJoined.contains("> Stairs | W Sword | A Armor | ! HP / ? Mana | k/l/m Keys | M/0 Back | Q Quit"),
+            assertTrue(mapJoined.contains("> Stairs | W Sword | A Armor | ! HP / ? Mana | k/l/m Keys | M/0 Back"),
                     size.getLabel() + " MAP legend line 2 fits without truncation");
             g.handleCommand("M");
             // REWARD

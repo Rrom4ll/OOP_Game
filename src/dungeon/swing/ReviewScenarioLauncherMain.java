@@ -82,7 +82,7 @@ public final class ReviewScenarioLauncherMain {
         });
     }
 
-    private static JFrame createLauncherFrame() {
+    static JFrame createLauncherFrame() {
         JFrame frame = new JFrame("Floor 1: The Sunken Ward — Deterministic Review Scenarios");
         frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         frame.setMinimumSize(new Dimension(780, 620));

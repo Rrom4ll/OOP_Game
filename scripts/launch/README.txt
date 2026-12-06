@@ -8,7 +8,7 @@ for six learned skills, four slots, all gear and the new enemy roles.
 This scenario supplies test resources; normal Play starts with one skill slot.
 
 Controls: W move/attack/open; A/D turn; E skills; I inventory; M map; F3 log; T trade; F fuse;
-Esc close/pause; R restart after death; Q quit. No Enter for moving, no S retreat.
+Esc closes panels or opens Pause. Select Quit to exit a run. R restarts after death.
 In E select a learned skill and press or click an unlocked slot [1-4] to assign it.
 Cards: reveal 1/2/3 one at a time, select one after all revealed, Enter to claim.
 
@@ -55,6 +55,7 @@ Esc skips the current level-up offer; chest offers remain stored for later, with
 Collected chests disappear and their tile is walkable.
 ReviewScenarios -> Skill Hotkeys & Full Bags (inventory-capacity) tests these rules directly.
 
-Gate Warden: Select Try Gate Warden when opening Play.vbs, or choose Gate Warden - Floor 5
-in ReviewScenarios.vbs. Use --scenario warden-arena to launch it directly.
+Main Menu pans and zooms through randomly ordered game scenes. New Run starts with 10 Gold and 0 WP.
+Gain 1 WP per level. Select Review Scenarios to try the merchant, fusion table, or Gate Warden.
+Gate Warden - Floor 5 also opens from ReviewScenarios.vbs or with --scenario warden-arena.
 Normal Play reaches the same arena at Floor 5 and continues to Floor 6 after defeating the boss.

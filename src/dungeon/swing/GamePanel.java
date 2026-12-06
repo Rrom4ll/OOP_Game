@@ -165,7 +165,6 @@ public final class GamePanel extends JPanel {
         bindLetterKey(im, am, KeyEvent.VK_I, "I");
         bindLetterKey(im, am, KeyEvent.VK_M, "M");
         bindLetterKey(im, am, KeyEvent.VK_R, "R");
-        bindLetterKey(im, am, KeyEvent.VK_Q, "Q");
         bindLetterKey(im, am, KeyEvent.VK_Y, "Y");
         bindLetterKey(im, am, KeyEvent.VK_N, "N");
         bindLetterKey(im, am, KeyEvent.VK_X, "X");
@@ -376,15 +375,14 @@ public final class GamePanel extends JPanel {
         var arena = map.getWardenArena();
         if (arena == null) return;
         var boss = map.getWarden();
-        var player = controller.getGame().getPlayer();
-        boolean inLane = map.isChargeWarning(player.getX(), player.getY());
+        if (boss == null || !boss.isAlive()) return;
 
         int width = Math.min(344, scene.width - 16);
         if (width < 180) return;
         int x = scene.x + (scene.width - width) / 2;
         int y = scene.y + 10;
         g2.setColor(new Color(15, 17, 24, 238));
-        g2.fillRect(x, y, width, 62);
+        g2.fillRect(x, y, width, 38);
         g2.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
         FontMetrics fm = g2.getFontMetrics();
         String title = "GATE WARDEN  " + boss.getHp() + "/" + boss.getMaxHp();
@@ -394,10 +392,6 @@ public final class GamePanel extends JPanel {
         g2.fillRect(x + 14, y + 26, width - 28, 4);
         g2.setColor(arena.isEnraged(boss) ? new Color(246, 84, 68) : new Color(213, 153, 91));
         g2.fillRect(x + 14, y + 26, (width - 28) * boss.getHp() / boss.getMaxHp(), 4);
-        String status = arena.getStatus(boss);
-        if (inLane) status += "  |  MOVE";
-        g2.setColor(inLane ? new Color(255, 131, 105) : UiTheme.TEXT_PRIMARY);
-        UiTheme.drawText(g2, status, x + (width - UiTheme.textWidth(fm, status)) / 2, y + 50);
     }
 
     // ==================== TOP BAR ====================

@@ -244,10 +244,7 @@ public final class GameController implements GameAnimator.BeatListener {
      */
     public boolean dispatchKey(String keyId) {
         if (quitRequested) return false;
-        if ("Q".equals(keyId)) {
-            requestQuit();
-            return true;
-        }
+        if ("Q".equals(keyId)) return false;
 
         // Never queue or accept gameplay actions while an animation sequence is in flight.
         if (animator.isInputLocked()) {
@@ -282,6 +279,10 @@ public final class GameController implements GameAnimator.BeatListener {
                 return handleRewardKey(keyId);
             case VICTORY:
             case GAME_OVER:
+                if ("ESCAPE".equals(keyId)) {
+                    openPause();
+                    return true;
+                }
                 if ("R".equals(keyId)) {
                     restartGame();
                     return true;
@@ -751,7 +752,7 @@ public final class GameController implements GameAnimator.BeatListener {
 
     public void openSkills() {
         if(game.getInventoryDecision()!=null) return;
-        if (animator.isInputLocked() || isEndMode() || isMandatoryRewardActive() || isMandatoryRiskPromptActive()) return;
+        if (animator.isInputLocked() || isMandatoryRewardActive() || isMandatoryRiskPromptActive()) return;
         ensureCoreExploreBeforeSwitching();
         overlay = OverlayMode.SKILLS;
         selectedSkillId = null;
@@ -827,7 +828,7 @@ public final class GameController implements GameAnimator.BeatListener {
 
     public void openInventory() {
         if(game.getInventoryDecision()!=null) return;
-        if (animator.isInputLocked() || isEndMode() || isMandatoryRewardActive() || isMandatoryRiskPromptActive()) {
+        if (animator.isInputLocked() || isMandatoryRewardActive() || isMandatoryRiskPromptActive()) {
             return;
         }
         ensureCoreExploreBeforeSwitching();
@@ -844,7 +845,7 @@ public final class GameController implements GameAnimator.BeatListener {
 
     public void openMap() {
         if(game.getInventoryDecision()!=null) return;
-        if (animator.isInputLocked() || isEndMode() || isMandatoryRewardActive() || isMandatoryRiskPromptActive()) {
+        if (animator.isInputLocked() || isMandatoryRewardActive() || isMandatoryRiskPromptActive()) {
             return;
         }
         ensureCoreExploreBeforeSwitching();
@@ -857,7 +858,7 @@ public final class GameController implements GameAnimator.BeatListener {
 
     public void openJournal() {
         if(game.getInventoryDecision()!=null) return;
-        if (animator.isInputLocked() || isEndMode() || isMandatoryRewardActive() || isMandatoryRiskPromptActive()) {
+        if (animator.isInputLocked() || isMandatoryRewardActive() || isMandatoryRiskPromptActive()) {
             return;
         }
         ensureCoreExploreBeforeSwitching();
@@ -868,7 +869,7 @@ public final class GameController implements GameAnimator.BeatListener {
 
     public void openPause() {
         if(game.getInventoryDecision()!=null) return;
-        if (animator.isInputLocked() || isEndMode() || isMandatoryRewardActive() || isMandatoryRiskPromptActive()) {
+        if (animator.isInputLocked() || isMandatoryRewardActive() || isMandatoryRiskPromptActive()) {
             return;
         }
         ensureCoreExploreBeforeSwitching();
@@ -891,7 +892,11 @@ public final class GameController implements GameAnimator.BeatListener {
                 || game.getMode() == GameMode.FUSION) {
             executeCoreAction("0");
         }
-        overlay = OverlayMode.NONE;
+        overlay = switch (game.getMode()) {
+            case GAME_OVER -> OverlayMode.GAME_OVER;
+            case VICTORY -> OverlayMode.VICTORY;
+            default -> OverlayMode.NONE;
+        };
         sound.play(cue);
     }
 
@@ -1038,7 +1043,7 @@ public final class GameController implements GameAnimator.BeatListener {
         if (quitRequested) return;
         quitRequested = true;
         if (game.isRunning()) {
-            ActionOutcome.execute(game, "Q");
+            ActionOutcome.execute(game, "QUIT");
         }
         if (quitHandler != null && sound.play(Cue.UI_CLICK)) {
             Timer timer = new Timer(QUIT_SOUND_DELAY_MS, event -> finishQuit());
@@ -1277,17 +1282,8 @@ public final class GameController implements GameAnimator.BeatListener {
                 case WINDUP:
                     feed.post(ev.enemyName() + " winds up to strike!", MessageFeed.Kind.WARNING, turn);
                     break;
-                case WARDEN_WARN:
-                    feed.post("Charge in 3 turns. Move off the marked lane.", MessageFeed.Kind.WARNING, turn);
-                    break;
                 case WARDEN_PILLAR:
-                    feed.post("Pillar shattered. Attack now.", MessageFeed.Kind.WARNING, turn);
-                    break;
-                case WARDEN_CRASH, WARDEN_BRAKE:
-                    String stopMessage = ev.kind() == EnemyTurnEvent.Kind.WARDEN_CRASH
-                            ? "Wall impact. Attack now." : "Warden stopped. Attack now.";
-                    feed.post(ev.intentAfter() == dungeon.EnemyIntent.WINDUP
-                            ? "Return charge in 3 turns." : stopMessage, MessageFeed.Kind.WARNING, turn);
+                    feed.post("Pillar shattered.", MessageFeed.Kind.INFO, turn);
                     break;
                 case LOST_TARGET:
                     feed.recordJournalOnly(ev.enemyName() + " loses track of you.", MessageFeed.Kind.INFO, turn);
@@ -1325,7 +1321,7 @@ public final class GameController implements GameAnimator.BeatListener {
     public void onEnemyDefeatedBeat(ActionOutcome o) {
         int turn = game.getCommandCount();
         feed.post(
-                "Defeated " + o.enemyName + "! (+" + o.expGained + " EXP, +" + o.wpGained + " WP)",
+                "Defeated " + o.enemyName + "! (+" + o.expGained + " EXP)",
                 MessageFeed.Kind.EXP,
                 turn
         );
@@ -1353,7 +1349,7 @@ public final class GameController implements GameAnimator.BeatListener {
         );
         if (o.playerDefeated) {
             feed.post(
-                    "You have fallen in the Sunken Ward. Press R to restart or Q to quit.",
+                    "You have fallen in the Sunken Ward. Press R to restart or Esc to pause.",
                     MessageFeed.Kind.GAME_OVER,
                     turn
             );
@@ -1372,7 +1368,7 @@ public final class GameController implements GameAnimator.BeatListener {
         );
         if (strike.playerDefeated()) {
             feed.post(
-                    "You have fallen in the Sunken Ward. Press R to restart or Q to quit.",
+                    "You have fallen in the Sunken Ward. Press R to restart or Esc to pause.",
                     MessageFeed.Kind.GAME_OVER,
                     turn
             );
@@ -1386,7 +1382,7 @@ public final class GameController implements GameAnimator.BeatListener {
     }
 
     private void syncMandatoryOverlaysIfReady() {
-        if (animator.isAnimating()) {
+        if (animator.isAnimating() || overlay == OverlayMode.PAUSE) {
             return;
         }
         if (animator.isEndOverlayReady(game)) {
@@ -1502,15 +1498,16 @@ public final class GameController implements GameAnimator.BeatListener {
                     : "[W] Strike unarmed (ATK " + player.getAttack() + ")";
             String roleTag = enemy.isDormant() ? " [ELITE - DORMANT]"
                     : (enemy.isElite() ? " [ELITE]" : (enemy.isGuard() ? " [Guard]" : ""));
+            boolean showWindupHint = enemy != map.getWarden() && enemy.isWindingUp();
             String title = enemy.getName()
                     + roleTag
                     + " (" + enemy.getHp() + "/" + enemy.getMaxHp() + " HP, ATK " + enemy.getAttack() + ")"
-                    + (enemy.isWindingUp() ? " - WINDING UP!" : "");
+                    + (showWindupHint ? " - WINDING UP!" : "");
             String action = enemy.isDormant()
                     ? "[W] Attack to engage (optional risk - dormant until struck)"
-                    : (enemy.isWindingUp()
+                    : (showWindupHint
                             ? baseHint + " | Strike incoming!"
-                            : (enemy.isElite() ? baseHint + " | Optional risk (higher EXP/WP)" : baseHint));
+                            : (enemy.isElite() ? baseHint + " | Optional risk (higher EXP)" : baseHint));
             return new ContextHint(
                     title,
                     action,

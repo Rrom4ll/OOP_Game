@@ -11,10 +11,10 @@ public final class WardenArena {
     static final String BOSS_ID = "gate_warden";
     private static final int WIDTH = 17;
     private static final int HEIGHT = 13;
-    private static final int WARNING_TURNS = 3;
+    private static final int WARNING_TURNS = 2;
     private static final int CHARGE_RANGE = 5;
     private static final int RETURN_RANGE = 3;
-    private static final int RECOVERY_TURNS = 6;
+    private static final int RECOVERY_TURNS = 4;
 
     private record Cell(int x, int y) {
         Cell step(Direction direction) {
@@ -149,6 +149,7 @@ public final class WardenArena {
         warningTurns = WARNING_TURNS;
         sceneRevision++;
         boss.setIntent(EnemyIntent.WINDUP);
+        boss.incrementWindup();
     }
 
     private EnemyTurnEvent charge(Enemy boss, EnemyTurnContext context) {
@@ -168,6 +169,7 @@ public final class WardenArena {
 
         boolean followUp = enraged && !secondCharge && !brokePillar && player.isAlive();
         clearWarning();
+        boss.resetWindup();
         if (followUp) {
             // Reverse the existing lane. The return pass has its own full warning.
             warn(boss, context.getMap(), direction.turnLeft().turnLeft(), true);

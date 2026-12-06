@@ -309,7 +309,7 @@ public class Game {
         this.map.updateDiscovery(player.getX(), player.getY(), player.getDirection());
         addLog("Entered Floor " + floorNumber + ": The Sunken Ward (Seed: " + getSeedCode() + ", " + map.getWidth() + "x" + map.getHeight()
                 + "). Reach the stairs down at (" + map.getStairsX() + ", " + map.getStairsY() + ").");
-        addLog("Use W (Forward/Attack/Open), A/D (Turn), I (Inventory), M (Map), Q (Quit) + Enter.");
+        addLog("Use W (Forward/Attack/Open), A/D (Turn), I (Inventory), M (Map), QUIT + Enter.");
         if (this.scenarioResetPreparer != null) {
             this.scenarioResetPreparer.accept(this);
         }
@@ -627,17 +627,10 @@ public class Game {
                             + " damage (Your HP: " + ev.playerHpAfter() + "/" + player.getMaxHp() + ").");
                     break;
                 case WARDEN_WARN:
-                    addLog("Gate Warden marks its charge lane. Three turns to move!");
                     break;
                 case WARDEN_CRASH, WARDEN_BRAKE, WARDEN_PILLAR:
-                    String chargeEnd = switch (ev.kind()) {
-                        case WARDEN_PILLAR -> "The pillar shatters.";
-                        case WARDEN_CRASH -> "Gate Warden hits the wall.";
-                        default -> "Gate Warden skids to a stop.";
-                    };
-                    addLog(chargeEnd + (ev.intentAfter() == EnemyIntent.WINDUP
-                            ? " Return charge in 3 turns!" : " The Warden is open to attack!"));
-                    if (ev.hitPlayer()) addLog("The charge hits you for " + ev.damageToPlayer() + " damage.");
+                    if (ev.kind() == EnemyTurnEvent.Kind.WARDEN_PILLAR) addLog("The pillar shatters.");
+                    if (ev.hitPlayer()) addLog("The Gate Warden hits you for " + ev.damageToPlayer() + " damage.");
                     break;
                 case LOST_TARGET:
                     addLog(ev.enemyName() + " loses track of you and stops.");
@@ -650,7 +643,7 @@ public class Game {
         if (!player.isAlive()) {
             clearPendingRewards();
             mode = GameMode.GAME_OVER;
-            addLog("You have fallen in the Sunken Ward. Press R to restart or Q to quit.");
+            addLog("You have fallen in the Sunken Ward. Press R to restart or QUIT to exit.");
             return;
         }
         if (mode != GameMode.VICTORY && hasPendingRewards()) {
@@ -727,22 +720,22 @@ public class Game {
             reset();
             return;
         }
-        if ("Q".equals(cmd)) {
+        if ("QUIT".equals(cmd)) {
             running = false;
             return;
         }
-        addLog("Game ended. Press R to restart Floor 1 or Q to quit.");
+        addLog("Game ended. Press R to restart Floor 1 or QUIT to exit.");
     }
 
     private void handleRewardCommand(String cmd) {
-        if ("Q".equals(cmd)) {
+        if ("QUIT".equals(cmd)) {
             running = false;
             return;
         }
         if (!player.isAlive()) {
             clearPendingRewards();
             mode = GameMode.GAME_OVER;
-            addLog("You have fallen in the Sunken Ward. Press R to restart or Q to quit.");
+            addLog("You have fallen in the Sunken Ward. Press R to restart or QUIT to exit.");
             return;
         }
         activateNextRewardOfferIfNeeded();
@@ -897,7 +890,7 @@ public class Game {
             if (!player.isAlive()) {
                 clearPendingRewards();
                 mode = GameMode.GAME_OVER;
-                addLog("You have fallen in the Sunken Ward. Press R to restart or Q to quit.");
+                addLog("You have fallen in the Sunken Ward. Press R to restart or QUIT to exit.");
                 return;
             }
         }
@@ -927,7 +920,7 @@ public class Game {
     }
 
     private void handleInventoryCommand(String cmd) {
-        if ("Q".equals(cmd)) {
+        if ("QUIT".equals(cmd)) {
             running = false;
             return;
         }
@@ -951,7 +944,7 @@ public class Game {
         try {
             selection = Integer.parseInt(cmd);
         } catch (NumberFormatException e) {
-            addLog("Invalid inventory command. Enter an item number, 0 to go back, or Q to quit.");
+            addLog("Invalid inventory command. Enter an item number, 0 to go back, or QUIT to exit.");
             return;
         }
         List<Item> items = player.getInventory();
@@ -993,7 +986,7 @@ public class Game {
 
     private void handleInventoryDecision(String cmd) {
         InventoryDecision decision=inventoryDecision;
-        if(cmd.equals("Q")) { running=false;return; }
+        if(cmd.equals("QUIT")) { running=false;return; }
         if(cmd.equals("BACK") || cmd.equals("CANCEL") || cmd.equals("0")) { inventoryDecision=null;return; }
         if(cmd.equals("DECLINE")) {
             inventoryDecision=null;
@@ -1042,7 +1035,7 @@ public class Game {
             if (!enemy.isAlive()) {
                 defeatedEnemyCoords.add(enemy.getX() + "," + enemy.getY());
                 Enemy.Reward reward = claimDefeatReward(enemy);
-                player.addWishdomPoints(reward.wp()); grantExp(reward.exp());
+                grantExp(reward.exp());
             }
             commitPaidWorldTurn(enemy.isAlive() ? enemy : null);
         } finally { resolvingWorldTurn = false; }
@@ -1050,7 +1043,7 @@ public class Game {
     }
 
     private void handleMapCommand(String cmd) {
-        if ("Q".equals(cmd)) {
+        if ("QUIT".equals(cmd)) {
             running = false;
             return;
         }
@@ -1059,7 +1052,7 @@ public class Game {
             addLog("Returned to dungeon view.");
             return;
         }
-        addLog("Map view active. Press M or 0 to return, or Q to quit.");
+        addLog("Map view active. Press M or 0 to return, or QUIT to exit.");
     }
 
     public boolean isMerchantInReach() {
@@ -1081,7 +1074,7 @@ public class Game {
     }
 
     private void handleTradeCommand(String cmd) {
-        if ("Q".equals(cmd)) {
+        if ("QUIT".equals(cmd)) {
             running = false;
             return;
         }
@@ -1123,7 +1116,7 @@ public class Game {
     }
 
     private void handleFusionCommand(String cmd) {
-        if ("Q".equals(cmd)) {
+        if ("QUIT".equals(cmd)) {
             running = false;
             return;
         }
@@ -1216,7 +1209,7 @@ public class Game {
                 break;
             case "I":
                 mode = GameMode.INVENTORY;
-                addLog("Opened inventory. Select item number, 0 to return, or Q to quit.");
+                addLog("Opened inventory. Select item number, 0 to return, or QUIT to exit.");
                 break;
             case "E":
             case "SKILLS":
@@ -1230,9 +1223,9 @@ public class Game {
             case "M":
                 map.updateDiscovery(player.getX(), player.getY(), player.getDirection());
                 mode = GameMode.MAP;
-                addLog("Viewing explored map. Press M or 0 to return, or Q to quit.");
+                addLog("Viewing explored map. Press M or 0 to return, or QUIT to exit.");
                 break;
-            case "Q":
+            case "QUIT":
                 running = false;
                 break;
             default:
@@ -1297,7 +1290,7 @@ public class Game {
         for (int distance = 1; distance <= skill.getRange(); distance++) {
             int x = player.getX() + facing.getDx() * distance;
             int y = player.getY() + facing.getDy() * distance;
-            if (map.isSolidForRay(x, y) || map.getChestAt(x, y) != null) break;
+            if (map.isSolidForRay(x, y) || map.getChestAt(x, y) != null || map.isStationAt(x, y)) break;
             if (skill.getEffect() == TacticalSkill.Effect.CLEAVE) {
                 for (int side = -1; side <= 1; side++) {
                     int tx = x + facing.turnLeft().getDx() * side;
@@ -1338,7 +1331,6 @@ public class Game {
                     if (!enemy.isAlive()) {
                         defeatedEnemyCoords.add(enemy.getX() + "," + enemy.getY());
                         Enemy.Reward reward = claimDefeatReward(enemy);
-                        player.addWishdomPoints(reward.wp());
                         grantExp(reward.exp());
                         addLog("Defeated " + enemy.getName() + " (+" + reward.exp() + " EXP).");
                     }
@@ -1353,7 +1345,13 @@ public class Game {
         int nx = player.getX() + player.getDirection().getDx();
         int ny = player.getY() + player.getDirection().getDy();
 
-        // 1. Living adjacent enemy first: attack once, stop, stay in original cell even if killed.
+        if (map.isStationAt(nx, ny)) {
+            heavyTargetId = null;
+            addLog(map.isMerchantAt(nx, ny) ? "Press T to trade." : "Press F to fuse items.");
+            return;
+        }
+
+        // A living enemy takes priority over movement, even when the attack defeats it.
         Enemy enemy = map.getLivingEnemyAt(nx, ny);
         Weapon weapon = player.getEquippedWeapon();
         if (enemy == null && weapon != null && weapon.getRange() == 2
@@ -1453,14 +1451,14 @@ public class Game {
     }
 
     private void handleRiskConfirmCommand(String cmd) {
-        if ("Q".equals(cmd)) {
+        if ("QUIT".equals(cmd)) {
             running = false;
             return;
         }
         if (!player.isAlive()) {
             clearPendingRewards();
             mode = GameMode.GAME_OVER;
-            addLog("You have fallen in the Sunken Ward. Press R to restart or Q to quit.");
+            addLog("You have fallen in the Sunken Ward. Press R to restart or QUIT to exit.");
             return;
         }
         if (activeRiskPrompt == null || !activeRiskPrompt.getChest().isUnopened()) {
@@ -1529,7 +1527,7 @@ public class Game {
         if (!player.isAlive()) {
             clearPendingRewards();
             mode = GameMode.GAME_OVER;
-            addLog("You have fallen in the Sunken Ward. Press R to restart or Q to quit.");
+            addLog("You have fallen in the Sunken Ward. Press R to restart or QUIT to exit.");
             return;
         }
         openChestIntoReward(chest, curse);
@@ -1634,11 +1632,10 @@ public class Game {
             if (!enemy.isAlive()) {
                 defeatedEnemyCoords.add(enemy.getX() + "," + enemy.getY());
                 Enemy.Reward reward = claimDefeatReward(enemy);
-                player.addWishdomPoints(reward.wp());
                 int levelsGained = grantExp(reward.exp());
                 int expGain = player.getLastEffectiveExpGained();
                 addLog("You strike " + enemy.getName() + " for " + actualDealt + " damage and defeat it! (+"
-                        + expGain + " EXP, +" + reward.wp() + " WP)");
+                        + expGain + " EXP)");
                 if (levelsGained > 0) {
                     addLog("LEVEL UP! Reached Level " + player.getLevel()
                             + " (Max HP: " + player.getMaxHp()

@@ -416,12 +416,12 @@ public final class EnemyTurnVerification {
         assertFalse(gob.isAlive(), "Goblin killed by player action first");
         assertEquals(hpBeforeKill, p.getHp(), "Dead wound-up enemy NEVER strikes");
         assertEquals(expBeforeKill + 5, p.getExp(), "EXP granted once");
-        assertEquals(wpBeforeKill + 1, p.getWishdomPoints(), "WP granted once");
+        assertEquals(wpBeforeKill, p.getWishdomPoints(), "Defeating an enemy does not grant WP");
         assertEquals(new Enemy.Reward(0, 0), gob.claimReward(), "Reward cannot be claimed twice");
         g.handleCommand("W"); // walk onto defeated enemy's tile
         assertEquals(2, p.getX(), "Walked onto cleared tile (2,1)");
         assertEquals(expBeforeKill + 5, p.getExp(), "Walking onto dead tile grants no extra EXP");
-        assertEquals(wpBeforeKill + 1, p.getWishdomPoints(), "Walking onto dead tile grants no extra WP");
+        assertEquals(wpBeforeKill, p.getWishdomPoints(), "Walking onto dead tile grants no WP");
     }
 
     // =========================================================================

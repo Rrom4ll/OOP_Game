@@ -73,7 +73,7 @@ public class Player {
         bracePower = 0;
         return takeDamage(damage);
     }
-    private int gold = 24;
+    private int gold = 10;
 
     public int getGold() { return gold; }
 

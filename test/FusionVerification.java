@@ -36,11 +36,15 @@ public final class FusionVerification {
             if (table == null) continue;
             tables++;
             int x = table.x(), y = table.y();
-            check(FloorValidator.reachable(floor, Set.of())[y][x], "Table can be reached before locks");
+            boolean[][] reachable = FloorValidator.reachable(floor, Set.of());
+            check(!reachable[y][x], "Table occupies a solid tile");
+            check(java.util.Arrays.stream(Direction.values())
+                    .anyMatch(direction -> reachable[y + direction.getDy()][x + direction.getDx()]),
+                    "An adjacent tile can reach the table before locks");
             check(!floor.isWall(x, y) && !floor.isStairs(x, y) && floor.getDoorAt(x, y) == null
                     && floor.getChestAt(x, y) == null && floor.getFloorItemAt(x, y) == null
                     && floor.getLivingEnemyAt(x, y) == null && !floor.isMerchantAt(x, y),
-                    "Table is passable and has its own tile");
+                    "Table has its own tile away from floor features");
             if (floor.getMerchant() != null) both++;
         }
         check(tables > 32 && tables < 76 && both > 5, "Table rate is near 30% and independent of merchant presence");
@@ -100,6 +104,9 @@ public final class FusionVerification {
         Game game = trial();
         Player player = game.getPlayer();
         int count = player.getInventory().size(), gold = player.getGold();
+        game.handleCommand("W");
+        check(player.getY() == game.getMap().getFusionTable().y() + 1 && game.getWorldTurn() == 0,
+                "Walking into the table leaves the player outside without a turn");
         game.handleCommand("FUSE 1 2");
         check(player.getInventory().size() == count, "Cannot fuse outside the table");
         game.handleCommand("F");

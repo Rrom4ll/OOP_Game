@@ -329,7 +329,7 @@ public final class FinalIntegrationVerification {
         assertEquals(OverlayMode.NONE, ctrl.getOverlay(), "Esc closes Pause back to EXPLORE");
         assertEquals(wtStart, g.getWorldTurn(), "Opening/closing menus consumes 0 world turns");
 
-        // Q quits cleanly across normal launch, Pause, Reward, and Risk Confirm
+        // Q is inert across gameplay and overlays. Pause has an explicit Quit action.
         for (String modeLabel : new String[]{"EXPLORE", "PAUSE", "REWARD", "RISK_CONFIRM"}) {
             Game qg;
             if ("REWARD".equals(modeLabel)) {
@@ -344,22 +344,28 @@ public final class FinalIntegrationVerification {
             qp.getController().setQuitHandler(quitCalls::incrementAndGet);
             if ("PAUSE".equals(modeLabel)) {
                 tapKey(qp, KeyEvent.VK_ESCAPE);
-                assertEquals(OverlayMode.PAUSE, qp.getController().getOverlay(), "Pause active before Q");
+                assertEquals(OverlayMode.PAUSE, qp.getController().getOverlay(), "Pause active");
             } else if ("RISK_CONFIRM".equals(modeLabel)) {
                 tapKey(qp, KeyEvent.VK_W);
-                assertEquals(OverlayMode.RISK_CONFIRM, qp.getController().getOverlay(), "Risk Confirm active before Q");
+                assertEquals(OverlayMode.RISK_CONFIRM, qp.getController().getOverlay(), "Risk Confirm active");
             } else if ("REWARD".equals(modeLabel)) {
-                assertEquals(OverlayMode.REWARD, qp.getController().getOverlay(), "Reward active before Q");
+                assertEquals(OverlayMode.REWARD, qp.getController().getOverlay(), "Reward active");
                 int rewardsBefore=qp.getGame().getPendingRewardCount();
                 RewardOffer skippedOffer=qp.getGame().getActiveRewardOffer();
                 tapKey(qp, KeyEvent.VK_ESCAPE);
                 assertEquals(rewardsBefore-1,qp.getGame().getPendingRewardCount(),"Esc skips exactly one queued level-up reward");
                 assertTrue(skippedOffer.isClaimed()&&skippedOffer.getClaimedIndex()==-1,"Skipped reward grants no card");
             }
-            tapKey(qp, KeyEvent.VK_Q);
-            assertTrue(qp.getController().isQuitRequested(), "Q sets quitRequested from " + modeLabel);
-            assertFalse(qg.isRunning(), "Q stops Game.running from " + modeLabel);
-            assertEquals(1, quitCalls.get(), "Q invokes quitHandler once from " + modeLabel);
+            assertFalse(qp.getController().dispatchKey("Q"), "Q ignored from " + modeLabel);
+            assertTrue(qg.isRunning(), "Q leaves the game running from " + modeLabel);
+            assertEquals(0, quitCalls.get(), "Q does not invoke Quit from " + modeLabel);
+            if ("PAUSE".equals(modeLabel)) {
+                tapKey(qp, KeyEvent.VK_UP);
+                tapKey(qp, KeyEvent.VK_ENTER);
+                assertTrue(qp.getController().isQuitRequested(), "Pause Quit requests exit");
+                assertFalse(qg.isRunning(), "Pause Quit ends the run");
+                assertEquals(1, quitCalls.get(), "Pause Quit invokes the handler once");
+            }
         }
     }
 

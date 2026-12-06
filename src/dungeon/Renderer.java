@@ -459,10 +459,13 @@ public class Renderer {
             } else {
                 RewardCard card = offer.getRevealedCard(i);
                 RewardPreview preview = card.preview(player);
+                String detail = card instanceof SkillRewardCard skill
+                        ? skill.getManaLabel(player) + " | " + skill.getDescriptionForPlayer(player)
+                        : preview.statLabel() + ": " + preview.formatTransition();
                 String selectedTag = (offer.getSelectedIndex() == i) ? " << SELECTED" : "";
                 writeText(buf, row++, col, "  [" + (i + 1) + "] [" + card.getRarity().getLabel().toUpperCase() + "] "
                         + card.getTitle() + " " + card.getHeadlineDeltaForPlayer(player)
-                        + " (" + preview.statLabel() + ": " + preview.formatTransition() + ")" + selectedTag);
+                        + " (" + detail + ")" + selectedTag);
             }
             row++;
         }
@@ -547,7 +550,7 @@ public class Renderer {
         }
 
         int footerRow = Math.min(sh - 3, row + 2);
-        writeText(buf, footerRow, col, "Enter item number to equip/use/inspect | 0: Back | Q: Quit");
+        writeText(buf, footerRow, col, "Enter item number to equip/use/inspect | 0: Back | QUIT: Exit");
     }
 
     private void renderMapViewport(Game game, char[][] buf, int sw, int sh) {
@@ -631,8 +634,6 @@ public class Renderer {
                         sym = 'F';
                     } else if (map.isMerchantAt(x, y)) {
                         sym = '$';
-                    } else if (map.isChargeWarning(x, y)) {
-                        sym = '/';
                     } else if (item != null) {
                         sym = item.getSymbol();
                     } else {
@@ -651,8 +652,8 @@ public class Renderer {
         int legendRow = Math.min(sh - 2, startRow + 3 + visibleRows);
         String legend1 = "@^/>/v/< You | ?? Unknown | ## Wall | K/L/M Locked | / Open | g Goblin";
         String legend2 = map.getWardenArena() == null
-                ? "> Stairs | W Sword | A Armor | ! HP / ? Mana | k/l/m Keys | M/0 Back | Q Quit"
-                : "W Warden | P Pillar | / Charge lane | X Sealed stairs | M/0 Back";
+                ? "> Stairs | W Sword | A Armor | ! HP / ? Mana | k/l/m Keys | M/0 Back"
+                : "W Warden | P Pillar | X Sealed stairs | M/0 Back";
         writeText(buf, legendRow, Math.max(1, (sw - legend1.length()) / 2), legend1);
         if (legendRow + 1 < sh) {
             writeText(buf, legendRow + 1, Math.max(1, (sw - legend2.length()) / 2), legend2);
@@ -680,7 +681,7 @@ public class Renderer {
         writeText(buf, row++, col, "Goblins Defeated  : " + game.getDefeatedEnemyCoords().size() + " / " + m.getEnemies().size());
         writeText(buf, row++, col, "Commands Issued   : " + game.getCommandCount());
         row++;
-        writeText(buf, row++, col, "Press R + Enter to play Floor 1 again, or Q + Enter to quit.");
+        writeText(buf, row++, col, "Press R + Enter to play Floor 1 again, or QUIT + Enter to exit.");
     }
 
     private void renderGameOverViewport(Game game, char[][] buf, int sw, int sh) {
@@ -702,7 +703,7 @@ public class Renderer {
         writeText(buf, row++, col, "Doors Unlocked    : " + game.getUnlockedDoorOrder().size() + " / " + m.getDoors().size());
         writeText(buf, row++, col, "Goblins Defeated  : " + game.getDefeatedEnemyCoords().size() + " / " + m.getEnemies().size());
         row++;
-        writeText(buf, row++, col, "Press R + Enter to start a fresh Floor 1 run, or Q + Enter to quit.");
+        writeText(buf, row++, col, "Press R + Enter to start a fresh Floor 1 run, or QUIT + Enter to exit.");
     }
 
     private List<String> buildLeftPanel(Game game, RenderSize size) {
@@ -766,21 +767,21 @@ public class Renderer {
         if (game.getMode() == GameMode.RISK_CONFIRM) {
             lines.add("CONFIRM/Y: Pay&Open");
             lines.add("DECLINE/N: Step Back");
-            lines.add("Q: Quit");
+            lines.add("QUIT: Exit");
         } else if (game.getMode() == GameMode.REWARD) {
             lines.add("1-3: Reveal/Select");
             lines.add("ENTER: Confirm");
-            lines.add("Q: Quit");
+            lines.add("QUIT: Exit");
         } else if (game.getMode() == GameMode.INVENTORY) {
             lines.add("1-N: Use / Equip");
             lines.add("0: Back");
-            lines.add("Q: Quit");
+            lines.add("QUIT: Exit");
         } else if (game.getMode() == GameMode.MAP) {
             lines.add("M or 0: Back");
-            lines.add("Q: Quit");
+            lines.add("QUIT: Exit");
         } else if (game.getMode() == GameMode.VICTORY || game.getMode() == GameMode.GAME_OVER) {
             lines.add("R: Restart");
-            lines.add("Q: Quit");
+            lines.add("QUIT: Exit");
         } else {
             lines.add(compact ? "W: Forward/Atk" : "W: Forward / Attack");
             lines.add("A: Turn Left");
@@ -788,7 +789,7 @@ public class Renderer {
             lines.add("E: Skills");
             lines.add("I: Inventory");
             lines.add(compact ? "M: Map" : "M: Explored Map");
-            lines.add("Q: Quit");
+            lines.add("QUIT: Exit");
         }
         if (!compact) {
             lines.add("");
@@ -834,15 +835,15 @@ public class Renderer {
 
         String contextHint;
         if (game.getMode() == GameMode.VICTORY) {
-            contextHint = "VICTORY: Floor 1 complete. Press R to restart or Q to quit.";
+            contextHint = "VICTORY: Floor 1 complete. Press R to restart or QUIT to exit.";
         } else if (game.getMode() == GameMode.GAME_OVER) {
-            contextHint = "GAME OVER: You were defeated. Press R to restart or Q to quit.";
+            contextHint = "GAME OVER: You were defeated. Press R to restart or QUIT to exit.";
         } else if (game.getMode() == GameMode.RISK_CONFIRM) {
             contextHint = "RISK CHOICE: Review exact cost & guarantee. CONFIRM (Y) to pay & open, DECLINE (N/0) to walk away.";
         } else if (game.getMode() == GameMode.REWARD) {
             contextHint = "REWARD: Reveal all 3 cards (1-3), select one, then enter CONFIRM or ENTER.";
         } else if (game.getMode() == GameMode.INVENTORY) {
-            contextHint = "INVENTORY: Enter an item number to equip/use/inspect, 0 to return, Q to quit.";
+            contextHint = "INVENTORY: Enter an item number to equip/use/inspect, 0 to return, QUIT to exit.";
         } else if (game.getMode() == GameMode.MAP) {
             contextHint = "MAP: Showing discovered cells only ('?' = unexplored). Press M or 0 to return.";
         } else {
@@ -855,7 +856,7 @@ public class Renderer {
                             + ", ATK " + enemy.getAttack() + "). Optional risk: Attack [W] to engage or walk away.";
                 } else {
                     String eliteNote = enemy.isElite() ? " [ELITE]" : "";
-                    String windupNote = enemy.isWindingUp() ? " WINDING UP TO STRIKE!" : "";
+                    String windupNote = enemy != map.getWarden() && enemy.isWindingUp() ? " WINDING UP TO STRIKE!" : "";
                     contextHint = enemy.getName() + eliteNote + " blocks the tile ahead (HP " + enemy.getHp() + "/" + enemy.getMaxHp()
                             + ", ATK " + enemy.getAttack() + ")." + windupNote + " W attacks once; you stay in place.";
                 }

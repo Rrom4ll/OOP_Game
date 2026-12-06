@@ -60,6 +60,10 @@ public class DungeonMap {
         return fusionTable != null && fusionTable.x() == x && fusionTable.y() == y;
     }
 
+    public boolean isStationAt(int x, int y) {
+        return isMerchantAt(x, y) || isFusionTableAt(x, y);
+    }
+
     record StationTile(int x, int y) {}
 
     StationTile pickStationTile(java.util.Random rng) {
@@ -69,12 +73,16 @@ public class DungeonMap {
             for (int x = 1; x < width - 1; x++) {
                 if (!entryWard[y][x] || isStairs(x, y) || getFloorItemAt(x, y) != null
                         || getDoorAt(x, y) != null || getLivingEnemyAt(x, y) != null
-                        || isMerchantAt(x, y) || isFusionTableAt(x, y)
+                        || isStationAt(x, y)
                         || EnemyPathfinder.manhattan(x, y, startX, startY) < 3) continue;
                 candidates.add(new StationTile(x, y));
             }
         }
-        return candidates.isEmpty() ? null : candidates.get(rng.nextInt(candidates.size()));
+        Collections.shuffle(candidates, rng);
+        for (StationTile candidate : candidates) {
+            if (FloorValidator.keepsRoutesOpen(this, candidate)) return candidate;
+        }
+        return null;
     }
 
     public WardenArena getWardenArena() { return wardenArena; }
@@ -540,7 +548,7 @@ public class DungeonMap {
         if (door != null && !door.isOpen()) {
             return false;
         }
-        if (getChestAt(x, y) != null) {
+        if (getChestAt(x, y) != null || isStationAt(x, y)) {
             return false;
         }
         if (x == playerX && y == playerY) {
@@ -740,7 +748,7 @@ public class DungeonMap {
                         ? enemy.getName() + " [ELITE - WINDING UP!]"
                         : enemy.getName() + " [ELITE]";
             }
-            if (enemy.isWindingUp()) {
+            if (enemy != getWarden() && enemy.isWindingUp()) {
                 return enemy.getName() + " [WINDING UP!]";
             }
             return enemy.isGuard() ? enemy.getName() + " [Guard]" : enemy.getName();

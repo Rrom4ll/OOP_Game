@@ -174,9 +174,9 @@ public final class ManaSkillVerification {
         equals(12, strike.enemyDamageDealt, "Damage is capped to remaining target HP");
         equals(0, player.getPendingAttackBonus(), "Successful strike consumes Surge once");
         equals(5, player.getMana(), "Boosted strike does not grant normal-attack Mana");
-        equals(1, player.getWishdomPoints(), "Kill grants WP once");
+        equals(0, player.getWishdomPoints(), "Kill does not grant WP");
         game.handleCommand("W"); // enter dead enemy tile
-        equals(1, player.getWishdomPoints(), "Dead enemy tile cannot grant another reward");
+        equals(0, player.getWishdomPoints(), "Dead enemy tile cannot grant a reward");
         equals(5, player.getMana(), "Walking onto dead enemy does not regenerate Mana");
 
         player.setPosition(20, 6);
@@ -188,7 +188,7 @@ public final class ManaSkillVerification {
         equals(7, basic.afterMana, "Normal strike captures restored Mana");
         game.handleCommand("W");
         equals(9, player.getMana(), "Normal killing strike also restores 2 Mana");
-        equals(2, player.getWishdomPoints(), "Second kill grants exactly one more WP");
+        equals(0, player.getWishdomPoints(), "Second kill does not grant WP");
     }
 
     private static void verifyEquipmentChangesAndDeath() {
@@ -218,19 +218,21 @@ public final class ManaSkillVerification {
     private static void verifyKillAndLevelUpAwards() {
         Game game = TestFixtures.surgeFixture();
         Player player = game.getPlayer();
+        equals(10, player.getGold(), "New run starts with 10 Gold");
+        equals(0, player.getWishdomPoints(), "New run starts with zero WP");
         player.equipWeapon(new Weapon("Iron Sword", 'W', 5));
         player.spendMana(8);
         player.setPosition(7, 7);
         game.handleCommand("W");
         ActionOutcome firstKill = ActionOutcome.execute(game, "W");
-        equals(1, firstKill.wpGained, "Ordinary kill snapshots WP 1");
-        equals(1, player.getWishdomPoints(), "First kill grants WP 1");
+        equals(0, firstKill.wpGained, "Ordinary kill snapshots no WP gain");
+        equals(0, player.getWishdomPoints(), "First kill grants no WP");
         player.setPosition(20, 6);
         game.handleCommand("W");
         ActionOutcome secondKill = ActionOutcome.execute(game, "W");
         equals(2, player.getLevel(), "Second Goblin kill crosses first level threshold");
-        equals(3, player.getWishdomPoints(), "Two kills plus one level give the 3 WP needed for Surge");
-        equals(2, secondKill.wpGained, "Killing and leveling award both WP resources together");
+        equals(1, player.getWishdomPoints(), "One level awards exactly one WP");
+        equals(1, secondKill.wpGained, "Only the new level awards WP");
         equals(11, secondKill.afterMaxMana, "Killing-level snapshot captures small Max Mana increase");
         equals(10, secondKill.afterMana, "Basic attack caps at prior Max Mana with no free level refill");
         equals(dungeon.GameMode.REWARD, game.getMode(), "Level-up kill enters mandatory REWARD mode");
@@ -398,7 +400,7 @@ public final class ManaSkillVerification {
         advanceTo(controller, GameAnimator.Phase.COMBAT_ENEMY_DEATH);
         equals(11, controller.getAnimator().getDisplayedMaxMana(player), "Death beat reveals new Max Mana");
         equals(4, controller.getAnimator().getDisplayedMana(player), "Death beat keeps Mana at 4 (no free level refill)");
-        equals(2, controller.getAnimator().getDisplayedWishdomPoints(player), "Death beat reveals kill plus level WP");
+        equals(1, controller.getAnimator().getDisplayedWishdomPoints(player), "Death beat reveals the level-up WP");
         equals(OverlayMode.NONE, controller.getOverlay(), "Reward overlay still waits during enemy death animation");
         controller.completeAnimations();
         equals(OverlayMode.REWARD, controller.getOverlay(), "Reward overlay opens after death animation completes");

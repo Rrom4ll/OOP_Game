@@ -16,7 +16,7 @@ public final class SkillRewardCard extends RewardCard {
         super(
                 "skill_" + skill.getId(),
                 skill.getName(),
-                "Learn free (0 WP). Uses " + skill.getManaCost() + " Mana.",
+                effectText(skill),
                 RewardCategory.SKILL,
                 rarity != null ? rarity : RewardRarity.NORMAL,
                 Math.max(1, cardBasePower)
@@ -52,14 +52,24 @@ public final class SkillRewardCard extends RewardCard {
 
     @Override
     public String getDescriptionForPlayer(Player player) {
-        if (player != null && player.hasLearnedSkill(skill)) {
-            String halfText = SkillProgress.formatHalves(getDuplicateBonusHalves());
-            return "Duplicate upgrade: +" + halfText + " " + skill.getPowerLabel() + ". Costs " + player.getSkillManaCost(skill) + " Mana to use.";
-        }
-        if (skill instanceof TacticalSkill) return "Learn free (0 WP). Power " + getCardBasePower() + ". " + skill.getDescription()
-                + " Costs " + (player == null ? skill.getManaCost() : player.getSkillManaCost(skill)) + " Mana."
-                + (player != null && player.getEquippedSkillIds().size() >= player.getSkillCapacity() ? " Slots full: select it in Skills and press a slot number." : "");
-        return "Learn free (0 WP). +" + getCardBasePower() + " ATK next hit (" + skill.getManaCost() + " Mana).";
+        return effectText(skill);
+    }
+
+    public String getManaLabel(Player player) {
+        int mana = player == null ? skill.getManaCost() : player.getSkillManaCost(skill);
+        return mana + " Mana";
+    }
+
+    private static String effectText(Skill skill) {
+        if (skill instanceof AttackBoostSkill) return "Boosts your next basic attack.";
+        if (!(skill instanceof TacticalSkill tactical)) return skill.getDescription();
+        return switch (tactical.getEffect()) {
+            case CLEAVE -> "Strikes three tiles ahead.";
+            case BRACE -> "Reduces damage from the next hit.";
+            case FROST_BIND -> "Roots a visible enemy ahead.";
+            case FIRE_BOLT -> "Hits the first visible enemy ahead.";
+            case LIFE_DRAIN -> "Deals damage and heals you for half.";
+        };
     }
 
     @Override
@@ -81,7 +91,7 @@ public final class SkillRewardCard extends RewardCard {
             );
         }
         return new RewardPreview(
-                "Learn Free (" + skill.getManaCost() + " Mana)",
+                getManaLabel(player),
                 "Locked",
                 "+" + cardBase + " " + skill.getPowerLabel(),
                 "0 WP"

@@ -119,7 +119,7 @@ public final class ReviewScenarios {
             new ScenarioDescriptor(MERCHANT_STALL, "Wandering Merchant",
                     "Press T to trade with a merchant directly ahead. Buy from fixed stock or sell spare items.", 7204L),
             new ScenarioDescriptor(WARDEN_ARENA, "Gate Warden - Floor 5",
-                    "Fight the Warden in its real arena. Dodge the marked lane or shelter behind a pillar.", 7203L)
+                    "Fight the Gate Warden in its Floor 5 arena.", 7203L)
     );
 
     private static final Map<String, ScenarioDescriptor> BY_ID = indexDescriptors();
@@ -270,6 +270,7 @@ public final class ReviewScenarios {
                     player.equipWeapon((Weapon) EquipmentCatalog.IRON_SWORD.createItem(RewardRarity.NORMAL));
                     player.addItem(EquipmentCatalog.LEATHER_ARMOR.createItem(RewardRarity.NORMAL));
                     player.addItem(new Bomb());
+                    player.addGold(14);
                 });
     }
 

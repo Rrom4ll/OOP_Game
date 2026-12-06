@@ -17,6 +17,7 @@ public final class MerchantVerification {
 
     public static void main(String[] args) throws Exception {
         placementAndStock();
+        narrowPassage();
         tradeAndReopen();
         economy();
         swing(Path.of(args[0]));
@@ -35,7 +36,11 @@ public final class MerchantVerification {
             if (stall == null) continue;
             found++;
             int x = stall.getX(), y = stall.getY();
-            check(FloorValidator.reachable(a, Set.of())[y][x], "Merchant is reachable before a lock");
+            boolean[][] reachable = FloorValidator.reachable(a, Set.of());
+            check(!reachable[y][x], "Merchant is a solid tile");
+            check(java.util.Arrays.stream(Direction.values())
+                    .anyMatch(direction -> reachable[y + direction.getDy()][x + direction.getDx()]),
+                    "An adjacent tile can reach the merchant before a lock");
             check(!a.isWall(x, y) && !a.isStairs(x, y) && a.getDoorAt(x, y) == null
                     && a.getChestAt(x, y) == null && a.getFloorItemAt(x, y) == null
                     && a.getLivingEnemyAt(x, y) == null, "Merchant leaves essential tiles free");
@@ -60,6 +65,14 @@ public final class MerchantVerification {
                 "Consumable rarity also affects price");
     }
 
+    private static void narrowPassage() {
+        String[] rows = {"#########", "#.......#", "#########"};
+        DungeonMap map = DungeonMap.createScenarioMap(rows, 1, 1, Direction.EAST, 7, 1,
+                null, List.of(), List.of(), List.of());
+        check(map.pickStationTile(new java.util.Random(12)) == null,
+                "A one-tile corridor stays clear even when a station rolls");
+    }
+
     private static List<String> stock(Merchant stall) {
         return stall.getOffers().stream()
                 .map(o -> o.item().getArtId() + "/" + o.item().getRarity() + "/" + o.price()).toList();
@@ -71,6 +84,9 @@ public final class MerchantVerification {
         Merchant merchant = game.getMap().getMerchant();
         List<String> original = stock(merchant);
         int gold = player.getGold(), turn = game.getWorldTurn();
+        game.handleCommand("W");
+        check(player.getY() == merchant.getY() + 1 && game.getWorldTurn() == turn,
+                "Walking into the merchant leaves the player outside without a turn");
         game.handleCommand("BUY 1");
         check(player.getGold() == gold, "Trade commands require an open shop");
         game.handleCommand("T");

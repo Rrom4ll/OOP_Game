@@ -58,7 +58,44 @@ public final class FloorValidator {
             opened.add(KEYS[stage]);
         }
     }
+    static boolean keepsRoutesOpen(DungeonMap map, DungeonMap.StationTile tile) {
+        Set<String> opened = new HashSet<>();
+        for (int stage = 0; stage <= map.getDoors().size(); stage++) {
+            boolean[][] before = reachable(map, opened);
+            boolean[][] after = reachable(map, opened, tile);
+            for (int y = 0; y < map.getHeight(); y++) {
+                for (int x = 0; x < map.getWidth(); x++) {
+                    if (before[y][x] && !after[y][x] && (x != tile.x() || y != tile.y())) return false;
+                }
+            }
+            for (Chest chest : map.getChests()) {
+                if (canApproach(map, chest.getX(), chest.getY(), before)
+                        && !canApproach(map, chest.getX(), chest.getY(), after)) return false;
+            }
+            if (stage < map.getDoors().size()) opened.add(KEYS[stage]);
+        }
+        FusionTable table = map.getFusionTable();
+        Merchant merchant = map.getMerchant();
+        boolean[][] entry = reachable(map, Set.of(), tile);
+        return canApproach(map, tile.x(), tile.y(), entry)
+                && (merchant == null || canApproach(map, merchant.getX(), merchant.getY(), entry))
+                && (table == null || canApproach(map, table.x(), table.y(), entry));
+    }
+
+    private static boolean canApproach(DungeonMap map, int x, int y, boolean[][] reachable) {
+        for (Direction direction : Direction.values()) {
+            int nx = x + direction.getDx();
+            int ny = y + direction.getDy();
+            if (map.inBounds(nx, ny) && reachable[ny][nx]) return true;
+        }
+        return false;
+    }
+
     static boolean[][] reachable(DungeonMap map, Set<String> opened) {
+        return reachable(map, opened, null);
+    }
+
+    private static boolean[][] reachable(DungeonMap map, Set<String> opened, DungeonMap.StationTile blocked) {
         boolean[][] seen = new boolean[map.getHeight()][map.getWidth()];
         ArrayDeque<int[]> queue = new ArrayDeque<>();
         queue.add(new int[]{map.getStartX(), map.getStartY()});
@@ -67,7 +104,8 @@ public final class FloorValidator {
             int[] p = queue.removeFirst();
             for (Direction d : Direction.values()) {
                 int x = p[0] + d.getDx(), y = p[1] + d.getDy();
-                if (!map.inBounds(x, y) || seen[y][x] || map.isWall(x, y) || map.getChestAt(x, y) != null) continue;
+                if (!map.inBounds(x, y) || seen[y][x] || map.isWall(x, y) || map.getChestAt(x, y) != null
+                        || map.isStationAt(x, y) || (blocked != null && x == blocked.x() && y == blocked.y())) continue;
                 Door door = map.getDoorAt(x, y);
                 if (door != null && !door.isOpen() && !opened.contains(door.getRequiredKeyType())) continue;
                 seen[y][x] = true;

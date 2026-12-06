@@ -138,13 +138,7 @@ public final class OverlayRenderer {
         int titleX = (w - UiTheme.textWidth(tfm, title)) / 2;
         UiTheme.drawText(g2, title, titleX, titleY);
 
-        if (arena != null) {
-            String status = arena.getStatus(boss) + "  |  PILLARS " + arena.getPillarsRemaining() + "/4";
-            g2.setColor(UiTheme.ACCENT_AMBER);
-            g2.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
-            UiTheme.drawText(g2, status, (w - UiTheme.textWidth(g2.getFontMetrics(), status)) / 2, titleY + 25);
-        }
-        int topMargin = titleY + (arena == null ? 26 : 47);
+        int topMargin = titleY + 26;
         int bottomMargin = 32;
         int sideMargin = 40;
         int availW = Math.max(200, w - sideMargin * 2);
@@ -195,16 +189,11 @@ public final class OverlayRenderer {
                     continue;
                 }
 
-                boolean warning = map.isChargeWarning(x, y);
-                g2.setColor(warning ? new Color(137, 53, 42) : floorFill);
+                g2.setColor(floorFill);
                 g2.fillRect(cx, cy, cellSize, cellSize);
                 g2.setColor(floorEdge);
                 g2.drawRect(cx, cy, cellSize - 1, cellSize - 1);
 
-                if (warning) {
-                    g2.setColor(new Color(244, 123, 98));
-                    g2.drawLine(cx + 2, cy + cellSize - 3, cx + cellSize - 3, cy + 2);
-                }
                 if (boss != null && boss.isAlive() && x == boss.getX() && y == boss.getY()) {
                     g2.setColor(UiTheme.ACCENT_AMBER);
                     int inset = Math.max(2, cellSize / 4);
@@ -1286,10 +1275,10 @@ public final class OverlayRenderer {
         Rectangle quitBtn = new Rectangle(card.x + 42 + btnW, btnY, btnW, 44);
 
         UiTheme.drawFlatButton(g2, restartBtn, "Restart [R]", isHovered(restartBtn, hover), false, UiTheme.ACCENT_GOLD, UiTheme.FONT_PIXEL_MED);
-        UiTheme.drawFlatButton(g2, quitBtn, "Quit [Q]", isHovered(quitBtn, hover), false, UiTheme.ACCENT_RED, UiTheme.FONT_PIXEL_MED);
+        UiTheme.drawFlatButton(g2, quitBtn, "Pause [Esc]", isHovered(quitBtn, hover), false, UiTheme.ACCENT_RED, UiTheme.FONT_PIXEL_MED);
 
         hits.add(new HitRegion(restartBtn, controller::restartGame, null));
-        hits.add(new HitRegion(quitBtn, controller::requestQuit, null));
+        hits.add(new HitRegion(quitBtn, controller::openPause, null));
     }
 
     // ==================== HELPERS ====================

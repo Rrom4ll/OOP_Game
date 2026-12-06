@@ -284,7 +284,7 @@ public final class EndlessProgressionVerification {
             if (at[2] >= 0 && goal) return Direction.values()[at[2]];
             for(Direction d:Direction.values()) {
                 int x=at[0]+d.getDx(),y=at[1]+d.getDy();
-                if(!m.inBounds(x,y)||seen[y][x]||m.isWall(x,y)||m.getChestAt(x,y)!=null)continue;
+                if(!m.inBounds(x,y)||seen[y][x]||m.isWall(x,y)||m.isStationAt(x,y)||m.getChestAt(x,y)!=null)continue;
                 Door door=m.getDoorAt(x,y);if(door!=null&&!door.isOpen()&&p.findKey(door.getRequiredKeyType())==null)continue;
                 seen[y][x]=true;q.add(new int[]{x,y,at[2]<0?d.ordinal():at[2]});
             }
@@ -305,6 +305,7 @@ public final class EndlessProgressionVerification {
             // Isolate stair transition; combat/path coverage is handled separately by the command bot.
             Direction entrance=null;
             for(Direction d:Direction.values())if(!before.isWall(before.getStairsX()-d.getDx(),before.getStairsY()-d.getDy())
+                    &&!before.isStationAt(before.getStairsX()-d.getDx(),before.getStairsY()-d.getDy())
                     &&before.getChestAt(before.getStairsX()-d.getDx(),before.getStairsY()-d.getDy())==null){entrance=d;break;}
             check(entrance!=null,"Stairs accessible");
             same.relocate(before.getStairsX()-entrance.getDx(),before.getStairsY()-entrance.getDy(),entrance);
