@@ -171,11 +171,11 @@ public final class RewardOffer {
         claimSummary = chosen.apply(player);
         return chosen;
     }
-    RewardCard replaceSelectedEquipment(Player player, java.util.List<Item> outgoing) {
+    RewardCard replaceSelectedEquipment(Player player, Item outgoing) {
         if(claimed || !areAllRevealed() || !isValidIndex(selectedIndex) || player==null || !player.isAlive()
                 || !(cards.get(selectedIndex) instanceof EquipmentRewardCard gear)) return null;
         Item incoming=gear.createItem();
-        if(!player.replaceItems(outgoing,incoming)) return null;
+        if(!player.replaceItem(outgoing,incoming)) return null;
         claimed=true;claimedIndex=selectedIndex;claimSummary=gear.receipt(incoming);
         return gear;
     }

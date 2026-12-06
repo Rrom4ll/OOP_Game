@@ -444,9 +444,10 @@ public final class GameController implements GameAnimator.BeatListener {
 
     public boolean activateSkillSlot(int slot) {
         if(overlay!=OverlayMode.NONE || animator.isInputLocked()) return false;
-        var ids=game.getPlayer().getEquippedSkillIds();
-        if(slot<0 || slot>=ids.size()) return false;
-        executeCoreAction("CAST "+ids.get(slot));return true;
+        Skill skill = game.getPlayer().getEquippedSkill(slot);
+        if (skill == null) return false;
+        executeCoreAction("CAST " + skill.getId());
+        return true;
     }
 
     private boolean handleExploreKey(String keyId) {
@@ -676,7 +677,12 @@ public final class GameController implements GameAnimator.BeatListener {
         if (overlay != OverlayMode.SKILLS || animator.isInputLocked()) return;
         Skill skill = getSelectedSkill();
         if (skill == null) return;
-        ActionOutcome outcome = executeCoreAction((game.getPlayer().hasLearnedSkill(skill) ? "CAST " : "LEARN ")
+        Player player = game.getPlayer();
+        if (player.hasLearnedSkill(skill) && !player.isSkillEquipped(skill) && player.getSkillCapacity() == 1) {
+            equipSelectedSkill(0);
+            return;
+        }
+        ActionOutcome outcome = executeCoreAction((player.hasLearnedSkill(skill) ? "CAST " : "LEARN ")
                 + skill.getId());
         lastSkillFeedback = outcome.lastCoreMessage;
         if (outcome.worldTurnAdvanced && outcome.usedSkill instanceof dungeon.TacticalSkill) overlay = OverlayMode.NONE;
@@ -685,11 +691,12 @@ public final class GameController implements GameAnimator.BeatListener {
     public void equipSelectedSkill(int slot) {
         if (overlay != OverlayMode.SKILLS || animator.isInputLocked()) return;
         Skill skill = getSelectedSkill();
-        if (skill == null || slot < 0 || slot >= game.getPlayer().getSkillCapacity()) return;
-        List<String> before = game.getPlayer().getEquippedSkillIds();
+        if (skill == null || slot < 0) return;
+        Player player = game.getPlayer();
+        Skill before = player.getEquippedSkill(slot);
         ActionOutcome outcome = executeCoreAction("EQUIPSKILL " + skill.getId() + " " + (slot + 1));
         lastSkillFeedback = outcome.lastCoreMessage;
-        sound.play(before.equals(game.getPlayer().getEquippedSkillIds()) ? Cue.UI_CLICK : Cue.UI_EQUIP);
+        sound.play(before == player.getEquippedSkill(slot) ? Cue.UI_CLICK : Cue.UI_EQUIP);
     }
 
     public void openInventory() {

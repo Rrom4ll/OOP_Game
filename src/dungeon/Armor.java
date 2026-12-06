@@ -40,10 +40,10 @@ public class Armor extends Item {
     @Override
     public String useFromInventory(Player player) {
         if (player.getEquippedArmor() == this) {
-            if(!player.equipArmor(null)) return "No room to unequip. Discard a spare first.";
+            player.equipArmor(null);
             return "Unequipped " + getName() + " (total DEF " + player.getDefense() + ").";
         }
-        player.equipArmor(this);
+        if (!player.equipArmor(this)) return "Inventory full. Cannot equip " + getName() + ".";
         return "Equipped " + getName() + " (DEF +" + defenseBonus + ", total DEF " + player.getDefense() + ").";
     }
 }

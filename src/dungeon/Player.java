@@ -41,6 +41,14 @@ public class Player {
     public int getItemLevel() { return 1 + (floorNumber - 1) / 2; }
     public int getSkillCapacity() { return skillLoadout.capacity(); }
     public List<String> getEquippedSkillIds() { return skillLoadout.equipped(); }
+
+    public Skill getEquippedSkill(int index) {
+        return findSkillById(skillLoadout.at(index));
+    }
+
+    public int getEquippedSkillSlot(Skill skill) {
+        return skill == null ? -1 : skillLoadout.indexOf(skill.getId());
+    }
     public boolean isSkillEquipped(Skill skill) { return skill != null && skillLoadout.contains(skill.getId()); }
     boolean unlockSkillSlot() { return isAlive() && skillLoadout.unlock(); }
     boolean equipSkill(Skill skill, int replaceIndex) {
@@ -81,14 +89,14 @@ public class Player {
         inventoryCapacity[category.ordinal()] = (int)Math.min(Integer.MAX_VALUE,(long)getInventoryCapacity(category)+amount);
     }
     public boolean canAddItem(Item item) { return item!=null && !inventory.contains(item) && InventoryPolicy.canAdd(this,item); }
-    boolean replaceItems(List<Item> outgoing,Item incoming) {
-        if(incoming==null || outgoing==null || outgoing.isEmpty()) return false;
-        ArrayList<Item> staged=new ArrayList<>(inventory);
-        for(Item item:outgoing) if(item instanceof KeyItem || item==equippedWeapon || item==equippedArmor
-                || InventoryPolicy.category(item)!=InventoryPolicy.category(incoming) || !staged.remove(item)) return false;
-        staged.add(incoming);
-        if(!InventoryPolicy.fits(this,staged,equippedWeapon,equippedArmor)) return false;
-        inventory.clear();inventory.addAll(staged);return true;
+    boolean replaceItem(Item outgoing, Item incoming) {
+        if (incoming == null || inventory.contains(incoming) || outgoing instanceof KeyItem
+                || outgoing == equippedWeapon || outgoing == equippedArmor
+                || InventoryPolicy.category(outgoing) != InventoryPolicy.category(incoming)) return false;
+        int index = inventory.indexOf(outgoing);
+        if (index < 0) return false;
+        inventory.set(index, incoming);
+        return true;
     }
 
     public Player(int startX, int startY, Direction startDirection) {
@@ -449,7 +457,7 @@ public class Player {
             skillLoadout.equip(skill.getId(), -1);
             return "Learned [" + resolvedRarity.getLabel() + "] " + skill.getName()
                     + " (+" + created.getFormattedPower() + " " + skill.getPowerLabel() + ", 0 WP, " + getSkillManaCost(skill) + " Mana to use)."
-                    + (isSkillEquipped(skill) ? "" : " Slots full: equip in E when safe.");
+                    + (isSkillEquipped(skill) ? "" : " Slots full: select it in Skills and press a slot number.");
         }
         int beforeHalves = existing.getCurrentPowerHalves();
         existing.applyDuplicateHalfBase(cardBasePower, resolvedRarity);
@@ -530,17 +538,17 @@ public class Player {
     }
 
     public boolean removeItem(Item item) {
-        return inventory.remove(item);
+        return item != equippedWeapon && item != equippedArmor && inventory.remove(item);
     }
 
     public boolean equipWeapon(Weapon weapon) {
-        if(!InventoryPolicy.fits(this,inventory,weapon,equippedArmor)) return false;
+        if (weapon != null && !inventory.contains(weapon) && !addItem(weapon)) return false;
         this.equippedWeapon = weapon;
         return true;
     }
 
     public boolean equipArmor(Armor armor) {
-        if(!InventoryPolicy.fits(this,inventory,equippedWeapon,armor)) return false;
+        if (armor != null && !inventory.contains(armor) && !addItem(armor)) return false;
         this.equippedArmor = armor;
         return true;
     }

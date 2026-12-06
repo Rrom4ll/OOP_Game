@@ -168,9 +168,9 @@ classDiagram
 
 | คลาส | หน้าที่ |
 |---|---|
-| InventoryPolicy | จัด category/stack/used slots/fit จาก identity และค่าความแรงของไอเทม |
+| InventoryPolicy | จัดประเภทและนับหนึ่งช่องต่อไอเทม รวมอุปกรณ์ที่สวม |
 | Player | เก็บ capacity เริ่ม 3/3/5 ต่อรอบ เพิ่มได้เรื่อย ๆ และ commit replacement แบบ atomic |
-| InventoryDecision | ถือ source item/stack ระหว่างรอยืนยัน รับใหม่/เปลี่ยน/ทิ้ง โดยยังไม่ลบของ |
+| InventoryDecision | ถือไอเทมระหว่างรอยืนยัน รับใหม่/เปลี่ยน/ทิ้ง โดยยังไม่ลบของ |
 | CapacityRewardDefinition | Status cards เพิ่มความจุอาวุธ เกราะ ของใช้ หรือทุกประเภท |
 | SkillStatusView | คีย์จริงและ Ready/Active/CD/No mana/No target อ่านอย่างเดียวจาก core |
 | InventoryChoiceRenderer | รายการสำรองที่เปลี่ยนได้และยืนยันถาวร; เมาส์/ล้อ/ลูกศร/Enter/Esc |

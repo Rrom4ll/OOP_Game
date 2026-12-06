@@ -35,8 +35,7 @@ final class SkillStatusView {
         if (player == null || skill == null) {
             return 0;
         }
-        int index = player.getEquippedSkillIds().indexOf(skill.getId());
-        return index >= 0 && index < 4 ? index + 1 : 0;
+        return player.getEquippedSkillSlot(skill) + 1;
     }
 
     static Status status(Game game, Skill skill) {

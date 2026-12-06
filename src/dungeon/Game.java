@@ -932,8 +932,7 @@ public class Game {
                 if(item instanceof KeyItem || item==player.getEquippedWeapon() || item==player.getEquippedArmor()) {
                     addLog("Unequip first. Keys cannot be discarded.");return;
                 }
-                InventoryPolicy.Row row=InventoryPolicy.rows(player).stream().filter(r->r.members().contains(item)).findFirst().orElseThrow();
-                inventoryDecision=new InventoryDecision(InventoryDecision.Kind.DISCARD,row.item(),row.members(),-1,-1,false);
+                inventoryDecision = new InventoryDecision(InventoryDecision.Kind.DISCARD, item, -1, -1, false);
             } catch(IndexOutOfBoundsException | NumberFormatException e) { addLog("No such inventory item."); }
             return;
         }
@@ -997,27 +996,26 @@ public class Game {
         }
         if(decision.kind()==InventoryDecision.Kind.DISCARD) {
             if(!cmd.equals("CONFIRM")) return;
-            if(!player.getInventory().containsAll(decision.members())) { inventoryDecision=null;return; }
-            for(Item item:decision.members()) if(item instanceof KeyItem || item==player.getEquippedWeapon() || item==player.getEquippedArmor()) return;
-            for(Item item:decision.members()) player.removeItem(item);
-            inventoryDecision=null;
-            addLog("Discarded "+decision.item().getName()+" x"+decision.members().size()+" permanently.");
+            Item item = decision.item();
+            inventoryDecision = null;
+            if (item instanceof KeyItem || !player.removeItem(item)) return;
+            addLog("Discarded " + item.getName() + " permanently.");
             commitPaidWorldTurn(null);return;
         }
         if(!cmd.startsWith("REPLACE ")) return;
         try {
             Item outgoing=player.getInventory().get(Integer.parseInt(cmd.substring(8))-1);
             InventoryPolicy.Row row=InventoryPolicy.replacementRows(player,decision.item()).stream()
-                    .filter(r->r.members().contains(outgoing)).findFirst().orElse(null);
+                    .filter(r -> r.item() == outgoing).findFirst().orElse(null);
             if(row==null) { addLog("Choose a spare from the same category.");return; }
             if(decision.kind()==InventoryDecision.Kind.REWARD) {
-                RewardCard claimed=activeRewardOffer.replaceSelectedEquipment(player,row.members());
+                RewardCard claimed=activeRewardOffer.replaceSelectedEquipment(player, outgoing);
                 if(claimed!=null) { inventoryDecision=null;finishReward(claimed); }
             } else {
                 if(map.getFloorItemAt(decision.x(),decision.y())!=decision.item()) { inventoryDecision=null;return; }
-                if(player.replaceItems(row.members(),decision.item())) {
+                if(player.replaceItem(outgoing, decision.item())) {
                     map.takeFloorItemAt(decision.x(),decision.y());inventoryDecision=null;
-                    addLog("Replaced "+row.item().getName()+" x"+row.members().size()+" with "+decision.item().getName()+".");
+                    addLog("Replaced " + outgoing.getName() + " with " + decision.item().getName() + ".");
                     if(!decision.turnPaid()) commitPaidWorldTurn(null);
                 }
             }
@@ -1066,12 +1064,15 @@ public class Game {
         }
         if (cmd.startsWith("EQUIPSKILL ")) {
             String[] parts = cmd.split("\\s+");
-            if (isInClosePursuitOrAdjacentThreat()) { addLog("Cannot change skills while threatened."); return; }
             try {
-                Skill skill = parts.length >= 2 ? player.findSkillById(parts[1]) : null;
-                int index = parts.length == 3 ? Integer.parseInt(parts[2]) - 1 : -1;
-                addLog(player.equipSkill(skill, index) ? "Equipped " + skill.getName() + "."
-                        : "Choose a learned skill and a valid replacement slot.");
+                Skill skill = parts.length == 3 ? player.findSkillById(parts[1]) : null;
+                int slot = parts.length == 3 ? Integer.parseInt(parts[2]) : 0;
+                if (slot < 1 || slot > player.getSkillCapacity()) {
+                    addLog("Choose an unlocked skill slot.");
+                } else {
+                    addLog(player.equipSkill(skill, slot - 1) ? "Assigned " + skill.getName() + " to [" + slot + "]."
+                            : "Select a learned skill to assign.");
+                }
             } catch (NumberFormatException ex) { addLog("Invalid skill slot."); }
             return;
         }

@@ -58,7 +58,7 @@ public final class SkillRewardCard extends RewardCard {
         }
         if (skill instanceof TacticalSkill) return "Learn free (0 WP). Power " + getCardBasePower() + ". " + skill.getDescription()
                 + " Costs " + (player == null ? skill.getManaCost() : player.getSkillManaCost(skill)) + " Mana."
-                + (player != null && player.getEquippedSkillIds().size() >= player.getSkillCapacity() ? " Slots full: equip in E when safe." : "");
+                + (player != null && player.getEquippedSkillIds().size() >= player.getSkillCapacity() ? " Slots full: select it in Skills and press a slot number." : "");
         return "Learn free (0 WP). +" + getCardBasePower() + " ATK next hit (" + skill.getManaCost() + " Mana).";
     }
 

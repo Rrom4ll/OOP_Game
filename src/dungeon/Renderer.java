@@ -24,13 +24,13 @@ public class Renderer {
         writeText(buf,3,2,choice.item().getName()+" | "+choice.item().getSummary());
         int line=5;
         if(choice.kind()==InventoryDecision.Kind.DISCARD) {
-            writeText(buf,line,2,"CONFIRM to discard x"+choice.members().size()+"; DECLINE to keep.");
+            writeText(buf,line,2,"CONFIRM to discard; DECLINE to keep.");
         } else {
             for(InventoryPolicy.Row row:InventoryPolicy.replacementRows(game.getPlayer(),choice.item())) {
                 if(line>=height-3)break;
-                writeText(buf,line++,2,"REPLACE "+(row.inventoryIndex()+1)+" | "+row.item().getName()+" x"+row.members().size());
+                writeText(buf,line++,2,"REPLACE "+(row.inventoryIndex()+1)+" | "+row.item().getName());
             }
-            writeText(buf,height-2,2,"DECLINE leaves the reward; replacement discards the selected stack.");
+            writeText(buf,height-2,2,"DECLINE leaves the reward; replacement discards the selected item.");
         }
     }
 

@@ -21,7 +21,7 @@ final class InventoryChoiceRenderer {
         ItemArtPainter.paint(g,decision.item().getArtId(),art);
         if(discard) {
             g.setFont(UiTheme.FONT_PIXEL_BODY);g.setColor(UiTheme.ACCENT_RED);
-            UiTheme.drawText(g,"x"+decision.members().size()+" will be lost.",box.x+24,box.y+130);
+            UiTheme.drawText(g,"This item will be lost.",box.x+24,box.y+130);
         } else {
             var rows=c.getInventoryReplacementRows();
             Rectangle list=new Rectangle(box.x+24,box.y+140,box.width-304,Math.max(36,foot-box.y-164));
@@ -37,16 +37,12 @@ final class InventoryChoiceRenderer {
                     OverlayRenderer.paintItemName(listG,row.item(),new Rectangle(target.x+6,target.y+4,target.width-190,28),UiTheme.FONT_PIXEL_BODY);
                     listG.setFont(UiTheme.FONT_PIXEL_SMALL);listG.setColor(UiTheme.TEXT_SECONDARY);
                     UiTheme.drawText(listG,shortStat(row.item()),target.x+target.width-176,target.y+24);
-                    if(row.members().size()>1) {
-                        listG.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);listG.setColor(UiTheme.TEXT_PRIMARY);
-                        UiTheme.drawText(listG,"x"+row.members().size(),target.x+target.width-38,target.y+24);
-                    }
                     hits.add(new OverlayRenderer.HitRegion(target,()->c.selectInventoryReplacement(index),null));
                 }
             } finally { listG.dispose(); }
             if(!rows.isEmpty()) {
                 g.setFont(UiTheme.FONT_PIXEL_SMALL);g.setColor(UiTheme.ACCENT_RED);
-                UiTheme.drawText(g,"Replace discards x"+rows.get(selected).members().size()+" permanently.",box.x+24,foot-12);
+                UiTheme.drawText(g,"The selected item will be discarded.",box.x+24,foot-12);
             }
         }
         Rectangle cancel=new Rectangle(box.x+24,foot,box.width/2-36,38);

@@ -9,7 +9,7 @@ This scenario supplies test resources; normal Play starts with one skill slot.
 
 Controls: W move/attack/open; A/D turn; E skills; I inventory; M map; F3 log;
 Esc close/pause; R restart after death; Q quit. No Enter for moving, no S retreat.
-In E select a learned skill then press/click a slot [1-4] to replace while safe.
+In E select a learned skill and press or click an unlocked slot [1-4] to assign it.
 Cards: reveal 1/2/3 one at a time, select one after all revealed, Enter to claim.
 
 Maps grow: F1-2 17x13, F3-4 25x19, F5 Warden 17x13, F6-8 35x25, F9+ 45x31.
@@ -44,8 +44,9 @@ New magic skills share the existing surge.wav; chest-open falls back to door.wav
 
 NEW: 1-4 casts the corresponding skill in the game; E + 1-4 assigns the selected learned skill.
 Inventory uses mouse/arrows + Enter, not digit shortcuts; X asks before permanent discard.
-Reserve bags start Weapons 3 / Armor 3 / Consumables 5; equipped gear and keys are exempt.
-Identical consumables stack 3 per slot. Status capacity cards increase these bags without a gameplay cap.
+Bags start at Weapons 3 / Armor 3 / Consumables 5. Each item uses one slot,
+including equipped gear and identical consumables. Keys have no capacity limit.
+Status capacity cards increase these bags without a gameplay cap.
 Esc skips the current level-up offer; chest offers remain stored for later, without rerolling.
 Collected chests disappear and their tile is walkable.
 ReviewScenarios -> Skill Hotkeys & Full Bags (inventory-capacity) tests these rules directly.

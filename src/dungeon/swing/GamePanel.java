@@ -577,20 +577,22 @@ public final class GamePanel extends JPanel {
         g.setColor(UiTheme.BG_BAR);g.fillRect(0,top,w,38);
         int cellWidth=Math.min(248,(w-24-8*(ids.size()-1))/ids.size());
         int left=(w-(cellWidth+8)*ids.size()+8)/2;
-        for(int i=0;i<ids.size();i++) {
-            dungeon.Skill skill=p.findSkillById(ids.get(i));
+        int column = 0;
+        for (int slot = 0; slot < p.getSkillCapacity(); slot++) {
+            dungeon.Skill skill = p.getEquippedSkill(slot);
+            if (skill == null) continue;
             SkillStatusView.Status status=SkillStatusView.status(controller.getGame(),skill);
             Color color=SkillStatusView.color(status);
-            Rectangle box=new Rectangle(left+i*(cellWidth+8),top+3,cellWidth,32);
+            Rectangle box=new Rectangle(left+column++*(cellWidth+8),top+3,cellWidth,32);
             UiTheme.drawBox(g,box,UiTheme.BG_PANE,color);
             g.setColor(UiTheme.TEXT_PRIMARY);g.setFont(UiTheme.FONT_PIXEL_BODY_BOLD);
-            UiTheme.drawText(g,"["+(i+1)+"]",box.x+7,box.y+22);
+            UiTheme.drawText(g,"["+(slot+1)+"]",box.x+7,box.y+22);
             g.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
             int stateW=UiTheme.textWidth(g.getFontMetrics(),status.text());
             drawFittedText(g,skill.getName(),box.x+42,box.y+22,box.width-54-stateW);
             g.setColor(color);UiTheme.drawText(g,status.text(),box.x+box.width-stateW-7,box.y+22);
-            final int slot=i;
-            if(controller.getOverlay()==OverlayMode.NONE && status.usable()) hitRegions.add(new OverlayRenderer.HitRegion(box,()->controller.activateSkillSlot(slot),null));
+            final int hotkey = slot;
+            if(controller.getOverlay()==OverlayMode.NONE && status.usable()) hitRegions.add(new OverlayRenderer.HitRegion(box,()->controller.activateSkillSlot(hotkey),null));
         }
     }
 

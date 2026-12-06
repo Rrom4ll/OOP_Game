@@ -511,10 +511,10 @@ public final class SwingVerification {
         for (int[] xy : coordinates) player.addItem(game.getMap().takeFloorItemAt(xy[0], xy[1]));
         Item sword = player.getInventory().get(4);
         Item armor = player.getInventory().get(2);
-        List<Integer> expectedOrder = List.of(4, 2, 0, 8, 1, 5, 7);
+        List<Integer> expectedOrder = List.of(4, 2, 0, 3, 6, 8, 1, 5, 7);
 
         tapKey(panel, KeyEvent.VK_I);
-        assertEquals(expectedOrder, ctrl.getInventoryDisplayOrder(), "Items grouped Weapon, Armor, Potion, Key");
+        assertEquals(expectedOrder, ctrl.getInventoryDisplayOrder(), "All nine items have their own rows in category order");
         assertEquals(4, ctrl.getSelectedInventoryIndex(), "First visible item is the sword");
         int beforeNumberTurn=game.getWorldTurn();
         tapKey(panel,KeyEvent.VK_5);

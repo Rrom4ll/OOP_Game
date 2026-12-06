@@ -111,7 +111,7 @@ public final class ReviewScenarios {
                     3003L
             ),
             new ScenarioDescriptor(TACTICAL_LOADOUT, "New Skills, Gear & Enemy Roles",
-                    "Combat sandbox: six learned skills, four slots, all gear, Archer/Brute/Crawler/Mage. E then 1-4 swaps a selected learned skill while safe.", 7201L),
+                    "Combat sandbox: six learned skills, four slots, all gear, Archer/Brute/Crawler/Mage. Select a learned skill in E and press 1-4 to assign its hotkey.", 7201L),
             new ScenarioDescriptor(WARDEN_ARENA, "Gate Warden - Floor 5",
                     "Fight the Warden in its real arena. Dodge the marked lane or shelter behind a pillar.", 7203L)
     );
@@ -207,12 +207,10 @@ public final class ReviewScenarios {
                     Player p=game.getPlayer();p.increaseMaxMana(30);p.restoreMana(30);
                     Weapon spear=(Weapon)EquipmentCatalog.SPEAR.createItem(RewardRarity.NORMAL);p.addItem(spear);p.equipWeapon(spear);
                     Armor armor=(Armor)EquipmentCatalog.LEATHER_ARMOR.createItem(RewardRarity.NORMAL);p.addItem(armor);p.equipArmor(armor);
-                    for(ItemDefinition d:List.of(EquipmentCatalog.IRON_SWORD,EquipmentCatalog.DAGGER,EquipmentCatalog.AXE,
-                            EquipmentCatalog.CLOTH,EquipmentCatalog.LEATHER_ARMOR,EquipmentCatalog.PLATE)) p.addItem(d.createItem(RewardRarity.NORMAL));
-                    for(int n=0;n<3;n++) {
-                        p.addItem(new Potion("Healing Potion",'!',10));p.addItem(new ManaPotion("Mana Potion",'?',8));
-                        p.addItem(new ManaPotion("Small Mana Potion",'?',4));p.addItem(new Antidote());p.addItem(new Bomb());
-                    }
+                    for(ItemDefinition d:List.of(EquipmentCatalog.IRON_SWORD, EquipmentCatalog.DAGGER, EquipmentCatalog.CLOTH, EquipmentCatalog.PLATE)) p.addItem(d.createItem(RewardRarity.NORMAL));
+                    for (int n = 0; n < 3; n++) p.addItem(new Potion("Healing Potion", '!', 10));
+                    p.addItem(new Antidote());
+                    p.addItem(new Bomb());
                     for(int n=0;n<3;n++) p.unlockSkillSlot();
                     for(Skill skill:SkillCatalog.getAll()) p.acquireOrUpgradeSkillFromChest(skill,RewardRarity.NORMAL,skill.getAttackBonus());
                 });

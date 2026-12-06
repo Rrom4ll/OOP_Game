@@ -420,7 +420,6 @@ public final class OverlayRenderer {
         List<Item> items = player.getInventory();
         List<Integer> order = controller.getInventoryDisplayOrder();
         int selected = controller.getSelectedInventoryIndex();
-        var rows=dungeon.InventoryPolicy.rows(player);
         String[] categories = {"Weapon", "Armor", "Consumable", "Key"};
         Color[] accents = {UiTheme.ACCENT_SILVER, UiTheme.ACCENT_CYAN, UiTheme.ACCENT_GREEN,
                 UiTheme.ACCENT_GOLD};
@@ -501,15 +500,10 @@ public final class OverlayRenderer {
                 UiTheme.drawText(listG, displayNumbers[index] + ".", row.x + 10, baseline);
 
                 boolean equipped = player.getEquippedWeapon() == item || player.getEquippedArmor() == item;
-                int stackCount=rows.stream().filter(r->r.inventoryIndex()==index).findFirst().orElseThrow().members().size();
                 listG.setFont(UiTheme.FONT_PIXEL_BODY_BOLD);
                 listG.setColor(itemAccentColor(item));
                 paintItemName(listG,item,new Rectangle(row.x+32,row.y+4,
-                        Math.max(20,row.width-42-(equipped?42:0)-(stackCount>1?40:0)),26),UiTheme.FONT_PIXEL_BODY_BOLD);
-                if(stackCount>1) {
-                    listG.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);listG.setColor(UiTheme.TEXT_SECONDARY);
-                    UiTheme.drawText(listG,"x"+stackCount,row.x+row.width-36,baseline);
-                }
+                        Math.max(20,row.width-42-(equipped?42:0)),26),UiTheme.FONT_PIXEL_BODY_BOLD);
                 if (equipped) {
                     listG.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
                     listG.setColor(UiTheme.ACCENT_CYAN);
@@ -674,8 +668,7 @@ public final class OverlayRenderer {
         int slotWidth=(stats.width-40-8*(slots-1))/slots;
         for(int i=0;i<slots;i++) {
             final int slot=i;
-            Skill skill=i<player.getEquippedSkillIds().size()
-                    ? player.findSkillById(player.getEquippedSkillIds().get(i)):null;
+            Skill skill = player.getEquippedSkill(i);
             Rectangle target=new Rectangle(stats.x+20+i*(slotWidth+8),stats.y+76,slotWidth,48);
             Color color=skill==null?UiTheme.TEXT_MUTED:SkillStatusView.color(SkillStatusView.status(controller.getGame(),skill));
             UiTheme.drawBox(g2,target,UiTheme.BG_PANE,color);
@@ -743,12 +736,13 @@ public final class OverlayRenderer {
 
             SkillStatusView.Status skillStatus=SkillStatusView.status(controller.getGame(),selected);
             boolean threatBlocked=!learned && controller.getGame().isInClosePursuitOrAdjacentThreat();
-            boolean enabled=(learned?skillStatus.usable():!threatBlocked && player.getWishdomPoints()>=selected.getWpCost())
+            boolean assignOnlySlot = learned && assignedKey == 0 && slots == 1;
+            boolean enabled=(learned?skillStatus.usable() || assignOnlySlot:!threatBlocked && player.getWishdomPoints()>=selected.getWpCost())
                     && !animator.isInputLocked();
             String cost=learned?player.getSkillManaCost(selected)+" Mana  |  +"+player.getSkillPowerDisplay(selected)+" "+selected.getPowerLabel():selected.getWpCost()+" WP";
             String action=learned?(skillStatus.usable()?"Use ["+assignedKey+"]":skillStatus.text())
                     :threatBlocked?"Threat nearby":player.getWishdomPoints()<selected.getWpCost()?"Not enough WP":"Unlock";
-            if(learned && assignedKey==0) action="Choose slot above";
+            if (learned && assignedKey == 0) action = assignOnlySlot ? "Assign to [1]" : "Press 1–" + slots + " to assign";
             g2.setFont(UiTheme.FONT_PIXEL_BODY);
             g2.setColor(UiTheme.TEXT_SECONDARY);
             UiTheme.drawText(g2, cost, right.x + 20, right.y + right.height - 80);
@@ -773,7 +767,7 @@ public final class OverlayRenderer {
         }
         g2.setFont(UiTheme.FONT_PIXEL_SMALL);
         g2.setColor(UiTheme.TEXT_MUTED);
-        drawClippedString(g2, "Up/Down Select  |  Enter Unlock/Use  |  E / Esc Back",
+        drawClippedString(g2, "Up/Down Select  |  " + (slots == 1 ? "1 Assign" : "1–" + slots + " Assign") + "  |  E / Esc Back",
                 card.x + 28, card.y + card.height - 10, card.width - 56);
     }
 

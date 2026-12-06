@@ -8,7 +8,9 @@ public final class InventoryCapacityVerification {
     private static void check(boolean ok,String msg) { checks++;if(!ok)throw new AssertionError(msg); }
     public static void main(String[] args) throws Exception {
         limits(); floor(); chest(false); chest(true); discard(); growth(); dismiss();
-        dungeon.swing.SkillInventoryUiVerification.verify();
+        Game oneSlot = ReviewScenarios.createScenario(ReviewScenarios.WARDEN_ARENA);
+        oneSlot.getPlayer().acquireOrUpgradeSkillFromChest(SkillCatalog.FIRE_BOLT, RewardRarity.NORMAL, 7);
+        dungeon.swing.SkillInventoryUiVerification.verify(oneSlot);
         Game preview=chamber(false,false);
         preview.enqueueScenarioRewardOffer(new RewardOffer(RewardSource.STATUS_CHEST,0,"CAPACITY CARDS",List.of(
                 new CapacityRewardDefinition(InventoryPolicy.Category.WEAPON).createCard(RewardRarity.NORMAL,RewardConfig.DEFAULT),
@@ -30,20 +32,28 @@ public final class InventoryCapacityVerification {
                 && p.getInventoryCapacity(InventoryPolicy.Category.CONSUMABLE)==5,"Initial 3/3/5");
         fillGear(p);Item refused=EquipmentCatalog.AXE.createItem(RewardRarity.LEGENDARY);
         List<Item> before=List.copyOf(p.getInventory());check(!p.addItem(refused)&&p.getInventory().equals(before),"Full reserve refuses without loss");
-        Weapon equipped=(Weapon)p.getInventory().get(0);check(p.equipWeapon(equipped),"Equip frees one reserve");
-        check(InventoryPolicy.usedSlots(p,InventoryPolicy.Category.WEAPON)==2,"Worn does not count");
-        check(p.addItem(refused),"Fill freed slot");check(!p.equipWeapon(null)&&p.getEquippedWeapon()==equipped,"Full bag blocks unequip atomically");
-        for(int i=0;i<20;i++) check(p.addItem(new KeyItem("Copper Key",'k',"copper","Door")),"Keys are exempt");
-        for(int i=0;i<15;i++)check(p.addItem(new Potion("Healing Potion",'!',10)),"Stack exactly three per slot");
-        check(InventoryPolicy.usedSlots(p,InventoryPolicy.Category.CONSUMABLE)==5,"15 potions use five slots");
-        check(!p.addItem(new Potion("Healing Potion",'!',10)),"Sixteenth identical potion is full");
-        var stack=InventoryPolicy.rows(p).stream().filter(r->r.category()==InventoryPolicy.Category.CONSUMABLE).findFirst().orElseThrow();
-        Item incoming=new ManaPotion("Mana Potion",'?',8);before=List.copyOf(p.getInventory());
-        check(!p.replaceItems(List.of(stack.item()),incoming)&&p.getInventory().equals(before),"Replacing one member cannot fake a freed stack slot");
-        check(p.replaceItems(stack.members(),incoming),"Replace complete stack atomically");
-        check(InventoryPolicy.usedSlots(p,InventoryPolicy.Category.CONSUMABLE)==5,"Replacement fits exactly");
-        check(!InventoryPolicy.sameStack(new Potion("A",'!',10),new Potion("A",'!',11)),"Different power never stacks");
-        check(InventoryPolicy.sameStack(new Potion("A",'!',10),new Potion("Translated",'!',10)),"Display names do not define stacks");
+        Weapon equipped = (Weapon) p.getInventory().get(0);
+        Armor armor = (Armor) p.getInventory().get(1);
+        check(p.equipWeapon(equipped) && p.equipArmor(armor), "Can equip owned items at capacity");
+        check(InventoryPolicy.usedSlots(p, InventoryPolicy.Category.WEAPON) == 3
+                && InventoryPolicy.usedSlots(p, InventoryPolicy.Category.ARMOR) == 3, "Equipped gear counts");
+        check(!p.addItem(refused) && p.equipWeapon(null), "Equipping frees no slot and unequipping needs none");
+        check(p.equipWeapon(equipped) && !p.removeItem(equipped)
+                && !p.replaceItem(equipped, refused), "Equipped gear is protected from discard and replacement");
+        for (int i = 0; i < 20; i++) check(p.addItem(new KeyItem("Copper Key", 'k', "copper", "Door")), "Keys are exempt");
+        check(InventoryPolicy.usedSlots(p, InventoryPolicy.Category.KEY) == 20, "Each key is shown individually");
+        for (int i = 0; i < 5; i++) check(p.addItem(new Potion("Healing Potion", '!', 10)), "Each potion occupies one slot");
+        check(InventoryPolicy.usedSlots(p, InventoryPolicy.Category.CONSUMABLE) == 5, "Five identical potions fill five slots");
+        var rows = InventoryPolicy.rows(p).stream().filter(r -> r.category() == InventoryPolicy.Category.CONSUMABLE).toList();
+        check(rows.size() == 5, "Each potion has its own row");
+        check(!p.addItem(new Potion("Healing Potion", '!', 10)), "Sixth identical potion is refused");
+        Item incoming = new ManaPotion("Mana Potion", '?', 8);
+        check(p.replaceItem(rows.getFirst().item(), incoming), "Replace exactly one potion");
+        check(p.getInventory().stream().filter(Potion.class::isInstance).count() == 4
+                && InventoryPolicy.usedSlots(p, InventoryPolicy.Category.CONSUMABLE) == 5, "Replacement preserves four other potions");
+        p.takeDamage(10);
+        rows.get(1).item().useFromInventory(p);
+        check(InventoryPolicy.usedSlots(p, InventoryPolicy.Category.CONSUMABLE) == 4, "Drinking a potion frees one slot");
         Item same= p.getInventory().get(0);check(!p.addItem(same),"Cannot duplicate the same object identity");
     }
     private static Game chamber(boolean chest,boolean enemy) {

@@ -72,7 +72,7 @@ FloorPlan เป็นเจ้าของน้ำหนัก lock prefix/ค
 
 ## กระเป๋าและสถานะสกิล
 
-InventoryPolicy เป็นแหล่งเดียวของ category/row/stack/used slots/fits; capacity อยู่ที่ Player ต่อรอบเพิ่มผ่าน CapacityRewardDefinition (Status) ถ้าเพิ่มของใช้ใหม่ให้กำหนด semantic stack identity ใน sameStack และ artId เสมอ ห้ามใช้ชื่อแสดงผลเป็น stack key และห้ามนับอุปกรณ์ที่สวม/กุญแจ
+InventoryPolicy จัดประเภทและนับช่องตามชิ้นจริง รวมอุปกรณ์ที่สวม กุญแจนับเพื่อแสดงผลโดยไม่มีเพดานความจุ Player ถือความจุของรอบและเพิ่มผ่าน CapacityRewardDefinition (Status) ของใช้ใหม่กำหนด artId เพื่อให้ UI เรียกภาพได้
 
 เส้นทางรับไอเทมต้องใช้ canAddItem/addItem ที่คืนผล และตรวจผลก่อนลบ source; หีบใช้ RewardOffer เพื่อรับ/แทนเพียงครั้งเดียว InventoryDecision เก็บ identity ของ source และรอ explicit confirmation ขยายระบบผ่าน class นี้ อย่าลบของก่อนถามหรือเขียนของลง Player ตรงจาก Swing
 

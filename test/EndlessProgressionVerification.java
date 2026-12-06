@@ -88,9 +88,14 @@ public final class EndlessProgressionVerification {
         for(int i=0;i<3;i++)def.createCard(RewardRarity.RARE,RewardConfig.DEFAULT).apply(p);
         check(p.getSkillCapacity()==4&&!def.isEligible(p,RewardConfig.DEFAULT),"Four slot cap");
         check(!p.unlockSkillSlot(),"Cap enforced by model");
+        game.handleCommand("EQUIPSKILL surge 4");
+        check(p.getEquippedSkill(1) == null && p.getEquippedSkill(3) == SkillCatalog.SURGE, "Explicit fourth slot remains fourth with empty gaps");
+        game.handleCommand("EQUIPSKILL surge 1");
+        check(p.getEquippedSkill(0) == SkillCatalog.SURGE && p.getEquippedSkill(3) == SkillCatalog.BRACE, "Assigned skills swap without duplication");
         Enemy nearby=new Enemy("near",2,2,"Goblin",12,5,5,1,PursuerBehavior.INSTANCE);
         Game threat=chamber(List.of(nearby));learn(threat.getPlayer(),SkillCatalog.SURGE);learn(threat.getPlayer(),SkillCatalog.BRACE);
-        threat.handleCommand("EQUIPSKILL brace 1");check(!threat.getPlayer().isSkillEquipped(SkillCatalog.BRACE),"Threat blocks swap");
+        threat.handleCommand("EQUIPSKILL brace 1");
+        check(threat.getPlayer().getEquippedSkill(0) == SkillCatalog.BRACE && threat.getWorldTurn() == 0, "Rebinding works while threatened");
         int before=p.getSkillPowerHalves(SkillCatalog.BRACE);learn(p,SkillCatalog.BRACE);
         check(p.getSkillPowerHalves(SkillCatalog.BRACE)==before+SkillCatalog.BRACE.getAttackBonus(),"Duplicate half-base exact");
     }

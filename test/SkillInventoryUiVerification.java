@@ -10,11 +10,11 @@ import javax.swing.SwingUtilities;
 public final class SkillInventoryUiVerification {
     private static int checks;
     private static void check(boolean ok,String message) { checks++;if(!ok)throw new AssertionError(message); }
-    public static void verify() throws Exception {
-        SwingUtilities.invokeAndWait(()->{ try { run(); }catch(Exception e){throw new RuntimeException(e);} });
+    public static void verify(Game oneSlot) throws Exception {
+        SwingUtilities.invokeAndWait(()->{ try { run(oneSlot); }catch(Exception e){throw new RuntimeException(e);} });
         System.out.println("SkillInventoryUiVerification: "+checks+" checks passed.");
     }
-    private static void run() throws Exception {
+    private static void run(Game oneSlot) throws Exception {
         Path out=Path.of("build/skill-inventory-previews");Files.createDirectories(out);
         Game game=ReviewScenarios.createScenario(ReviewScenarios.INVENTORY_CAPACITY);Player p=game.getPlayer();
         p.restoreMana(30);
@@ -44,12 +44,34 @@ public final class SkillInventoryUiVerification {
         c.onKeyPressed("E");c.onKeyReleased("E");check(c.getOverlay()==OverlayMode.INVENTORY_CHOICE,"Cannot bypass pending transaction with E");
         c.confirmInventoryChoice();c.completeAnimations();check(game.getInventoryDecision()==null,"Confirmed replacement closes transaction");
         c.openInventory();c.selectInventoryIndex(p.getInventory().size()-1);
-        for(int width:new int[]{1024,1440})save(panel,out.resolve("inventory-rarity-stacks-"+width+".png"),width,width==1024?720:900);
+        for(int width:new int[]{1024,1440})save(panel,out.resolve("inventory-individual-items-"+width+".png"),width,width==1024?720:900);
         count=p.getInventory().size();turn=game.getWorldTurn();c.onKeyPressed("X");c.onKeyReleased("X");
         check(game.getInventoryDecision()!=null&&count==p.getInventory().size(),"X asks before destruction");
         save(panel,out.resolve("discard-confirm-1024.png"),1024,720);
         c.onKeyPressed("ESCAPE");c.onKeyReleased("ESCAPE");c.completeAnimations();
         check(game.getInventoryDecision()==null&&p.getInventory().size()==count&&game.getWorldTurn()==turn,"Esc cancels discard without a turn");
+        Player one = oneSlot.getPlayer();
+        GameController oneKey = new GameController(oneSlot);
+        int beforeAssignment = oneSlot.getWorldTurn();
+        int manaBefore = one.getMana();
+        oneKey.dispatchKey("E");
+        oneKey.selectSkill(SkillCatalog.FIRE_BOLT.getId());
+        oneKey.dispatchKey("2");
+        check(one.getEquippedSkill(0) == SkillCatalog.BRACE, "Locked slot leaves current assignment alone");
+        oneKey.dispatchKey("1");
+        check(one.getEquippedSkill(0) == SkillCatalog.FIRE_BOLT && one.hasLearnedSkill(SkillCatalog.BRACE),
+                "A single slot replaces its assignment with number 1 and retains the old skill");
+        check(oneSlot.getWorldTurn() == beforeAssignment && one.getMana() == manaBefore, "Assigning never casts or spends a turn");
+        oneKey.selectSkill(SkillCatalog.BRACE.getId());
+        oneKey.dispatchKey("ENTER");
+        check(one.getEquippedSkill(0) == SkillCatalog.BRACE, "Enter can assign the selected skill to the only slot");
+        oneKey.closeOverlay();
+        oneKey.dispatchKey("1");
+        oneKey.completeAnimations();
+        check(SkillStatusView.status(oneSlot, SkillCatalog.BRACE).state() == SkillStatusView.State.ACTIVE,
+                "Hotkey in play uses the current assignment");
+        oneKey.closeAudio();
+
         Game stored=ReviewScenarios.createScenario(ReviewScenarios.CHESTS_THREE_TYPES);
         GameController chestController=new GameController(stored);GamePanel chestPanel=new GamePanel(chestController);
         chestController.dispatchKey("W");chestController.completeAnimations();RewardOffer sameOffer=stored.getActiveRewardOffer();
