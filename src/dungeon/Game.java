@@ -702,6 +702,9 @@ public class Game {
             case REWARD:
                 handleRewardCommand(cmd);
                 break;
+            case TRADE:
+                handleTradeCommand(cmd);
+                break;
             case INVENTORY:
                 handleInventoryCommand(cmd);
                 break;
@@ -1035,7 +1038,7 @@ public class Game {
             addLog("Bomb hits " + enemy.getName() + " for " + dealt + ".");
             if (!enemy.isAlive()) {
                 defeatedEnemyCoords.add(enemy.getX() + "," + enemy.getY());
-                Enemy.Reward reward = enemy.claimReward();
+                Enemy.Reward reward = claimDefeatReward(enemy);
                 player.addWishdomPoints(reward.wp()); grantExp(reward.exp());
             }
             commitPaidWorldTurn(enemy.isAlive() ? enemy : null);
@@ -1054,6 +1057,57 @@ public class Game {
             return;
         }
         addLog("Map view active. Press M or 0 to return, or Q to quit.");
+    }
+
+    public boolean isMerchantInReach() {
+        int x = player.getX();
+        int y = player.getY();
+        return map.isMerchantAt(x, y)
+                || map.isMerchantAt(x + player.getDirection().getDx(), y + player.getDirection().getDy());
+    }
+
+    private void openMerchant() {
+        if (!isMerchantInReach()) {
+            addLog("Face the wandering merchant to trade.");
+        } else if (isInClosePursuitOrAdjacentThreat()) {
+            addLog("Cannot trade while threatened.");
+        } else {
+            mode = GameMode.TRADE;
+            addLog("Wandering Merchant. " + player.getGold() + " Gold.");
+        }
+    }
+
+    private void handleTradeCommand(String cmd) {
+        if ("Q".equals(cmd)) {
+            running = false;
+            return;
+        }
+        if ("T".equals(cmd) || "0".equals(cmd) || "ESCAPE".equals(cmd) || !isMerchantInReach()) {
+            mode = GameMode.EXPLORE;
+            addLog("Left the merchant.");
+            return;
+        }
+        boolean buy = cmd.startsWith("BUY ");
+        if (!buy && !cmd.startsWith("SELL ")) {
+            addLog("Use BUY or SELL with an item number, or T to leave.");
+            return;
+        }
+        try {
+            int index = Integer.parseInt(cmd.substring(buy ? 4 : 5).trim()) - 1;
+            Merchant merchant = map.getMerchant();
+            addLog(buy ? merchant.buy(player, index) : merchant.sell(player, index));
+        } catch (NumberFormatException ex) {
+            addLog("Choose a valid item number.");
+        }
+    }
+
+    private Enemy.Reward claimDefeatReward(Enemy enemy) {
+        if (!enemy.isRewardGranted()) {
+            int gold = map.getWarden() == enemy ? 15 : enemy.isElite() ? 10 : 4;
+            player.addGold(gold);
+            addLog("+" + gold + " Gold.");
+        }
+        return enemy.claimReward();
     }
 
     private void handleExploreCommand(String cmd) {
@@ -1083,6 +1137,9 @@ public class Game {
             }
         }
         switch (cmd) {
+            case "T":
+                openMerchant();
+                break;
             case "TAKE":
                 takeCurrentFloorItem();
                 break;
@@ -1229,7 +1286,7 @@ public class Game {
                     addLog(skill.getName() + " hits " + enemy.getName() + " for " + dealt + ".");
                     if (!enemy.isAlive()) {
                         defeatedEnemyCoords.add(enemy.getX() + "," + enemy.getY());
-                        Enemy.Reward reward = enemy.claimReward();
+                        Enemy.Reward reward = claimDefeatReward(enemy);
                         player.addWishdomPoints(reward.wp());
                         grantExp(reward.exp());
                         addLog("Defeated " + enemy.getName() + " (+" + reward.exp() + " EXP).");
@@ -1525,7 +1582,7 @@ public class Game {
 
             if (!enemy.isAlive()) {
                 defeatedEnemyCoords.add(enemy.getX() + "," + enemy.getY());
-                Enemy.Reward reward = enemy.claimReward();
+                Enemy.Reward reward = claimDefeatReward(enemy);
                 player.addWishdomPoints(reward.wp());
                 int levelsGained = grantExp(reward.exp());
                 int expGain = player.getLastEffectiveExpGained();

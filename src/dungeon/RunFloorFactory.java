@@ -32,6 +32,7 @@ public final class RunFloorFactory implements DungeonMapFactory {
                 .weights(playerLevel, RewardQualityTier.STANDARD, RiskRewardConfig.DEFAULT);
         DungeonMap map = selected.createMap(layoutSeed, config).forRunFloor(plan, lootWeights);
         FloorValidator.requireValid(map, plan);
+        map.setMerchant(Merchant.roll(map, lootWeights));
         return map;
     }
 }

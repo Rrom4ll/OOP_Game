@@ -86,6 +86,9 @@ public final class OverlayRenderer {
             case INVENTORY_CHOICE:
                 new InventoryChoiceRenderer().paint(g2,width,height,controller,hoverPoint,hitRegions);
                 break;
+            case TRADE:
+                new MerchantRenderer().paint(g2, width, height, controller, hoverPoint, hitRegions);
+                break;
             case INVENTORY:
                 paintInventory(g2, width, height, controller, hoverPoint, hitRegions);
                 break;
@@ -221,6 +224,15 @@ public final class OverlayRenderer {
                         g2.fillRect(cx + 1, cy + cellSize - jamb - 1, jamb, jamb);
                         g2.fillRect(cx + cellSize - jamb - 1, cy + cellSize - jamb - 1, jamb, jamb);
                     }
+                }
+
+                if (map.isMerchantAt(x, y)) {
+                    g2.setColor(UiTheme.ACCENT_GOLD);
+                    int marker = Math.max(2, cellSize / 2);
+                    int mx = cx + (cellSize - marker) / 2;
+                    int my = cy + (cellSize - marker) / 2;
+                    g2.drawRect(mx, my, marker, marker);
+                    g2.drawLine(mx, my + marker / 2, mx + marker, my + marker / 2);
                 }
 
                 if (map.isStairs(x, y)) {

@@ -135,7 +135,7 @@ classDiagram
 | `RewardOverlayRenderer` / `RewardUiState` | class | วาดหน้ารางวัล 3 การ์ด, แอนิเมชันพลิกทีละใบ, สีหัวหีบ แดง/เขียว/ฟ้า และ Legendary red burst หลังเปิด |
 | `UiTheme` / `MessageFeed` | class | ฟอนต์ Pixelify Sans + ตัวเลข monospace หนา, พาเลตสี, toast 4 วินาที และ journal history |
 
-## 6. ชุดทดสอบอัตโนมัติ (`test/` — รันครบ 17 suites แบบ Fail-Fast ใน `Build.ps1 -VerifyAll`)
+## 6. ชุดทดสอบอัตโนมัติ (`test/` — รันครบ 18 suites แบบ Fail-Fast ใน `Build.ps1 -VerifyAll`)
 
 | ชุดตรวจ | หน้าที่หลัก |
 |---|---|
@@ -177,6 +177,10 @@ classDiagram
 | InventoryCapacityVerification / SkillInventoryUiVerification | ชุดตรวจที่ 16 รวมธุรกรรม/เทิร์น/รีเซ็ต/Escหีบและปุ่มจริง พร้อมภาพ UI |
 
 Game เก็บ offer ที่ออกจากหน้าหีบไว้ใน Chest; จบแล้วเอา chest ออกจาก DungeonMap เพื่อคืนช่องเดิน ไม่สร้างสถานะ GameMode ใหม่เพื่อรอเปลี่ยนของ ใช้ InventoryDecision และ OverlayMode.INVENTORY_CHOICE คุมการรับคำสั่งแทน
+
+### พ่อค้าเร่
+
+`RunFloorFactory` สุ่มร้านหลังตรวจแผนที่ `Merchant` ถือราคา สต็อก และสถานะ Sold ส่วน `Player` ถือ Gold ของรอบ `Game` ตรวจระยะและภัยรอบตัวก่อนเปิดร้าน `MerchantRenderer` แสดงแท็บซื้อขายผ่านปุ่มและเมาส์
 
 ### Warden
 

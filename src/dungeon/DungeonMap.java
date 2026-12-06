@@ -36,12 +36,21 @@ public class DungeonMap {
     private final ArrayList<Enemy> enemies;
     private final ArrayList<Chest> chests;
     private final int traversableCellCount;
+    private Merchant merchant;
     private WardenArena wardenArena;
     private int floorNumber = 1;
     private int itemLevel = 1;
 
     public int getFloorNumber() { return floorNumber; }
     public int getItemLevel() { return itemLevel; }
+    public Merchant getMerchant() { return merchant; }
+
+    void setMerchant(Merchant merchant) { this.merchant = merchant; }
+
+    public boolean isMerchantAt(int x, int y) {
+        return merchant != null && merchant.getX() == x && merchant.getY() == y;
+    }
+
     public WardenArena getWardenArena() { return wardenArena; }
 
     void setWardenArena(FloorPlan plan, WardenArena arena) {
@@ -316,6 +325,7 @@ public class DungeonMap {
         copy.floorNumber = floorNumber;
         copy.itemLevel = itemLevel;
         if (wardenArena != null) copy.wardenArena = new WardenArena();
+        if (merchant != null) copy.merchant = merchant.copyFresh();
         return copy;
     }
 
@@ -722,6 +732,7 @@ public class DungeonMap {
             }
             return chest.getDisplayName();
         }
+        if (isMerchantAt(x, y)) return "Wandering Merchant [T] Trade";
         Item item = getFloorItemAt(x, y);
         if (item != null) {
             return item.getLootLabel();

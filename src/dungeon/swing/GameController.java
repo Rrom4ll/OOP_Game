@@ -60,6 +60,9 @@ public final class GameController implements GameAnimator.BeatListener {
     private OverlayMode overlay = OverlayMode.NONE;
     private int selectedInventoryIndex = 0;
     private int inventoryChoiceIndex;
+    private boolean merchantSelling;
+    private int merchantSelection;
+    private String lastMerchantFeedback = "";
     private dungeon.InventoryDecision shownInventoryDecision;
     private int pauseSelectionIndex = 0;
     private int journalScrollFromBottom = 0;
@@ -258,6 +261,7 @@ public final class GameController implements GameAnimator.BeatListener {
             return handleRewardKey(keyId);
         }
 
+        if (overlay == OverlayMode.TRADE) return handleMerchantKey(keyId);
         if(overlay==OverlayMode.INVENTORY_CHOICE) return handleInventoryChoiceKey(keyId);
 
         if ("E".equals(keyId) && !isEndMode() && !isMandatoryRewardActive() && !isMandatoryRiskPromptActive()) {
@@ -318,6 +322,58 @@ public final class GameController implements GameAnimator.BeatListener {
             default:
                 return handleExploreKey(keyId);
         }
+    }
+
+    private boolean handleMerchantKey(String key) {
+        switch (key) {
+            case "T", "ESCAPE", "0" -> closeOverlay();
+            case "LEFT" -> showMerchantTab(false);
+            case "RIGHT" -> showMerchantTab(true);
+            case "UP" -> selectMerchantRow(merchantSelection - 1);
+            case "DOWN" -> selectMerchantRow(merchantSelection + 1);
+            case "ENTER", "SPACE" -> tradeSelectedMerchantRow();
+            default -> { return false; }
+        }
+        return true;
+    }
+
+    public boolean isMerchantSelling() { return merchantSelling; }
+    public int getMerchantSelection() { return merchantSelection; }
+    public String getLastMerchantFeedback() { return lastMerchantFeedback; }
+
+    public List<Integer> getMerchantItemIndices() {
+        var merchant = game.getMap().getMerchant();
+        if (merchant == null) return List.of();
+        List<Item> inventory = game.getPlayer().getInventory();
+        if (!merchantSelling) {
+            return java.util.stream.IntStream.range(0, merchant.getOffers().size()).boxed().toList();
+        }
+        return java.util.stream.IntStream.range(0, inventory.size())
+                .filter(index -> dungeon.Merchant.canSell(game.getPlayer(), inventory.get(index))).boxed().toList();
+    }
+
+    public void showMerchantTab(boolean sell) {
+        if (overlay != OverlayMode.TRADE || merchantSelling == sell) return;
+        merchantSelling = sell;
+        merchantSelection = 0;
+        lastMerchantFeedback = "";
+        sound.play(Cue.UI_CLICK);
+    }
+
+    public void selectMerchantRow(int index) {
+        if (overlay != OverlayMode.TRADE) return;
+        merchantSelection = Math.max(0, Math.min(index, getMerchantItemIndices().size() - 1));
+    }
+
+    public void tradeSelectedMerchantRow() {
+        if (overlay != OverlayMode.TRADE || game.getMode() != GameMode.TRADE || animator.isInputLocked()) return;
+        List<Integer> indices = getMerchantItemIndices();
+        if (merchantSelection >= indices.size()) return;
+        int index = indices.get(merchantSelection);
+        ActionOutcome outcome = executeCoreAction((merchantSelling ? "SELL " : "BUY ") + (index + 1));
+        lastMerchantFeedback = outcome.lastCoreMessage;
+        selectMerchantRow(merchantSelection);
+        sound.play(Cue.UI_CLICK);
     }
 
     private boolean handleRiskConfirmKey(String keyId) {
@@ -453,6 +509,9 @@ public final class GameController implements GameAnimator.BeatListener {
     private boolean handleExploreKey(String keyId) {
         if(keyId.matches("[1-4]")) return activateSkillSlot(Integer.parseInt(keyId)-1);
         switch (keyId) {
+            case "T":
+                executeCoreAction("T");
+                return true;
             case "ENTER":
                 executeCoreAction("TAKE");
                 return true;
@@ -761,7 +820,7 @@ public final class GameController implements GameAnimator.BeatListener {
                 || overlay == OverlayMode.RISK_CONFIRM) {
             return;
         }
-        if (game.getMode() == GameMode.INVENTORY || game.getMode() == GameMode.MAP) {
+        if (game.getMode() == GameMode.INVENTORY || game.getMode() == GameMode.MAP || game.getMode() == GameMode.TRADE) {
             executeCoreAction("0");
         }
         overlay = OverlayMode.NONE;
@@ -769,7 +828,7 @@ public final class GameController implements GameAnimator.BeatListener {
     }
 
     private void ensureCoreExploreBeforeSwitching() {
-        if (game.getMode() == GameMode.INVENTORY || game.getMode() == GameMode.MAP) {
+        if (game.getMode() == GameMode.INVENTORY || game.getMode() == GameMode.MAP || game.getMode() == GameMode.TRADE) {
             ActionOutcome.execute(game, "0");
         }
     }
@@ -1294,6 +1353,18 @@ public final class GameController implements GameAnimator.BeatListener {
             overlay = OverlayMode.NONE;
             lastRiskFeedback = "";
         }
+        if (game.getMode() == GameMode.TRADE) {
+            if (overlay != OverlayMode.TRADE) {
+                merchantSelling = false;
+                merchantSelection = 0;
+                lastMerchantFeedback = "";
+                sound.play(Cue.UI_INVENTORY);
+            }
+            overlay = OverlayMode.TRADE;
+            return;
+        } else if (overlay == OverlayMode.TRADE) {
+            overlay = OverlayMode.NONE;
+        }
         if (game.getMode() == GameMode.REWARD && game.hasPendingRewards()) {
             overlay = OverlayMode.REWARD;
             rewardUiState.syncWithOffer(game.getActiveRewardOffer());
@@ -1390,6 +1461,11 @@ public final class GameController implements GameAnimator.BeatListener {
                     "[W] Step through",
                     UiTheme.TEXT_SECONDARY
             );
+        }
+
+        if (game.isMerchantInReach()) {
+            return new ContextHint("Wandering Merchant",
+                    game.isInClosePursuitOrAdjacentThreat() ? "Threat nearby" : "[T] Trade", UiTheme.ACCENT_GOLD);
         }
 
         if (map.isStairs(fx, fy)) {

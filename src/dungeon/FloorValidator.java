@@ -58,7 +58,7 @@ public final class FloorValidator {
             opened.add(KEYS[stage]);
         }
     }
-    private static boolean[][] reachable(DungeonMap map, Set<String> opened) {
+    static boolean[][] reachable(DungeonMap map, Set<String> opened) {
         boolean[][] seen = new boolean[map.getHeight()][map.getWidth()];
         ArrayDeque<int[]> queue = new ArrayDeque<>();
         queue.add(new int[]{map.getStartX(), map.getStartY()});

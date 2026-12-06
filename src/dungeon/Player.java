@@ -73,6 +73,18 @@ public class Player {
         bracePower = 0;
         return takeDamage(damage);
     }
+    private int gold = 24;
+
+    public int getGold() { return gold; }
+
+    void addGold(int amount) {
+        gold = (int) Math.min(Integer.MAX_VALUE, (long) gold + amount);
+    }
+
+    void spendGold(int amount) {
+        gold -= amount;
+    }
+
     private Weapon equippedWeapon;
     private Armor equippedArmor;
     private final ArrayList<Item> inventory;

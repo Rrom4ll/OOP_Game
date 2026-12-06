@@ -50,6 +50,9 @@ public class Renderer {
             case REWARD:
                 renderRewardViewport(game, viewport, sw, sh);
                 break;
+            case TRADE:
+                renderTradeViewport(game, viewport, sh);
+                break;
             case INVENTORY:
                 renderInventoryViewport(game, viewport, sw, sh);
                 break;
@@ -471,6 +474,28 @@ public class Renderer {
         }
     }
 
+    private void renderTradeViewport(Game game, char[][] buf, int height) {
+        Merchant merchant = game.getMap().getMerchant();
+        Player player = game.getPlayer();
+        writeText(buf, 1, 2, "WANDERING MERCHANT | Gold " + player.getGold());
+        writeText(buf, 3, 2, "BUY <#>");
+        int row = 4;
+        for (int i = 0; i < merchant.getOffers().size() && row < height - 4; i++) {
+            Merchant.Offer offer = merchant.getOffers().get(i);
+            writeText(buf, row++, 2, (i + 1) + ". " + offer.item().getLootLabel()
+                    + (merchant.isSold(i) ? " | Sold" : " | " + offer.price() + " Gold"));
+        }
+        writeText(buf, row++, 2, "SELL <#> (inventory number)");
+        List<Item> inventory = player.getInventory();
+        for (int i = 0; i < inventory.size() && row < height - 2; i++) {
+            Item item = inventory.get(i);
+            if (Merchant.canSell(player, item)) {
+                writeText(buf, row++, 2, (i + 1) + ". " + item.getLootLabel() + " | " + Merchant.sellPrice(item) + " Gold");
+            }
+        }
+        writeText(buf, height - 1, 2, "T Leave");
+    }
+
     private void renderInventoryViewport(Game game, char[][] buf, int sw, int sh) {
         Player player = game.getPlayer();
         List<Item> items = player.getInventory();
@@ -585,6 +610,8 @@ public class Renderer {
                         sym = chest.isUnopened() ? 'C' : 'c';
                     } else if (map.isStairs(x, y)) {
                         sym = map.isStairsSealed() ? 'X' : '>';
+                    } else if (map.isMerchantAt(x, y)) {
+                        sym = '$';
                     } else if (map.isChargeWarning(x, y)) {
                         sym = '/';
                     } else if (item != null) {

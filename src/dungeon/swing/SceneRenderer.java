@@ -945,9 +945,16 @@ public final class SceneRenderer {
             addChestSprite(chest, p.chestBurst, camX, camY, camDx, camDy, projCols, p.timeSeconds);
         }
 
+        var merchant = map.getMerchant();
+        if (merchant != null) {
+            addScenerySprite(merchant.getX(), merchant.getY(), AsciiArt.MERCHANT_STALL, "merchant",
+                    camX, camY, camDx, camDy, projCols, p.timeSeconds);
+        }
+
         // 6. Stairs down to Floor 2
         if (map.inBounds(map.getStairsX(), map.getStairsY())) {
-            addStairsSprite(map.getStairsX(), map.getStairsY(), camX, camY, camDx, camDy, projCols, p.timeSeconds);
+            addScenerySprite(map.getStairsX(), map.getStairsY(), AsciiArt.STAIRS, "stairs",
+                    camX, camY, camDx, camDy, projCols, p.timeSeconds);
         }
 
         visibleSprites.sort(Comparator.comparingDouble((WorldSprite s) -> s.drawZ).reversed());
@@ -1214,7 +1221,7 @@ public final class SceneRenderer {
         }
     }
 
-    private void addStairsSprite(int wx, int wy,
+    private void addScenerySprite(int wx, int wy, AsciiArt.Sprite art, String variant,
                                  double camX, double camY, double camDx, double camDy,
                                  double projCols, double timeSeconds) {
         double dx = wx + 0.5 - camX;
@@ -1230,8 +1237,8 @@ public final class SceneRenderer {
         }
 
         WorldSprite ws = new WorldSprite();
-        ws.sprite = AsciiArt.STAIRS;
-        ws.variant = "stairs";
+        ws.sprite = art;
+        ws.variant = variant;
         ws.clipZ = z;
         ws.drawZ = z;
         ws.screenCol = screenCol;

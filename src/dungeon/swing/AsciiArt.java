@@ -67,6 +67,34 @@ final class AsciiArt {
     // GOBLIN - MID / FAR LOD (36 x 24)
     // Sculptural sage-olive body shading, pointed ears, fiery eyes, notched cleaver
     // -------------------------------------------------------------------------
+    static final Sprite MERCHANT_STALL = new Sprite(
+            new String[] {
+                    "     ___/=======/___     ",
+                    "    / $ $ $ $ $ $ $ /    ",
+                    "    +---------------+    ",
+                    "    |    .----.     |    ",
+                    "    |    |o  o|     |    ",
+                    "    |  __'----'__   |    ",
+                    "    | (o)      [#]  |    ",
+                    "    +===============+    ",
+                    "    |  TRADE GOODS  |    ",
+                    "    +---------------+    ",
+                    "    ||             ||    "
+            },
+            new String[] {
+                    "     GGGGGGGGGGGGGGG     ",
+                    "    GGGGGGGGGGGGGGGGG    ",
+                    "    MMMMMMMMMMMMMMMMM    ",
+                    "    M    MMMMMM     M    ",
+                    "    M    ME  EM     M    ",
+                    "    M  MMMGGGGGMM   M    ",
+                    "    M GGG      GGG  M    ",
+                    "    GGGGGGGGGGGGGGGGG    ",
+                    "    M  GGGGGGGGGGG  M    ",
+                    "    MMMMMMMMMMMMMMMMM    ",
+                    "    MM             MM    "
+            });
+
     static final Sprite GOBLIN_IDLE_A = new Sprite(
         new String[] {
             "                                /\\  ",
