@@ -35,13 +35,14 @@ import java.util.List;
 
 /**
  * Retro pixel custom Java2D renderer for modal overlays (Inventory, Skills, Minimal Map,
- * Log, Reward Cards, Risk Confirm, Pause, Victory, Game Over), registering clickable
+ * Log, Reward Cards, Boss Intro, Risk Confirm, Pause, Victory, Game Over), registering clickable
  * hit-regions for consistent mouse and keyboard interaction.
  */
 public final class OverlayRenderer {
 
     private static final int TOP_CLEARANCE = 52;
     private final RewardOverlayRenderer rewardOverlayRenderer = new RewardOverlayRenderer();
+    private final BossIntroRenderer bossIntroRenderer = new BossIntroRenderer();
 
     public static final class HitRegion {
         public final Rectangle bounds;
@@ -79,6 +80,9 @@ public final class OverlayRenderer {
         g2.fillRect(0, 0, width, height);
 
         switch (mode) {
+            case BOSS_INTRO:
+                bossIntroRenderer.paint(g2, width, height, controller, hoverPoint, hitRegions);
+                break;
             case RISK_CONFIRM:
                 paintRiskConfirm(g2, width, height, controller, hoverPoint, hitRegions);
                 break;
@@ -132,10 +136,11 @@ public final class OverlayRenderer {
         DungeonMap map = game.getMap();
 
         // Floor title only (24px bold Pixelify Sans, fits cleanly at 1024x720+)
-        var arena = map.getWardenArena();
-        var boss = map.getWarden();
-        String title = "FLOOR " + game.getFloorNumber()
-                + (arena == null ? " - THE SUNKEN WARD" : " - WARDEN'S HALL");
+        boolean bossArena = map.isBossArena();
+        boolean dragonArena = map.getDragonArena() != null;
+        var boss = map.getBoss();
+        String zone = bossArena ? map.getZoneName(player.getX(), player.getY()) : "THE SUNKEN WARD";
+        String title = "FLOOR " + game.getFloorNumber() + " - " + zone;
         g2.setFont(UiTheme.FONT_PIXEL_TITLE);
         FontMetrics tfm = g2.getFontMetrics();
         int titleY = 50;
@@ -168,10 +173,14 @@ public final class OverlayRenderer {
         Color lockedDoorBar = new Color(240, 196, 78);
         Color openDoorJamb = new Color(110, 142, 120);
         Color stairsStep = new Color(164, 146, 86);
+        Color lavaFill = new Color(ScenePalette.LAVA_BG[0]);
+        Color lavaEdge = new Color(ScenePalette.LAVA_CRUST[0]);
+        Color warningEdge = new Color(ScenePalette.FIRE_WARNING_EDGE[0]);
+        Color dragonMarker = new Color(ScenePalette.TORCH_CORE);
 
         for (int y = 0; y < mapH; y++) {
             for (int x = 0; x < mapW; x++) {
-                if (arena == null && !map.isDiscovered(x, y)) {
+                if (!bossArena && !map.isDiscovered(x, y)) {
                     continue;
                 }
 
@@ -194,13 +203,19 @@ public final class OverlayRenderer {
                     continue;
                 }
 
-                g2.setColor(floorFill);
+                boolean lava = map.isLava(x, y);
+                g2.setColor(lava ? lavaFill : floorFill);
                 g2.fillRect(cx, cy, cellSize, cellSize);
-                g2.setColor(floorEdge);
+                g2.setColor(lava ? lavaEdge : floorEdge);
                 g2.drawRect(cx, cy, cellSize - 1, cellSize - 1);
 
+                if (map.isDragonWarning(x, y)) {
+                    g2.setColor(warningEdge);
+                    g2.drawRect(cx + 1, cy + 1, cellSize - 3, cellSize - 3);
+                    g2.drawLine(cx + 2, cy + cellSize - 3, cx + cellSize - 3, cy + 2);
+                }
                 if (boss != null && boss.isAlive() && x == boss.getX() && y == boss.getY()) {
-                    g2.setColor(UiTheme.ACCENT_AMBER);
+                    g2.setColor(dragonArena ? dragonMarker : UiTheme.ACCENT_AMBER);
                     int inset = Math.max(2, cellSize / 4);
                     g2.fillOval(cx + inset, cy + inset, cellSize - inset * 2, cellSize - inset * 2);
                 }
@@ -255,6 +270,21 @@ public final class OverlayRenderer {
                     paintPlayerMapMarker(g2, cx, cy, cellSize, player.getDirection());
                 }
             }
+        }
+
+        if (dragonArena && boss != null && boss.isAlive()) {
+            g2.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
+            FontMetrics legendFm = g2.getFontMetrics();
+            String warningLabel = "Fire breath";
+            String lavaLabel = "Lava";
+            int gap = 26;
+            int legendX = (w - UiTheme.textWidth(legendFm, warningLabel)
+                    - UiTheme.textWidth(legendFm, lavaLabel) - gap) / 2;
+            int legendY = originY + mapPixelH + 26;
+            g2.setColor(warningEdge);
+            UiTheme.drawText(g2, warningLabel, legendX, legendY);
+            g2.setColor(lavaEdge);
+            UiTheme.drawText(g2, lavaLabel, legendX + UiTheme.textWidth(legendFm, warningLabel) + gap, legendY);
         }
     }
 

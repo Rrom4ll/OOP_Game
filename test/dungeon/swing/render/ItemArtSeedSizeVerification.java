@@ -72,7 +72,7 @@ public final class ItemArtSeedSizeVerification {
         Set<String> layouts=new HashSet<>();
         for(long seed=0;seed<300;seed++) for(int floor=1;floor<=10;floor++) {
             DungeonMap m=factory.createFloor(seed,floor,RewardConfig.DEFAULT);
-            int width=floor<3||floor==5?17:floor<5?25:floor<9?35:45;
+            int width=floor<3||floor%5==0?17:floor<5?25:floor<9?35:45;
             check(m.getWidth()==width && m.getHeight()==(width==17?13:width==25?19:width==35?25:31),"Floor size at F"+floor);
             FloorValidator.requireValid(m,FloorPlan.roll(seed,floor));
             if(floor<=2) {

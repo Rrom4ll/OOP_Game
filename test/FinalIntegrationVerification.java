@@ -434,6 +434,7 @@ public final class FinalIntegrationVerification {
     private static void verifyAllPlayableReviewScenariosAndRobustResets() {
         // CLI/Swing argument parsing for --scenario & --list-scenarios
         assertTrue(ReviewScenarios.findById(ReviewScenarios.WARDEN_ARENA) != null, "Warden rehearsal registered");
+        assertTrue(ReviewScenarios.findById(ReviewScenarios.DRAGON_ARENA) != null, "Dragon rehearsal registered");
         assertTrue(ReviewScenarios.formatScenarioList().contains(ReviewScenarios.REWARD_RARITIES_QUEUE),
                 "Scenario list prints reward-rarities-queue");
         assertTrue(SwingMain.createGameFromArgs(new String[]{"--list-scenarios"}) == null,

@@ -28,6 +28,7 @@ import java.awt.event.MouseEvent;
 import java.awt.event.MouseWheelEvent;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import javax.swing.AbstractAction;
 import javax.swing.ActionMap;
 import javax.swing.InputMap;
@@ -350,7 +351,7 @@ public final class GamePanel extends JPanel {
             // 2. Floating scene HUD affordances (lower-left toasts & lower-center context hint)
             paintToastStack(g2, sceneViewport);
             paintContextHint(g2, sceneViewport);
-            paintWardenStatus(g2, sceneViewport);
+            paintBossStatus(g2, sceneViewport);
 
             // 3. Flat bottom HP/EXP HUD
             paintBottomHud(g2, w, h);
@@ -361,6 +362,7 @@ public final class GamePanel extends JPanel {
                 overlayRenderer.paintOverlay(g2, w, h, controller, hoverPoint, hitRegions);
                 boolean topLinksActive = (activeOverlay != OverlayMode.VICTORY
                         && activeOverlay != OverlayMode.GAME_OVER
+                        && activeOverlay != OverlayMode.BOSS_INTRO
                         && activeOverlay != OverlayMode.REWARD
                         && activeOverlay != OverlayMode.TRADE
                         && activeOverlay != OverlayMode.FUSION
@@ -374,28 +376,34 @@ public final class GamePanel extends JPanel {
         }
     }
 
-    private void paintWardenStatus(Graphics2D g2, Rectangle scene) {
+    private void paintBossStatus(Graphics2D g2, Rectangle scene) {
         DungeonMap map = controller.getGame().getMap();
-        var arena = map.getWardenArena();
-        if (arena == null) return;
-        var boss = map.getWarden();
+        var boss = map.getBoss();
         if (boss == null || !boss.isAlive()) return;
 
+        var dragonArena = map.getDragonArena();
+        var wardenArena = map.getWardenArena();
         int width = Math.min(344, scene.width - 16);
         if (width < 180) return;
         int x = scene.x + (scene.width - width) / 2;
         int y = scene.y + 10;
         g2.setColor(new Color(15, 17, 24, 238));
-        g2.fillRect(x, y, width, 38);
+        g2.fillRect(x, y, width, dragonArena == null ? 38 : 54);
         g2.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
         FontMetrics fm = g2.getFontMetrics();
-        String title = "GATE WARDEN  " + boss.getHp() + "/" + boss.getMaxHp();
+        String title = boss.getName().toUpperCase(Locale.ROOT) + "  " + boss.getHp() + "/" + boss.getMaxHp();
         g2.setColor(UiTheme.TEXT_PRIMARY);
         UiTheme.drawText(g2, title, x + (width - UiTheme.textWidth(fm, title)) / 2, y + 19);
         g2.setColor(new Color(64, 46, 47));
         g2.fillRect(x + 14, y + 26, width - 28, 4);
-        g2.setColor(arena.isEnraged(boss) ? new Color(246, 84, 68) : new Color(213, 153, 91));
+        boolean enraged = wardenArena != null && wardenArena.isEnraged(boss);
+        g2.setColor(dragonArena != null || enraged ? new Color(246, 84, 68) : new Color(213, 153, 91));
         g2.fillRect(x + 14, y + 26, (width - 28) * boss.getHp() / boss.getMaxHp(), 4);
+        if (dragonArena != null) {
+            String status = dragonArena.getStatus(boss);
+            g2.setColor(boss.isWindingUp() ? UiTheme.ACCENT_GOLD : UiTheme.TEXT_SECONDARY);
+            UiTheme.drawText(g2, status, x + (width - UiTheme.textWidth(fm, status)) / 2, y + 44);
+        }
     }
 
     // ==================== TOP BAR ====================
@@ -649,19 +657,33 @@ public final class GamePanel extends JPanel {
         g2.setColor((hp <= maxHp * 0.3) ? UiTheme.ACCENT_RED : UiTheme.TEXT_PRIMARY);
         int hpNumX = hpX + UiTheme.textWidth(hpFm, "HP") + 10;
         UiTheme.drawText(g2, hpNumbers, hpNumX, y0 + 27);
-        String condition = p.getPoisonTurns() > 0 ? " POISON " + p.getPoisonTurns()
-                : p.getBracePower() > 0 ? " BRACE " + p.getBracePower() : "";
-        if (!condition.isEmpty()) {
+        int statusX = hpNumX + UiTheme.textWidth(hpFm, hpNumbers) + 10;
+        int hpRight = hpX + hpSectionW;
+        g2.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
+        FontMetrics statusFm = g2.getFontMetrics();
+        if (p.getBurnTurns() > 0) {
+            String burn = "BURN " + p.getBurnTurns();
+            int burnWidth = UiTheme.textWidth(statusFm, burn);
+            if (burnWidth <= hpRight - statusX) {
+                g2.setColor(UiTheme.ACCENT_AMBER);
+                UiTheme.drawText(g2, burn, statusX, y0 + 27);
+                statusX += burnWidth + 8;
+            }
+        }
+        String condition = p.getPoisonTurns() > 0 ? "POISON " + p.getPoisonTurns()
+                : p.getBracePower() > 0 ? "BRACE " + p.getBracePower() : "";
+        int conditionWidth = UiTheme.textWidth(statusFm, condition);
+        if (!condition.isEmpty() && conditionWidth <= hpRight - statusX) {
             g2.setColor(p.getPoisonTurns() > 0 ? UiTheme.ACCENT_GREEN : UiTheme.ACCENT_CYAN);
-            UiTheme.drawText(g2, condition, hpNumX + UiTheme.textWidth(hpFm, hpNumbers) + 6, y0 + 27);
+            UiTheme.drawText(g2, condition, statusX, y0 + 27);
+            statusX += conditionWidth + 8;
         }
 
         String deltaLabel = animator.getHpDeltaLabel();
-        if (deltaLabel != null && animator.getHpDeltaOpacity() > 0.02) {
-            int deltaX = hpNumX + UiTheme.textWidth(hpFm, hpNumbers) + 12;
-            g2.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
+        if (deltaLabel != null && animator.getHpDeltaOpacity() > 0.02
+                && UiTheme.textWidth(statusFm, deltaLabel) <= hpRight - statusX) {
             g2.setColor(UiTheme.withAlpha(animator.getHpDeltaColor(), (float) animator.getHpDeltaOpacity()));
-            UiTheme.drawText(g2, deltaLabel, deltaX, y0 + 27);
+            UiTheme.drawText(g2, deltaLabel, statusX, y0 + 27);
         }
 
         Rectangle hpBar = new Rectangle(hpX, y0 + 38, hpSectionW, 18);

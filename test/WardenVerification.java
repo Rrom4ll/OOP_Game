@@ -9,7 +9,6 @@ import dungeon.game.Player;
 import dungeon.item.EquipmentCatalog;
 import dungeon.item.Weapon;
 import dungeon.review.ReviewScenarios;
-import dungeon.reward.RewardConfig;
 import dungeon.reward.RewardOffer;
 import dungeon.reward.RewardRarity;
 import dungeon.swing.ActionOutcome;
@@ -18,8 +17,6 @@ import dungeon.swing.GamePanel;
 import dungeon.swing.SwingMain;
 import dungeon.world.Direction;
 import dungeon.world.DungeonMap;
-import dungeon.world.ProceduralDungeonGenerator;
-import dungeon.world.RunFloorFactory;
 
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
@@ -42,14 +39,10 @@ public final class WardenVerification {
     }
 
     private static void floorAndReset() {
-        RunFloorFactory floors = new RunFloorFactory(new ProceduralDungeonGenerator());
-        check(floors.createFloor(42, 4, RewardConfig.DEFAULT).getWarden() == null, "F4 procedural");
-        check(floors.createFloor(42, 5, RewardConfig.DEFAULT).getWarden().isAlive(), "F5 boss");
-        check(floors.createFloor(42, 6, RewardConfig.DEFAULT).getWarden() == null, "F6 procedural");
-        check(floors.createFloor(42, 10, RewardConfig.DEFAULT).getWarden() == null, "Warden is unique to F5");
         Game game = trial();
         check(game.getFloorNumber() == 5 && game.getPlayer().getFloorNumber() == 5, "Trial starts on floor 5");
         DungeonMap map = game.getMap();
+        check(map.isBossArena() && map.getBoss() == map.getWarden() && map.getWarden().isAlive(), "Trial uses a live Warden");
         check(map.getWardenArena().getPillarsRemaining() == 4 && map.isStairsSealed(), "Four pillars and sealed stairs");
         PlayerTestAccess.relocate(game.getPlayer(), 8, 2, Direction.NORTH);
         game.handleCommand("W");
@@ -176,6 +169,7 @@ public final class WardenVerification {
                 Game game = trial();
                 game.handleCommand("W");
                 GameController controller = new GameController(game);
+                controller.closeBossIntro();
                 GamePanel panel = new GamePanel(controller);
                 panel.setSize(1200, 800);
                 capture(panel, out.resolve("warden-heading-into-charge.png"));

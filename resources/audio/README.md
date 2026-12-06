@@ -5,15 +5,25 @@
 | ไฟล์ | จังหวะที่เล่น |
 |---|---|
 | `ambience.wav` | เสียงบรรยากาศวนระหว่างเล่น |
+| `bossfight.wav` | เพลงวนตั้งแต่เข้าห้องบอสจนจบการต่อสู้ |
 | `step.wav` | ผู้เล่นเดินสำเร็จ |
 | `sword.wav` | ฟันดาบ |
 | `enemy-hit.wav` | ศัตรูได้รับความเสียหาย |
 | `player-hurt.wav` | ผู้เล่นถูกโจมตี |
 | `door.wav` | ไขประตู |
-| `chest-open.wav` (ถ้ามี) | เปิดหีบสำเร็จ ถ้าไม่มีหรือโหลดไม่ได้ จะใช้ `door.wav` |
+| `chest-unlock.wav` | เปิดหีบครั้งแรก รวมถึงหลังยืนยันจ่ายค่าคำสาป หากโหลดไม่ได้จะลอง `chest-open.wav` แล้วใช้ `door.wav` เป็นตัวสำรอง |
 | `pickup.wav` | เก็บของ |
 | `potion.wav` | ดื่มยาสำเร็จ |
-| `surge.wav` | ใช้ Surge/สกิลเวทใหม่สำเร็จ และระเบิด (ใช้ cue เดิมร่วมกัน) |
+| `surge.wav` | ใช้ Surge สำเร็จ หรือปาระเบิดสำเร็จ |
+| `cleave.wav` | ใช้ Cleave สำเร็จ |
+| `brace.wav` | ใช้ Brace สำเร็จ |
+| `frost-bind.wav` | ใช้ Frost Bind สำเร็จ |
+| `fire-bolt.wav` | ใช้ Fire Bolt สำเร็จ |
+| `life-drain.wav` | ใช้ Life Drain สำเร็จ |
+| `dragon-attack.wav` | เริ่มพ่นไฟ ทั้งเมื่อโดนผู้เล่นและเมื่อผู้เล่นหลบได้ |
+| `dragon-hurt.wav` | มังกรได้รับความเสียหาย |
+| `buy.wav` | ซื้อของสำเร็จ |
+| `sell.wav` | ขายของสำเร็จ |
 | `level-up.wav` | ขึ้นเลเวล |
 | `victory.wav` | จบด่าน |
 | `defeat.wav` | แพ้เกม |

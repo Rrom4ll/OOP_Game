@@ -69,7 +69,7 @@ FloorPlan เป็นเจ้าของน้ำหนัก lock prefix/ค
 - ItemDefinition.id เป็น artId ด้วย; สร้างไฟล์ resources/art/items/<id>.txt เป็น ASCII 32–126 และเพิ่ม ID ใน ItemArtCatalog.load(). Legacy Weapon/Armor constructors เลือก ID จาก trait/Mana modifier ไม่จากชื่อ
 - เพิ่ม consumable ใหม่ให้ระบุ artId ใน super(...), ใส่ palette ใน ScenePalette กรณีมีวัสดุ/สีใหม่ และเพิ่มใน ItemArtSeedSizeVerification เพื่อป้องกันชื่อกับภาพไม่ตรงกัน Missing art ต้องถูกตรวจพบ ไม่ใช้ดาบเป็น fallback
 - ใช้ช่องว่างนอก silhouette เป็นโปร่งใส ภายในเป็นพื้นมืด; # โลหะ, =/+ ทอง, % ด้ามไม้/หนัง, : น้ำยา, */@ ไฮไลต์ ศิลปะเป็นต้นฉบับใน repo ไม่ต้องดาวน์โหลดภาพ
-- RunFloorFactory เลือก CompactFloorGenerator ที่ F1–2 และ preset ของ ProceduralDungeonGenerator ที่ F3–4/F6–8/F9+ โดย F5 ใช้ WardenArena; forced preset ใช้กับชั้นทั่วไป
+- RunFloorFactory เลือก CompactFloorGenerator ที่ F1–2 และ preset ของ ProceduralDungeonGenerator ที่ F3–4/F6–8/F9+ ทุก 5 ชั้นใช้ห้องบอส ส่วน forced preset ใช้กับชั้นทั่วไป
 - SeedCode รับผิดชอบแปลง/อ่านรหัส; อย่าใช้ hash ตัดรหัสเพื่อแสดง เพราะจะกลับมาเล่นซ้ำไม่ได้ ใช้ Game.getSeedCode() ใน UI; getSeed() ใช้ภายในและ state dump เท่านั้น
 
 ## กระเป๋าและสถานะสกิล
@@ -84,4 +84,4 @@ SkillStatusView อ่านจาก Game.getSkillTargets และสถาน
 
 ## ห้องบอส
 
-`RunFloorFactory` เลือกห้องชั้น 5, `WardenArena` ดูแลผัง เสา แนวพุ่ง และสถานะท่า บอสเดินผ่าน `EnemyTurnScheduler` เหมือนศัตรูชนิดอื่น และส่ง typed event ให้ Swing วาดผล เพิ่มการทดสอบที่ `WardenVerification` เมื่อต้องเปลี่ยนจังหวะเตือน การปะทะ หรือการผนึกทางลง
+`RunFloorFactory` ใช้ Seed เลือกบอสชั้น 5 และสลับบอสทุก 5 ชั้น `WardenArena` ดูแลเสาและแนวพุ่ง `DragonArena` ดูแลช่องเตือน พ่นไฟ และลาวา บอสทำงานผ่าน `EnemyTurnScheduler` และส่งเหตุการณ์ให้ Swing แสดงผล ตรวจการเปลี่ยนกติกาด้วย `WardenVerification` และ `DragonVerification`

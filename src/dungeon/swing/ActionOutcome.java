@@ -52,6 +52,8 @@ public final class ActionOutcome {
         NOOP
     }
 
+    public enum TradeAction { NONE, BUY, SELL }
+
     public final String command;
     public final Type type;
     public final boolean stillRunning;
@@ -84,6 +86,9 @@ public final class ActionOutcome {
     public final String openedChestName;
     public final int curseHpPaid;
     public final int curseManaPaid;
+    public final int lavaDamageTaken;
+    public final int burnDamageTaken;
+    public final TradeAction tradeAction;
 
     private record ResourceChange(
             int beforeWorldTurn, int afterWorldTurn,
@@ -91,8 +96,9 @@ public final class ActionOutcome {
             int beforeWp, int afterWp, int beforeBonus, int afterBonus,
             Skill skill, boolean learned, boolean activated, RewardCard claimedReward,
             ChestType openedChestType, int openedChestX, int openedChestY, String openedChestName,
-            int curseHpPaid, int curseManaPaid,
+            int curseHpPaid, int curseManaPaid, int lavaDamageTaken, int burnDamageTaken,
             String enemyId, boolean enemyWasWindingUp, boolean enemyWasGuard, boolean enemyWasElite,
+            boolean enemyIsDragon, int dragonDamageDealt, TradeAction tradeAction,
             List<EnemyTurnEvent> enemyEvents) {}
 
     // Movement / Pickup / Victory
@@ -109,7 +115,9 @@ public final class ActionOutcome {
     public final boolean enemyWasWindingUp;
     public final boolean enemyWasGuard;
     public final boolean enemyWasElite;
+    public final boolean enemyIsDragon;
     public final int enemyDamageDealt;
+    public final int dragonDamageDealt;
     public final boolean enemyDefeated;
     public final int playerDamageTaken;
     public final int expGained;
@@ -121,6 +129,7 @@ public final class ActionOutcome {
     public final List<EnemyTurnEvent> enemyEvents;
     public final boolean enemyPhaseHadMovement;
     public final boolean enemyPhaseHadCombat;
+    private final boolean enemyPhaseHadDragonBreath;
     public final int totalEnemyDamageTaken;
 
     // Doors
@@ -214,6 +223,7 @@ public final class ActionOutcome {
                 : Collections.emptyList();
         boolean moved = false;
         boolean struck = false;
+        boolean dragonBreath = false;
         int totalDmg = 0;
         for (EnemyTurnEvent ev : this.enemyEvents) {
             if (ev.moved()) {
@@ -223,9 +233,11 @@ public final class ActionOutcome {
                 struck = true;
                 totalDmg += ev.damageToPlayer();
             }
+            if (ev.kind() == EnemyTurnEvent.Kind.DRAGON_BREATH) dragonBreath = true;
         }
         this.enemyPhaseHadMovement = moved;
         this.enemyPhaseHadCombat = struck;
+        this.enemyPhaseHadDragonBreath = dragonBreath;
         this.totalEnemyDamageTaken = totalDmg;
         this.playerDamageTaken = Math.max(playerDamageTaken, totalDmg);
         this.expGained = expGained;
@@ -266,10 +278,15 @@ public final class ActionOutcome {
         this.openedChestName = resources.openedChestName();
         this.curseHpPaid = resources.curseHpPaid();
         this.curseManaPaid = resources.curseManaPaid();
+        this.lavaDamageTaken = resources.lavaDamageTaken();
+        this.burnDamageTaken = resources.burnDamageTaken();
+        this.enemyIsDragon = resources.enemyIsDragon();
+        this.dragonDamageDealt = resources.dragonDamageDealt();
+        this.tradeAction = resources.tradeAction();
     }
 
     public boolean hasEnemyVisualEvents() {
-        return enemyPhaseHadMovement || enemyPhaseHadCombat;
+        return enemyPhaseHadMovement || enemyPhaseHadCombat || enemyPhaseHadDragonBreath;
     }
 
     /**
@@ -292,6 +309,8 @@ public final class ActionOutcome {
         DungeonMap beforeMap = game.getMap();
         GameMode beforeMode = game.getMode();
         RewardOffer beforeOffer = game.getActiveRewardOffer();
+        Enemy dragon = beforeMap.getDragon();
+        int dragonBeforeHp = dragon != null ? dragon.getHp() : 0;
 
         int beforeX = beforePlayer.getX();
         int beforeY = beforePlayer.getY();
@@ -413,6 +432,17 @@ public final class ActionOutcome {
                 ? Math.max(0, beforeHp - afterHp) : 0;
         int curseManaPaid = (beforeMode == GameMode.RISK_CONFIRM && chestJustOpened)
                 ? Math.max(0, beforeMana - afterPlayer.getMana()) : 0;
+        int dragonDamageDealt = dragon != null && beforeMap == afterMap
+                ? Math.max(0, dragonBeforeHp - dragon.getHp()) : 0;
+        TradeAction tradeAction = TradeAction.NONE;
+        if (beforeMode == GameMode.TRADE && afterMode == GameMode.TRADE) {
+            if (normalized.startsWith("BUY ") && afterInvSize > beforeInvSize) {
+                tradeAction = TradeAction.BUY;
+            } else if (normalized.startsWith("SELL ") && afterInvSize < beforeInvSize) {
+                // Gold can already be at its cap when the merchant accepts the item.
+                tradeAction = TradeAction.SELL;
+            }
+        }
 
         ResourceChange resources = new ResourceChange(
                 beforeWorldTurn, afterWorldTurn,
@@ -430,7 +460,9 @@ public final class ActionOutcome {
                 chestJustOpened ? aheadChest.getDisplayName() : null,
                 curseHpPaid,
                 curseManaPaid,
+                game.getLastLavaDamage(), game.getLastBurnDamage(),
                 enemyId, enemyWasWindingUp, enemyWasGuard, enemyWasElite,
+                aheadEnemy != null && aheadEnemy == dragon, dragonDamageDealt, tradeAction,
                 turnEvents);
 
         if (!stillRunning) {

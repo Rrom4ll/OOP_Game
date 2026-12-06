@@ -77,6 +77,7 @@ public class Player {
     private final java.util.Map<String, Integer> skillReadyTurns = new java.util.HashMap<>();
     private int bracePower;
     private int poisonTurns;
+    private int burnTurns;
     public int getSkillCooldown(Skill skill, int turn) { return Math.max(0, skillReadyTurns.getOrDefault(skill.getId(), 0) - turn); }
     void setSkillCooldown(Skill skill, int readyTurn) { skillReadyTurns.put(skill.getId(), readyTurn); }
     void brace(int power) { bracePower = Math.max(1, power); }
@@ -85,6 +86,15 @@ public class Player {
     public void poison(int turns) { poisonTurns = Math.max(poisonTurns, turns); }
     public boolean curePoison() { boolean had = poisonTurns > 0; poisonTurns = 0; return had; }
     int tickPoison() { if (poisonTurns <= 0 || !isAlive()) return 0; poisonTurns--; return takeDamage(1); }
+    public int getBurnTurns() { return burnTurns; }
+    public void burn(int turns) { burnTurns = Math.max(burnTurns, turns); }
+
+    int tickBurn() {
+        if (burnTurns <= 0 || !isAlive()) return 0;
+        burnTurns--;
+        return takeDamage(1);
+    }
+
     public int receiveStrike(int attack) {
         int damage = Math.max(1, attack - getDefense() - bracePower);
         bracePower = 0;

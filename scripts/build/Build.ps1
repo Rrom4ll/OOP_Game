@@ -316,6 +316,8 @@ if (-not $SkipTests) {
         @{ Name = 'dungeon.swing.render.ItemArtSeedSizeVerification'; Label = 'Unique item art / progressive sizes / replay codes'; OutDir = $null },
         @{ Name = 'dungeon.InventoryCapacityVerification'; Label = 'Per-item capacity / atomic replace / skill status / dismissible chests'; OutDir = $null },
         @{ Name = 'dungeon.WardenVerification'; Label = 'Warden arena / charge warning / pillar cover / enrage / Swing'; OutDir = (Join-Path $rootDir 'build/warden-previews') },
+        @{ Name = 'dungeon.DragonVerification'; Label = 'Boss rotation / Dragon breath / Burn / lava'; OutDir = $null },
+        @{ Name = 'dungeon.BossIntroVerification'; Label = 'Boss introductions / modal input / room music'; OutDir = (Join-Path $rootDir 'build/boss-intro-previews') },
         @{ Name = 'dungeon.MerchantVerification'; Label = 'Wandering merchant / fixed stock / atomic trade / Swing'; OutDir = (Join-Path $rootDir 'build/merchant-previews') },
         @{ Name = 'dungeon.FusionVerification'; Label = 'Fusion placement / exact matches / rarity / Swing'; OutDir = (Join-Path $rootDir 'build/fusion-previews') }
     )

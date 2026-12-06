@@ -39,6 +39,8 @@ public final class GameAnimator {
     public static final double COMBAT_LUNGE_DURATION = 0.18;
     public static final double COMBAT_HURT_DURATION = 0.24;
     public static final double COMBAT_FATAL_HURT_DURATION = 0.48;
+    private static final double DRAGON_BREATH_DURATION = 0.42;
+    private static final double DRAGON_RETREAT_SECONDS_PER_TILE = 0.09;
 
     private static final double FLOATING_LIFETIME = 1.15;
     private static final double HUD_FLASH_DURATION = 0.55;
@@ -61,12 +63,14 @@ public final class GameAnimator {
         COMBAT_IMPACT,
         COMBAT_ENEMY_DEATH,
         COMBAT_ENEMY_LUNGE,
+        DRAGON_BREATH,
         COMBAT_PLAYER_HURT
     }
 
     public interface BeatListener {
         default void onFootstepFinished(ActionOutcome outcome) { }
         default void onEnemyImpactBeat(ActionOutcome outcome) { }
+        default void onDragonBreathBeat(ActionOutcome outcome, EnemyTurnEvent breath) { }
         void onEnemyDefeatedBeat(ActionOutcome outcome);
         void onPlayerCounterattackBeat(ActionOutcome outcome);
         default void onEnemyStrikeBeat(ActionOutcome outcome, EnemyTurnEvent strike) {
@@ -215,6 +219,7 @@ public final class GameAnimator {
         presentation.playerHurt = 0.0;
         presentation.enemyVisuals.clear();
         presentation.combatEnemy = null;
+        presentation.dragonBreath = null;
         presentation.chestBurst = null;
         presentation.floatingText = null;
         presentation.floatingAge = 0.0;
@@ -266,6 +271,7 @@ public final class GameAnimator {
         }
         presentation.enemyVisuals.clear();
         presentation.combatEnemy = null;
+        presentation.dragonBreath = null;
         pendingEnemyMoves.clear();
         pendingEnemyStrikes.clear();
         activeEnemyStrike = null;
@@ -329,11 +335,13 @@ public final class GameAnimator {
             default:
                 break;
         }
+        if (phase == Phase.IDLE && outcome.playerDefeated) endOverlayReady = true;
     }
 
     private void prepareEnemyTurnVisuals(ActionOutcome outcome, Game game) {
         for (EnemyTurnEvent ev : outcome.enemyEvents) {
-            if (ev.moved()) {
+            boolean dragonBreath = ev.kind() == EnemyTurnEvent.Kind.DRAGON_BREATH;
+            if (ev.moved() && !dragonBreath) {
                 pendingEnemyMoves.add(ev);
                 if (!presentation.enemyVisuals.containsKey(ev.enemyId())) {
                     Enemy live = game.getMap().getEnemyById(ev.enemyId());
@@ -344,7 +352,7 @@ public final class GameAnimator {
                             ev.enemyHp(), ev.enemyMaxHp(), false, true, guard, elite));
                 }
             }
-            if (ev.hitPlayer()) {
+            if (ev.hitPlayer() || dragonBreath) {
                 pendingEnemyStrikes.addLast(ev);
                 if (!presentation.enemyVisuals.containsKey(ev.enemyId())) {
                     Enemy live = game.getMap().getEnemyById(ev.enemyId());
@@ -359,7 +367,7 @@ public final class GameAnimator {
 
         if (outcome.totalEnemyDamageTaken > 0 && !useStagedHud) {
             useStagedHud = true;
-            displayedHp = Math.min(outcome.afterMaxHp, outcome.beforeHp + outcome.hpHealed);
+            displayedHp = outcome.afterHp + outcome.totalEnemyDamageTaken;
             displayedMaxHp = outcome.afterMaxHp;
             displayedExp = outcome.afterExp;
             displayedLevel = outcome.afterLevel;
@@ -607,6 +615,9 @@ public final class GameAnimator {
             case COMBAT_ENEMY_LUNGE:
                 updateCombatEnemyLunge(t);
                 break;
+            case DRAGON_BREATH:
+                updateDragonBreath(t, game);
+                break;
             case COMBAT_PLAYER_HURT:
                 updateCombatPlayerHurt(t, game);
                 break;
@@ -781,7 +792,14 @@ public final class GameAnimator {
     private void beginEnemyPhaseOrFinish(Game game) {
         if (!enemyMovesAnimated && !pendingEnemyMoves.isEmpty()) {
             enemyMovesAnimated = true;
-            enterPhase(Phase.ENEMY_STEP, ENEMY_STEP_DURATION);
+            double duration = ENEMY_STEP_DURATION;
+            for (EnemyTurnEvent move : pendingEnemyMoves) {
+                if (move.kind() == EnemyTurnEvent.Kind.DRAGON_RETREAT) {
+                    int distance = Math.abs(move.toX() - move.fromX()) + Math.abs(move.toY() - move.fromY());
+                    duration = Math.max(duration, distance * DRAGON_RETREAT_SECONDS_PER_TILE);
+                }
+            }
+            enterPhase(Phase.ENEMY_STEP, duration);
             return;
         }
         if (!pendingEnemyStrikes.isEmpty()) {
@@ -803,14 +821,22 @@ public final class GameAnimator {
                 );
                 presentation.enemyVisuals.put(activeEnemyStrike.enemyId(), striker);
             }
-            striker.x = activeEnemyStrike.toX();
-            striker.y = activeEnemyStrike.toY();
+            boolean dragonBreath = activeEnemyStrike.kind() == EnemyTurnEvent.Kind.DRAGON_BREATH;
+            striker.x = dragonBreath ? activeEnemyStrike.fromX() : activeEnemyStrike.toX();
+            striker.y = dragonBreath ? activeEnemyStrike.fromY() : activeEnemyStrike.toY();
             striker.hp = activeEnemyStrike.enemyHp();
             striker.windingUp = false;
             striker.recoil = 0.0;
             striker.lunge = 0.0;
             presentation.combatEnemy = striker;
-            enterPhase(Phase.COMBAT_ENEMY_LUNGE, COMBAT_LUNGE_DURATION);
+            if (dragonBreath) {
+                presentation.dragonBreath = new Presentation.DragonBreathVisual(activeEnemyStrike.fromX(),
+                        activeEnemyStrike.fromY(), activeEnemyStrike.targetX(), activeEnemyStrike.targetY());
+                enterPhase(Phase.DRAGON_BREATH, DRAGON_BREATH_DURATION);
+                if (beatListener != null) beatListener.onDragonBreathBeat(activeOutcome, activeEnemyStrike);
+            } else {
+                enterPhase(Phase.COMBAT_ENEMY_LUNGE, COMBAT_LUNGE_DURATION);
+            }
             return;
         }
         presentation.enemyVisuals.clear();
@@ -827,24 +853,38 @@ public final class GameAnimator {
             presentation.combatEnemy.lunge = smoothstep(t);
         }
         if (t >= 1.0 && activeOutcome != null && activeEnemyStrike != null) {
-            displayedHp = activeEnemyStrike.playerHpAfter();
-            presentation.playerHurt = 1.0;
-            hpDamageFlash = 1.0;
-            hpDeltaLabel = "-" + activeEnemyStrike.damageToPlayer() + " HP";
-            hpDeltaColor = COLOR_DAMAGE;
-            hpDeltaAge = 0.0;
-            if (beatListener != null) {
-                beatListener.onEnemyStrikeBeat(activeOutcome, activeEnemyStrike);
-            }
-            double hurtDuration = activeEnemyStrike.playerDefeated()
-                    ? COMBAT_FATAL_HURT_DURATION
-                    : COMBAT_HURT_DURATION;
-            enterPhase(Phase.COMBAT_PLAYER_HURT, hurtDuration);
+            startEnemyStrikeHurt();
         }
     }
 
+    private void updateDragonBreath(double t, Game game) {
+        presentation.dragonBreath.progress = t;
+        if (t < 1.0) return;
+
+        presentation.dragonBreath = null;
+        if (activeEnemyStrike.hitPlayer()) {
+            startEnemyStrikeHurt();
+        } else {
+            activeEnemyStrike = null;
+            beginEnemyPhaseOrFinish(game);
+        }
+    }
+
+    private void startEnemyStrikeHurt() {
+        displayedHp = activeEnemyStrike.playerHpAfter();
+        presentation.playerHurt = 1.0;
+        hpDamageFlash = 1.0;
+        hpDeltaLabel = "-" + activeEnemyStrike.damageToPlayer() + " HP";
+        hpDeltaColor = COLOR_DAMAGE;
+        hpDeltaAge = 0.0;
+        if (beatListener != null) beatListener.onEnemyStrikeBeat(activeOutcome, activeEnemyStrike);
+        enterPhase(Phase.COMBAT_PLAYER_HURT, activeEnemyStrike.playerDefeated()
+                ? COMBAT_FATAL_HURT_DURATION : COMBAT_HURT_DURATION);
+    }
+
     private void updateCombatPlayerHurt(double t, Game game) {
-        if (presentation.combatEnemy != null) {
+        if (presentation.combatEnemy != null && activeEnemyStrike != null
+                && activeEnemyStrike.kind() != EnemyTurnEvent.Kind.DRAGON_BREATH) {
             presentation.combatEnemy.lunge = Math.max(0.0, 1.0 - smoothstep(t));
         }
         boolean fatal = activeEnemyStrike != null && activeEnemyStrike.playerDefeated();
@@ -880,6 +920,7 @@ public final class GameAnimator {
         useStagedHud = false;
         presentation.enemyVisuals.clear();
         presentation.combatEnemy = null;
+        presentation.dragonBreath = null;
         if (beatListener != null && finished != null) {
             beatListener.onAnimationSequenceFinished(finished);
         }

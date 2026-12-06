@@ -64,7 +64,7 @@ public final class EndlessProgressionVerification {
     }
     private static void floors() {
         Set<Integer> widths = new HashSet<>();
-        for (int n : new int[]{1,2,3,4,5,6,10,30}) for (long seed=0; seed<150; seed++) {
+        for (int n : new int[]{1,2,3,4,5,6,10,11,30}) for (long seed=0; seed<150; seed++) {
             RunFloorFactory factory = new RunFloorFactory(new ProceduralDungeonGenerator(DungeonGenerationConfig.DEFAULT));
             DungeonMap map = factory.createFloor(seed,n,RewardConfig.DEFAULT);
             FloorPlan plan = FloorPlan.roll(seed,n);
@@ -81,7 +81,7 @@ public final class EndlessProgressionVerification {
         }
         check(widths.size()==4,"All progressive sizes present");
         boolean[] counts=new boolean[4];
-        for(long seed=0;seed<10000;seed++) counts[FloorPlan.roll(seed,10).lockCount()]=true;
+        for(long seed=0;seed<10000;seed++) counts[FloorPlan.roll(seed,11).lockCount()]=true;
         for(boolean seen:counts)check(seen,"All allowed shorter prefixes possible");
     }
     private static void groundLoot() {
@@ -321,7 +321,7 @@ public final class EndlessProgressionVerification {
     }
     private static Direction botStep(Game game) {
         DungeonMap m=game.getMap();Player p=game.getPlayer();
-        Enemy boss = m.isStairsSealed() ? m.getWarden() : null;
+        Enemy boss = m.isStairsSealed() ? m.getBoss() : null;
         boolean[][] seen=new boolean[m.getHeight()][m.getWidth()];ArrayDeque<int[]> q=new ArrayDeque<>();
         q.add(new int[]{p.getX(),p.getY(),-1});seen[p.getY()][p.getX()]=true;
         while(!q.isEmpty()) {
@@ -347,7 +347,8 @@ public final class EndlessProgressionVerification {
         for(int floor=1;floor<=10;floor++) {
             check(game.getFloorNumber()==floor,"Expected floor");
             DungeonMap before=game.getMap();
-            if (before.getWarden() != null) before.getWarden().takeDamage(before.getWarden().getMaxHp());
+            Enemy boss = before.getBoss();
+            if (boss != null) boss.takeDamage(boss.getMaxHp());
             int hp=same.getHp(),mana=same.getMana(),turn=game.getWorldTurn();
             // Isolate stair transition; combat/path coverage is handled separately by the command bot.
             Direction entrance=null;

@@ -63,6 +63,7 @@ public final class GameController implements GameAnimator.BeatListener {
     private final Set<String> heldKeys = new HashSet<>();
 
     private OverlayMode overlay = OverlayMode.NONE;
+    private DungeonMap introducedBossArena;
     private int selectedInventoryIndex = 0;
     private int inventoryChoiceIndex;
     private boolean merchantSelling;
@@ -99,6 +100,7 @@ public final class GameController implements GameAnimator.BeatListener {
     private void initializeSessionState() {
         animator.syncImmediately(game);
         overlay = OverlayMode.NONE;
+        introducedBossArena = null;
         selectedInventoryIndex = 0;
         pauseSelectionIndex = 0;
         journalScrollFromBottom = 0;
@@ -110,7 +112,7 @@ public final class GameController implements GameAnimator.BeatListener {
         feed.clear();
         DungeonMap map = game.getMap();
         feed.recordJournalOnly(
-                "Entered Floor 1: The Sunken Ward (Seed: " + game.getSeedCode()
+                "Entered Floor " + game.getFloorNumber() + ": The Sunken Ward (Seed: " + game.getSeedCode()
                         + ", " + map.getWidth() + "x" + map.getHeight()
                         + "). Reach the stairs down at (" + map.getStairsX() + ", " + map.getStairsY() + ").",
                 MessageFeed.Kind.INFO,
@@ -150,6 +152,10 @@ public final class GameController implements GameAnimator.BeatListener {
 
     public void startAudio() {
         sound.start();
+    }
+
+    public SoundManager.BackgroundTrack getBackgroundTrack() {
+        return sound.getBackgroundTrack();
     }
 
     public void closeAudio() {
@@ -272,6 +278,11 @@ public final class GameController implements GameAnimator.BeatListener {
         }
 
         syncMandatoryOverlaysIfReady();
+
+        if (overlay == OverlayMode.BOSS_INTRO) {
+            if ("ENTER".equals(keyId) || "ESCAPE".equals(keyId)) closeBossIntro();
+            return true;
+        }
 
         if (overlay == OverlayMode.RISK_CONFIRM) {
             return handleRiskConfirmKey(keyId);
@@ -486,7 +497,7 @@ public final class GameController implements GameAnimator.BeatListener {
         ActionOutcome outcome = executeCoreAction((merchantSelling ? "SELL " : "BUY ") + (index + 1));
         lastMerchantFeedback = outcome.lastCoreMessage;
         selectMerchantRow(merchantSelection);
-        sound.play(Cue.UI_CLICK);
+        if (outcome.tradeAction == ActionOutcome.TradeAction.NONE) sound.play(Cue.UI_CLICK);
     }
 
     private boolean handleRiskConfirmKey(String keyId) {
@@ -763,8 +774,13 @@ public final class GameController implements GameAnimator.BeatListener {
 
     // ---- HUD / Overlay navigation methods (shared by keyboard & mouse) ----
 
+    private boolean canOpenOverlay() {
+        return overlay != OverlayMode.BOSS_INTRO && !animator.isInputLocked()
+                && !isMandatoryRewardActive() && !isMandatoryRiskPromptActive();
+    }
+
     public void toggleOverlay(OverlayMode target) {
-        if (animator.isInputLocked() || isMandatoryRewardActive() || isMandatoryRiskPromptActive()) {
+        if (!canOpenOverlay()) {
             return;
         }
         if (overlay == OverlayMode.VICTORY || overlay == OverlayMode.GAME_OVER) {
@@ -804,7 +820,7 @@ public final class GameController implements GameAnimator.BeatListener {
 
     public void openSkills() {
         if(game.getInventoryDecision()!=null) return;
-        if (animator.isInputLocked() || isMandatoryRewardActive() || isMandatoryRiskPromptActive()) return;
+        if (!canOpenOverlay()) return;
         ensureCoreExploreBeforeSwitching();
         overlay = OverlayMode.SKILLS;
         selectedSkillId = null;
@@ -880,7 +896,7 @@ public final class GameController implements GameAnimator.BeatListener {
 
     public void openInventory() {
         if(game.getInventoryDecision()!=null) return;
-        if (animator.isInputLocked() || isMandatoryRewardActive() || isMandatoryRiskPromptActive()) {
+        if (!canOpenOverlay()) {
             return;
         }
         ensureCoreExploreBeforeSwitching();
@@ -897,7 +913,7 @@ public final class GameController implements GameAnimator.BeatListener {
 
     public void openMap() {
         if(game.getInventoryDecision()!=null) return;
-        if (animator.isInputLocked() || isMandatoryRewardActive() || isMandatoryRiskPromptActive()) {
+        if (!canOpenOverlay()) {
             return;
         }
         ensureCoreExploreBeforeSwitching();
@@ -910,7 +926,7 @@ public final class GameController implements GameAnimator.BeatListener {
 
     public void openJournal() {
         if(game.getInventoryDecision()!=null) return;
-        if (animator.isInputLocked() || isMandatoryRewardActive() || isMandatoryRiskPromptActive()) {
+        if (!canOpenOverlay()) {
             return;
         }
         ensureCoreExploreBeforeSwitching();
@@ -921,7 +937,7 @@ public final class GameController implements GameAnimator.BeatListener {
 
     public void openPause() {
         if(game.getInventoryDecision()!=null) return;
-        if (animator.isInputLocked() || isMandatoryRewardActive() || isMandatoryRiskPromptActive()) {
+        if (!canOpenOverlay()) {
             return;
         }
         ensureCoreExploreBeforeSwitching();
@@ -934,10 +950,17 @@ public final class GameController implements GameAnimator.BeatListener {
         closeOverlay(Cue.UI_CLICK);
     }
 
+    public void closeBossIntro() {
+        if (overlay != OverlayMode.BOSS_INTRO) return;
+        overlay = OverlayMode.NONE;
+        sound.play(Cue.UI_CLICK);
+        syncMandatoryOverlaysIfReady();
+    }
+
     private void closeOverlay(Cue cue) {
         if (overlay == OverlayMode.NONE || overlay == OverlayMode.VICTORY
                 || overlay == OverlayMode.GAME_OVER || overlay == OverlayMode.REWARD
-                || overlay == OverlayMode.RISK_CONFIRM) {
+                || overlay == OverlayMode.RISK_CONFIRM || overlay == OverlayMode.BOSS_INTRO) {
             return;
         }
         if (game.getMode() == GameMode.INVENTORY || game.getMode() == GameMode.MAP || game.getMode() == GameMode.TRADE
@@ -1075,7 +1098,7 @@ public final class GameController implements GameAnimator.BeatListener {
     }
 
     public void restartGame() {
-        if (animator.isInputLocked()) {
+        if (animator.isInputLocked() || overlay == OverlayMode.BOSS_INTRO) {
             return;
         }
         if (game.getMode() == GameMode.VICTORY || game.getMode() == GameMode.GAME_OVER) {
@@ -1087,7 +1110,6 @@ public final class GameController implements GameAnimator.BeatListener {
         }
         clearHeldKeys();
         initializeSessionState();
-        sound.startAmbience();
         sound.play(Cue.UI_CLICK);
     }
 
@@ -1116,6 +1138,7 @@ public final class GameController implements GameAnimator.BeatListener {
      * triggers view animations, and posts typed notifications.
      */
     public ActionOutcome executeCoreAction(String cmd) {
+        if (overlay == OverlayMode.BOSS_INTRO) return null;
         ActionOutcome outcome = ActionOutcome.execute(game, cmd);
         lastOutcome = outcome;
 
@@ -1124,12 +1147,17 @@ public final class GameController implements GameAnimator.BeatListener {
             finishQuit();
             return outcome;
         }
+        if (outcome.type == ActionOutcome.Type.RESET) {
+            initializeSessionState();
+            return outcome;
+        }
 
+        // A cast or item use occurs before the enemy phase, which can start immediately.
+        playActionSound(outcome);
         animator.startOutcome(outcome, game);
         if(overlay==OverlayMode.INVENTORY_CHOICE && game.getInventoryDecision()==null) {
             overlay=game.getMode()==GameMode.INVENTORY?OverlayMode.INVENTORY:OverlayMode.NONE;
         }
-        playActionSound(outcome);
         if (overlay == OverlayMode.REWARD && game.getMode() != GameMode.REWARD) {
             overlay = OverlayMode.NONE;
             rewardUiState.reset();
@@ -1150,12 +1178,17 @@ public final class GameController implements GameAnimator.BeatListener {
     }
 
     private void playActionSound(ActionOutcome outcome) {
-        if (outcome.type == ActionOutcome.Type.RESET) sound.startAmbience();
         for (Cue cue : ActionSoundPolicy.cuesFor(outcome)) sound.play(cue);
     }
 
     private void recordOutcomeMessages(ActionOutcome o) {
         int turn = game.getCommandCount();
+        if (o.lavaDamageTaken > 0) {
+            feed.post("Lava deals " + o.lavaDamageTaken + " damage.", MessageFeed.Kind.COMBAT_HURT, turn);
+        }
+        if (o.burnDamageTaken > 0) {
+            feed.post("Burn deals " + o.burnDamageTaken + " damage.", MessageFeed.Kind.COMBAT_HURT, turn);
+        }
         switch (o.type) {
             case FLOOR_DESCENDED:
                 feed.post("Entered Floor " + game.getFloorNumber(), MessageFeed.Kind.KEY_GOLD, turn);
@@ -1191,7 +1224,7 @@ public final class GameController implements GameAnimator.BeatListener {
                 if (o.reachedStairs) {
                     feed.post("You descend the stairs. Floor 1 complete!", MessageFeed.Kind.VICTORY, turn);
                 } else if (o.nowFacingStairs) {
-                    feed.post(game.getMap().isStairsSealed() ? "Defeat the Gate Warden to open the stairs."
+                    feed.post(game.getMap().isStairsSealed() ? "Defeat " + game.getMap().getBoss().getName() + " to open the stairs."
                             : "Stairs down ahead. Press W to descend (no return).", MessageFeed.Kind.KEY_GOLD, turn);
                 }
                 break;
@@ -1199,7 +1232,7 @@ public final class GameController implements GameAnimator.BeatListener {
             case TURNED_LEFT:
             case TURNED_RIGHT:
                 if (o.nowFacingStairs) {
-                    feed.post(game.getMap().isStairsSealed() ? "Defeat the Gate Warden to open the stairs."
+                    feed.post(game.getMap().isStairsSealed() ? "Defeat " + game.getMap().getBoss().getName() + " to open the stairs."
                             : "Stairs down ahead. Press W to descend (no return).", MessageFeed.Kind.KEY_GOLD, turn);
                 }
                 break;
@@ -1337,6 +1370,12 @@ public final class GameController implements GameAnimator.BeatListener {
                 case WARDEN_PILLAR:
                     feed.post("Pillar shattered.", MessageFeed.Kind.INFO, turn);
                     break;
+                case DRAGON_WARN:
+                    feed.post("Dragon breath incoming. Move off the marked tile!", MessageFeed.Kind.WARNING, turn);
+                    break;
+                case DRAGON_BREATH:
+                    if (!ev.hitPlayer()) feed.post("You dodge the Dragon's fire.", MessageFeed.Kind.INFO, turn);
+                    break;
                 case LOST_TARGET:
                     feed.recordJournalOnly(ev.enemyName() + " loses track of you.", MessageFeed.Kind.INFO, turn);
                     break;
@@ -1366,7 +1405,12 @@ public final class GameController implements GameAnimator.BeatListener {
 
     @Override
     public void onEnemyImpactBeat(ActionOutcome outcome) {
-        if (outcome.enemyDamageDealt > 0) sound.play(Cue.ENEMY_HIT);
+        for (Cue cue : ActionSoundPolicy.impactCuesFor(outcome)) sound.play(cue);
+    }
+
+    @Override
+    public void onDragonBreathBeat(ActionOutcome outcome, EnemyTurnEvent breath) {
+        sound.play(Cue.DRAGON_ATTACK);
     }
 
     @Override
@@ -1412,9 +1456,11 @@ public final class GameController implements GameAnimator.BeatListener {
     public void onEnemyStrikeBeat(ActionOutcome o, EnemyTurnEvent strike) {
         if (strike.damageToPlayer() > 0) sound.play(Cue.PLAYER_HURT);
         int turn = game.getCommandCount();
+        boolean dragonBreath = strike.kind() == EnemyTurnEvent.Kind.DRAGON_BREATH;
         feed.post(
-                strike.enemyName() + " strikes you for " + strike.damageToPlayer()
-                        + " damage (HP: " + strike.playerHpAfter() + "/" + o.afterMaxHp + ").",
+                (dragonBreath ? "Dragon fire hits you for " : strike.enemyName() + " strikes you for ")
+                        + strike.damageToPlayer() + " damage (HP: " + strike.playerHpAfter() + "/" + o.afterMaxHp + ")."
+                        + (dragonBreath && !strike.playerDefeated() ? " Burn applied." : ""),
                 MessageFeed.Kind.COMBAT_HURT,
                 turn
         );
@@ -1457,6 +1503,18 @@ public final class GameController implements GameAnimator.BeatListener {
                 return;
             }
         }
+        DungeonMap map = game.getMap();
+        if (map.isStairsSealed()) {
+            sound.startBossMusic();
+            if (map != introducedBossArena) {
+                introducedBossArena = map;
+                overlay = OverlayMode.BOSS_INTRO;
+            }
+        } else {
+            sound.startAmbience();
+        }
+        if (overlay == OverlayMode.BOSS_INTRO) return;
+
         if(game.getInventoryDecision()!=null) {
             if(shownInventoryDecision!=game.getInventoryDecision()) { shownInventoryDecision=game.getInventoryDecision();inventoryChoiceIndex=0; }
             overlay=OverlayMode.INVENTORY_CHOICE;return;
@@ -1550,7 +1608,7 @@ public final class GameController implements GameAnimator.BeatListener {
                     : "[W] Strike unarmed (ATK " + player.getAttack() + ")";
             String roleTag = enemy.isDormant() ? " [ELITE - DORMANT]"
                     : (enemy.isElite() ? " [ELITE]" : (enemy.isGuard() ? " [Guard]" : ""));
-            boolean showWindupHint = enemy != map.getWarden() && enemy.isWindingUp();
+            boolean showWindupHint = enemy != map.getBoss() && enemy.isWindingUp();
             String title = enemy.getName()
                     + roleTag
                     + " (" + enemy.getHp() + "/" + enemy.getMaxHp() + " HP, ATK " + enemy.getAttack() + ")"
@@ -1603,11 +1661,15 @@ public final class GameController implements GameAnimator.BeatListener {
         }
 
         if (map.isStairs(fx, fy)) {
+            boolean sealed = map.isStairsSealed();
             return new ContextHint(
-                    "Stairs to Floor 2",
-                    "[W] Descend (No return)",
-                    UiTheme.ACCENT_GOLD
+                    sealed ? "Sealed stairs" : "Stairs to Floor " + (game.getFloorNumber() + 1),
+                    sealed ? "Defeat " + map.getBoss().getName() + " to unseal" : "[W] Descend (No return)",
+                    sealed ? UiTheme.ACCENT_AMBER : UiTheme.ACCENT_GOLD
             );
+        }
+        if (map.isLava(fx, fy)) {
+            return new ContextHint("Lava", "Entering deals 2 damage through armor", UiTheme.ACCENT_RED);
         }
 
         // World chest ahead: strictly neutral for ordinary chests; RISK mark ONLY on cursed/elite (zero category/rarity leak).

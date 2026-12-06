@@ -54,6 +54,11 @@ final class ScenePalette {
     // Floor & ceiling depth ramps
     static final int[] FLOOR_EDGE = new int[DEPTH_LEVELS];
     static final int[] FLOOR_FILL = new int[DEPTH_LEVELS];
+    static final int[] LAVA_BG = new int[DEPTH_LEVELS];
+    static final int[] LAVA_CRUST = new int[DEPTH_LEVELS];
+    static final int[] LAVA_RIFT = new int[DEPTH_LEVELS];
+    static final int[] FIRE_WARNING_BG = new int[DEPTH_LEVELS];
+    static final int[] FIRE_WARNING_EDGE = new int[DEPTH_LEVELS];
     static final int[] CEIL_EDGE = new int[DEPTH_LEVELS];
     static final int[] CEIL_FILL = new int[DEPTH_LEVELS];
 
@@ -107,6 +112,11 @@ final class ScenePalette {
             // Floor: grounded stone perspective, darker than walls so sprites pop cleanly
             FLOOR_EDGE[i] = blendDepth(116, 110, 104, 48, 53, 76, darkR, darkG, darkB, coolT, fadeT);
             FLOOR_FILL[i] = blendDepth(74, 71, 74, 30, 34, 50, darkR, darkG, darkB, coolT, fadeT);
+            LAVA_BG[i] = lerpRgb(0x541217, 0x260C13, fadeT);
+            LAVA_CRUST[i] = lerpRgb(0xC43F36, 0x70202C, fadeT);
+            LAVA_RIFT[i] = lerpRgb(0xFF875F, 0xB73837, fadeT);
+            FIRE_WARNING_BG[i] = lerpRgb(0x3D2812, 0x1F1410, fadeT);
+            FIRE_WARNING_EDGE[i] = lerpRgb(0xFFD271, 0xAB7542, fadeT);
 
             // Ceiling: brooding dark vaulted slate
             CEIL_EDGE[i] = blendDepth(92, 90, 100, 38, 43, 64, darkR, darkG, darkB, coolT, fadeT);
@@ -173,6 +183,9 @@ final class ScenePalette {
                 break;
             case "venom":
                 base = mask == 'K' ? 0x0A0D13 : mask == 'E' ? 0xF6E273 : mask == 'S' ? 0x425C32 : 0xA2BC69;
+                break;
+            case "dragon":
+                base = dragonBaseColor(mask);
                 break;
             case "key_copper":
                 base = keyBaseColor(mask, 0xE6984C, 0xFFD98A, 0x995B2B);
@@ -290,6 +303,15 @@ final class ScenePalette {
             case 'G': return 0xFFCC44; // bright gold buckle & trim
             default:  return 0xA88A6A;
         }
+    }
+
+    private static int dragonBaseColor(char mask) {
+        return switch (mask) {
+            case 'E' -> 0xFFEFA1;
+            case 'M' -> 0xEB7063;
+            case 'S' -> 0xAD505A;
+            default -> 0xFFC3A7;
+        };
     }
 
     private static int keyBaseColor(char mask, int mainCol, int glintCol, int shadeCol) {

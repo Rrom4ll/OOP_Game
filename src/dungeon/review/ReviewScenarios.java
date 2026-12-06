@@ -40,7 +40,6 @@ import dungeon.world.DungeonSizePreset;
 import dungeon.world.ProceduralDungeonGenerator;
 import dungeon.world.RunFloorFactory;
 import dungeon.world.SeedCode;
-import dungeon.world.WardenArena;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -101,6 +100,7 @@ public final class ReviewScenarios {
     public static final String FUSION_TABLE = "fusion-table";
     public static final String MERCHANT_STALL = "merchant-stall";
     public static final String WARDEN_ARENA = "warden-arena";
+    public static final String DRAGON_ARENA = "dragon-arena";
     public static final String TACTICAL_LOADOUT = "tactical-loadout";
     private static final SkillRegistry SURGE_REVIEW = new SkillRegistry(List.of(SkillCatalog.SURGE), List.of());
 
@@ -161,7 +161,9 @@ public final class ReviewScenarios {
             new ScenarioDescriptor(MERCHANT_STALL, "Wandering Merchant",
                     "Press T to trade with a merchant directly ahead. Buy from fixed stock or sell spare items.", 7204L),
             new ScenarioDescriptor(WARDEN_ARENA, "Gate Warden - Floor 5",
-                    "Fight the Gate Warden in its Floor 5 arena.", 7203L)
+                    "Fight the Gate Warden in its Floor 5 arena.", 7203L),
+            new ScenarioDescriptor(DRAGON_ARENA, "Dragon - Floor 5",
+                    "Dodge the Dragon's telegraphed breath and avoid the lava it leaves behind.", 7206L)
     );
 
     private static final Map<String, ScenarioDescriptor> BY_ID = indexDescriptors();
@@ -204,8 +206,8 @@ public final class ReviewScenarios {
                 return buildFusionTable(desc, seed);
             case MERCHANT_STALL:
                 return buildMerchantStall(desc, seed);
-            case WARDEN_ARENA:
-                return buildWardenArena(desc, seed);
+            case WARDEN_ARENA, DRAGON_ARENA:
+                return buildBossArena(desc, seed);
             case INVENTORY_CAPACITY:
                 return buildInventoryCapacity(desc,seed);
             case TACTICAL_LOADOUT:
@@ -317,9 +319,11 @@ public final class ReviewScenarios {
                 });
     }
 
-    private static Game buildWardenArena(ScenarioDescriptor desc, long seed) {
-        DungeonMap map = new RunFloorFactory(new ProceduralDungeonGenerator())
-                .createFloor(seed, WardenArena.FLOOR, RewardConfig.DEFAULT);
+    private static Game buildBossArena(ScenarioDescriptor desc, long seed) {
+        RunFloorFactory floors = new RunFloorFactory(new ProceduralDungeonGenerator());
+        DungeonMap map = DRAGON_ARENA.equals(desc.getId())
+                ? floors.createDragonFloor(seed, 5, RewardConfig.DEFAULT)
+                : floors.createWardenFloor(seed, 5, RewardConfig.DEFAULT);
         return Game.createPlayableScenario(desc.getId(), desc.getTitle(), seed, null, map, false,
                 map.getStartX(), map.getStartY(), map.getStartDirection(), RewardConfig.DEFAULT,
                 RiskRewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY, EnemyAiConfig.DEFAULT, game -> {

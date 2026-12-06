@@ -22,6 +22,7 @@ public final class Presentation {
     /** Primary active combat target snapshot (backwards-compatible reference into enemyVisuals). */
     public EnemyVisual combatEnemy = null;
     public ChestBurstVisual chestBurst = null;
+    public DragonBreathVisual dragonBreath = null;
     public String floatingText = null;
     public Color floatingColor = Color.RED;
     public double floatingAge = 0; // seconds since impact
@@ -67,6 +68,19 @@ public final class Presentation {
             this.guard = guard;
             this.elite = elite;
             this.dormant = dormant;
+        }
+    }
+
+    public static final class DragonBreathVisual {
+        public final int originX, originY;
+        public final int targetX, targetY;
+        public double progress = 0.0;
+
+        public DragonBreathVisual(int originX, int originY, int targetX, int targetY) {
+            this.originX = originX;
+            this.originY = originY;
+            this.targetX = targetX;
+            this.targetY = targetY;
         }
     }
 

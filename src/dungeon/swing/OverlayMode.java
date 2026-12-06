@@ -5,6 +5,7 @@ package dungeon.swing;
  */
 public enum OverlayMode {
     NONE,
+    BOSS_INTRO,
     RISK_CONFIRM,
     REWARD,
     SKILLS,

@@ -632,7 +632,7 @@ public class Renderer {
                     } else {
                         line.append('@');
                     }
-                } else if (map.getWardenArena() == null && !map.isDiscovered(x, y)) {
+                } else if (!map.isBossArena() && !map.isDiscovered(x, y)) {
                     line.append(doubleWidth ? "??" : "?");
                 } else if (map.isPillar(x, y)) {
                     line.append(doubleWidth ? "PP" : "P");
@@ -645,7 +645,8 @@ public class Renderer {
                     Item item = map.getFloorItemAt(x, y);
                     char sym;
                     if (enemy != null) {
-                        sym = enemy == map.getWarden() ? 'W' : enemy.isElite() ? 'G' : 'g';
+                        if (enemy == map.getBoss()) sym = enemy == map.getDragon() ? 'D' : 'W';
+                        else sym = enemy.isElite() ? 'G' : 'g';
                     } else if (door != null) {
                         sym = door.isOpen() ? '/' : door.getSymbol();
                     } else if (chest != null) {
@@ -658,6 +659,10 @@ public class Renderer {
                         sym = '$';
                     } else if (item != null) {
                         sym = item.getSymbol();
+                    } else if (map.isDragonWarning(x, y)) {
+                        sym = '!';
+                    } else if (map.isLava(x, y)) {
+                        sym = '~';
                     } else {
                         sym = '.';
                     }
@@ -673,9 +678,10 @@ public class Renderer {
 
         int legendRow = Math.min(sh - 2, startRow + 3 + visibleRows);
         String legend1 = "@^/>/v/< You | ?? Unknown | ## Wall | K/L/M Locked | / Open | g Goblin";
-        String legend2 = map.getWardenArena() == null
-                ? "> Stairs | W Sword | A Armor | ! HP / ? Mana | k/l/m Keys | M/0 Back"
-                : "W Warden | P Pillar | X Sealed stairs | M/0 Back";
+        String legend2;
+        if (map.getDragonArena() != null) legend2 = "D Dragon | ! Breath warning | ~ Lava | X Sealed stairs | M/0 Back";
+        else if (map.isBossArena()) legend2 = "W Warden | P Pillar | X Sealed stairs | M/0 Back";
+        else legend2 = "> Stairs | W Sword | A Armor | ! HP / ? Mana | k/l/m Keys | M/0 Back";
         writeText(buf, legendRow, Math.max(1, (sw - legend1.length()) / 2), legend1);
         if (legendRow + 1 < sh) {
             writeText(buf, legendRow + 1, Math.max(1, (sw - legend2.length()) / 2), legend2);
@@ -740,7 +746,8 @@ public class Renderer {
         }
         lines.add("Floor: " + game.getFloorNumber());
         lines.add("Level: " + p.getLevel());
-        lines.add("HP: " + p.getHp() + " / " + p.getMaxHp());
+        lines.add("HP: " + p.getHp() + " / " + p.getMaxHp()
+                + (p.getBurnTurns() > 0 ? " | BURN " + p.getBurnTurns() : ""));
         lines.add("Mana: " + p.getMana() + " / " + p.getMaxMana());
         lines.add("WP: " + p.getWishdomPoints());
         lines.add("EXP: " + p.getExp() + " / " + p.getExpThreshold());
@@ -878,7 +885,7 @@ public class Renderer {
                             + ", ATK " + enemy.getAttack() + "). Optional risk: Attack [W] to engage or walk away.";
                 } else {
                     String eliteNote = enemy.isElite() ? " [ELITE]" : "";
-                    String windupNote = enemy != map.getWarden() && enemy.isWindingUp() ? " WINDING UP TO STRIKE!" : "";
+                    String windupNote = enemy != map.getBoss() && enemy.isWindingUp() ? " WINDING UP TO STRIKE!" : "";
                     contextHint = enemy.getName() + eliteNote + " blocks the tile ahead (HP " + enemy.getHp() + "/" + enemy.getMaxHp()
                             + ", ATK " + enemy.getAttack() + ")." + windupNote + " W attacks once; you stay in place.";
                 }
@@ -900,7 +907,9 @@ public class Renderer {
                     contextHint = "Treasure Chest ahead. Press W (or OPEN) to open it.";
                 }
             } else if (map.isStairs(fx, fy)) {
-                contextHint = map.isStairsSealed() ? "Defeat the Gate Warden first." : "Stairs down. You cannot return.";
+                contextHint = map.isStairsSealed() ? "Defeat " + map.getBoss().getName() + " first." : "Stairs down. You cannot return.";
+            } else if (map.isLava(fx, fy)) {
+                contextHint = "Lava ahead. Entering this tile deals 2 damage through armor.";
             } else {
                 contextHint = "E: Skills | LEARN <id> / CAST <id> / VIEW <id> | Find Copper -> Silver -> Iron keys.";
             }

@@ -77,6 +77,7 @@ public final class SceneRenderer {
     private int cachedOriginX = 0;
     private int cachedOriginY = 0;
     private Font cachedGlyphFont;
+    private Font cachedDragonGlyphFont;
     private Font cachedLabelFont;
     private Font cachedFloatFont;
 
@@ -85,6 +86,7 @@ public final class SceneRenderer {
     private double cachedCamAngle = Double.NaN;
     private double cachedWalkBob = Double.NaN;
     private int cachedDoorMask = -1;
+    private int cachedSceneRevision = -1;
     private int cachedMapId = 0;
 
     // Reusable primitive working buffers for zero-GC rebuilds
@@ -133,7 +135,9 @@ public final class SceneRenderer {
 
             DungeonMap map = game.getMap();
             int doorMask = computeDoorMask(map);
-            if (map.getWardenArena() != null) doorMask = map.getWardenArena().getSceneRevision();
+            int sceneRevision = 0;
+            if (map.getDragonArena() != null) sceneRevision = map.getDragonArena().getSceneRevision();
+            if (map.getWardenArena() != null) sceneRevision = map.getWardenArena().getSceneRevision();
             int mapId = System.identityHashCode(map);
             double qCamX = quantizePose(p.cameraX);
             double qCamY = quantizePose(p.cameraY);
@@ -148,6 +152,7 @@ public final class SceneRenderer {
                     || qAngle != cachedCamAngle
                     || qBob != cachedWalkBob
                     || doorMask != cachedDoorMask
+                    || sceneRevision != cachedSceneRevision
                     || mapId != cachedMapId;
 
             if (staticDirty) {
@@ -157,6 +162,7 @@ public final class SceneRenderer {
                 cachedCamAngle = qAngle;
                 cachedWalkBob = qBob;
                 cachedDoorMask = doorMask;
+                cachedSceneRevision = sceneRevision;
                 cachedMapId = mapId;
             }
 
@@ -177,6 +183,10 @@ public final class SceneRenderer {
 
             enemyLabels.clear();
             drawWorldSprites(g2, viewport, originX, originY, map, p, qCamX, qCamY, camDx, camDy, horizonRow, zoomRows);
+            if (p.dragonBreath != null) {
+                drawDragonBreath(g2, p.dragonBreath, originX, originY,
+                        qCamX, qCamY, camDx, camDy, horizonRow, zoomRows);
+            }
 
             // 4. Foreground equipped sword (or unarmed strike if empty-handed & swinging)
             drawForegroundAction(g2, originX, originY, game.getPlayer(), p);
@@ -243,6 +253,7 @@ public final class SceneRenderer {
         }
 
         cachedGlyphFont = bestFont;
+        cachedDragonGlyphFont = cachedGlyphFont.deriveFont(Font.BOLD);
         cachedCellW = bestCellW;
         cachedCellH = bestCellH;
         cachedAscent = bestAscent;
@@ -455,7 +466,11 @@ public final class SceneRenderer {
                         } else {
                             double fx = camX + colRayX[c] * floorDist;
                             double fy = camY + colRayY[c] * floorDist;
-                            sampleFloor(c, map, fx, fy, floorDist);
+                            int background = sampleFloor(c, map, fx, fy, floorDist);
+                            if (background != ScenePalette.BG_RGB) {
+                                sg.setColor(cachedColor(background));
+                                sg.fillRect(originX + c * cellW, originY + r * cellH, cellW, cellH);
+                            }
                         }
                     } else {
                         if (ceilDist <= 0.0 || ceilDist > CEIL_MAX_DIST) {
@@ -770,10 +785,14 @@ public final class SceneRenderer {
      * Connected perspective stone flagstones anchored to wall bases.
      * Deliberately darker than walls & sprites so world objects stay crisp.
      */
-    private void sampleFloor(int c, DungeonMap map, double fx, double fy, double fd) {
+    private int sampleFloor(int c, DungeonMap map, double fx, double fy, double fd) {
         int di = ScenePalette.depthIndex(fd, FLOOR_MAX_DIST);
         int tx = (int) Math.floor(fx);
         int ty = (int) Math.floor(fy);
+
+        boolean warning = map.isDragonWarning(tx, ty);
+        boolean lava = map.isLava(tx, ty);
+        if (warning || lava) return sampleHazardFloor(c, fx, fy, di, warning, lava);
 
         Door door = map.getDoorAt(tx, ty);
         if (door != null && door.isOpen()) {
@@ -782,7 +801,7 @@ public final class SceneRenderer {
             if (Math.abs(lx - 0.5) < 0.12 || Math.abs(ly - 0.5) < 0.12) {
                 rowChars[c] = '=';
                 rowColors[c] = ScenePalette.FLOOR_EDGE[di];
-                return;
+                return ScenePalette.BG_RGB;
             }
         }
 
@@ -793,18 +812,18 @@ public final class SceneRenderer {
         if (sx < 0.08 || sy < 0.10) {
             rowChars[c] = ' ';
             rowColors[c] = ScenePalette.BG_RGB;
-            return;
+            return ScenePalette.BG_RGB;
         }
 
         if (sy < 0.185) {
             rowChars[c] = fd < 4.0 ? '-' : '.';
             rowColors[c] = ScenePalette.FLOOR_EDGE[di];
-            return;
+            return ScenePalette.BG_RGB;
         }
         if (sx < 0.155 && fd < 4.8) {
             rowChars[c] = '.';
             rowColors[c] = ScenePalette.FLOOR_EDGE[di];
-            return;
+            return ScenePalette.BG_RGB;
         }
 
         int h = mixHash((int) Math.floor(fx * 10.0), (int) Math.floor(fy * 10.0), 17);
@@ -819,6 +838,23 @@ public final class SceneRenderer {
             rowChars[c] = ' ';
             rowColors[c] = ScenePalette.BG_RGB;
         }
+        return ScenePalette.BG_RGB;
+    }
+
+    private int sampleHazardFloor(int c, double fx, double fy, int depth, boolean warning, boolean lava) {
+        if (warning) {
+            double lx = frac(fx);
+            double ly = frac(fy);
+            boolean border = lx < 0.08 || lx > 0.92 || ly < 0.08 || ly > 0.92;
+            boolean stripe = frac((fx + fy) * 4.0) < 0.22;
+            rowChars[c] = border ? '+' : stripe ? '!' : '.';
+            rowColors[c] = ScenePalette.FIRE_WARNING_EDGE[depth];
+            return lava ? ScenePalette.LAVA_BG[depth] : ScenePalette.FIRE_WARNING_BG[depth];
+        }
+        double rift = frac(fx * 3.0 + Math.sin(fy * 12.0) * 0.32 + Math.sin(fx * 8.0) * 0.14);
+        rowChars[c] = rift < 0.20 ? '~' : rift < 0.55 ? ':' : '.';
+        rowColors[c] = rift < 0.20 ? ScenePalette.LAVA_RIFT[depth] : ScenePalette.LAVA_CRUST[depth];
+        return ScenePalette.LAVA_BG[depth];
     }
 
     /**
@@ -1000,6 +1036,7 @@ public final class SceneRenderer {
         double heightFrac = (elite ? 0.75 : 0.70) + idleBob + clampedLunge * 0.03 + windupPose;
         if (name != null && name.contains("Crawler")) heightFrac *= .55;
         if (name != null && name.contains("Brute")) heightFrac *= 1.12;
+        if ("Dragon".equals(name)) heightFrac *= 1.27;
 
         // Single unified 48x31 canonical goblin pose set across all depths (zero LOD switching jumps)
         AsciiArt.Sprite art;
@@ -1297,7 +1334,8 @@ public final class SceneRenderer {
         } finally {
             sprite.dispose();
         }
-        if (ws.sprite != RoleAsciiArt.WARDEN && ws.clipZ <= 7.8 && count >= Math.max(3, (last - first + 1) / 5)) {
+        if (ws.sprite != RoleAsciiArt.WARDEN && ws.sprite != RoleAsciiArt.DRAGON
+                && ws.clipZ <= 7.8 && count >= Math.max(3, (last - first + 1) / 5)) {
             int center = originX + (min + max + 1) * cachedCellW / 2;
             enemyLabels.add(new EnemyLabel(ws.label, ws.hp, ws.maxHp, center, (int) Math.round(top),
                     ws.opacity, ws.windingUp, ws.guard, ws.elite, ws.dormant));
@@ -1307,14 +1345,15 @@ public final class SceneRenderer {
     /** Rasterize native glyphs once; fractional camera motion must not re-hint their strokes. */
     private BufferedImage enemyGlyphImage(WorldSprite ws) {
         AsciiArt.Sprite art = ws.sprite;
+        Font font = art == RoleAsciiArt.DRAGON ? cachedDragonGlyphFont : cachedGlyphFont;
         int fog = (int) Math.round(ws.drawZ * 8), flash = (int) Math.round(ws.hitFlash * 16);
-        EnemyGlyphKey key = new EnemyGlyphKey(art, ws.variant, cachedGlyphFont, cachedCellW, cachedCellH, cachedAscent, fog, flash);
+        EnemyGlyphKey key = new EnemyGlyphKey(art, ws.variant, font, cachedCellW, cachedCellH, cachedAscent, fog, flash);
         BufferedImage cached = enemyGlyphCache.get(key);
         if (cached != null) return cached;
         BufferedImage texture = new BufferedImage(art.width * cachedCellW, art.height * cachedCellH, BufferedImage.TYPE_INT_ARGB);
         Graphics2D sprite = texture.createGraphics();
         try {
-            sprite.setFont(cachedGlyphFont);
+            sprite.setFont(font);
             sprite.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             for (int row = 0; row < art.height; row++) {
                 String glyphs = art.glyphs[row], masks = art.masks[row];
@@ -1759,6 +1798,42 @@ public final class SceneRenderer {
             }
         }
         g2.setComposite(prevComp);
+    }
+
+    private void drawDragonBreath(Graphics2D g2, Presentation.DragonBreathVisual breath,
+                                  int originX, int originY, double camX, double camY,
+                                  double camDx, double camDy, double horizonRow, double zoomRows) {
+        double head = breath.progress * 1.45;
+        double breathDx = breath.targetX - breath.originX;
+        double breathDy = breath.targetY - breath.originY;
+        double length = Math.max(1.0, Math.hypot(breathDx, breathDy));
+        double projCols = (cachedCols * 0.5) / FOV_HALF;
+        g2.setFont(cachedGlyphFont);
+        for (int i = 22; i >= 0; i--) {
+            double along = head - 0.46 * i / 22.0;
+            if (along < 0.0 || along > 1.0) continue;
+
+            double spread = Math.sin(i * 2.3 + head * 14.0) * (0.06 + 0.34 * along);
+            double wx = breath.originX + 0.5 + breathDx * along - breathDy * spread / length;
+            double wy = breath.originY + 0.5 + breathDy * along + breathDx * spread / length;
+            double height = 0.62 - 0.56 * along + Math.abs(spread) * 0.48;
+            double dx = wx - camX;
+            double dy = wy - camY;
+            double depth = dx * camDx + dy * camDy;
+            if (depth <= 0.22) continue;
+
+            double side = -dx * camDy + dy * camDx;
+            double col = cachedCols * 0.5 + side * projCols / depth;
+            int clippedCol = (int) Math.floor(col);
+            if (clippedCol < 0 || clippedCol >= cachedCols || depth > depthBuf[clippedCol]) continue;
+
+            double row = horizonRow + zoomRows * (EYE_HEIGHT - height) / depth;
+            int rgb = i < 6 ? ScenePalette.TORCH_CORE
+                    : i < 15 ? ScenePalette.TORCH_MID : ScenePalette.TORCH_OUTER;
+            g2.setColor(cachedColor(rgb));
+            g2.drawString(i % 3 == 0 ? "*" : "~", originX + (int) (col * cachedCellW),
+                    originY + (int) (row * cachedCellH) + cachedAscent / 2);
+        }
     }
 
     private void drawFloatingText(Graphics2D g2, Rectangle viewport, int originX, int originY,

@@ -158,7 +158,7 @@ classDiagram
 | คลาส | หน้าที่ |
 |---|---|
 | CompactFloorGenerator | ผัง 17×13 สองโซน F1–2 เส้นทางสำรอง จุดเกิดปลอดภัยและ risk ที่เลือกข้ามได้ |
-| RunFloorFactory | เลือกขนาดตามชั้น F1–2/F3–4/F6–8/F9+ และใช้ WardenArena ที่ F5 แล้วตรวจ FloorValidator |
+| RunFloorFactory | `createFloor(...)` เลือกขนาดของชั้นทั่วไปและสลับชนิดบอสทุก 5 ชั้น `createWardenFloor(...)` และ `createDragonFloor(...)` สร้างฉากฝึกบอสตามชนิดที่ระบุ |
 | SeedCode | encode/parse รหัส 8 ตัวแบบกลับค่าได้ normalize integer เก่าเข้าช่วงรหัส |
 | Item / ItemDefinition | artId คงที่ ไม่อิงชื่อ/rarity/iLv |
 | ItemArtCatalog / ItemArtPainter | โหลดภาพ ASCII 15 แบบจาก resources/art/items และวาด portrait จริง |
@@ -186,6 +186,13 @@ Game เก็บ offer ที่ออกจากหน้าหีบไว�
 
 `FusionTable` สุ่มตำแหน่งและตรวจคู่ตามชนิดและ rarity พร้อมสร้างผลลัพธ์สำหรับตัวอย่าง `Player.fuseItems` แลกวัตถุดิบสองชิ้นกับผลลัพธ์หนึ่งชิ้น ผลลัพธ์สวมแทนชิ้นที่สวมอยู่และรวมพลังของใช้ทั้งสองชิ้น ส่วน `FusionRenderer` แสดงผลก่อนยืนยัน
 
-### Warden
+### บอส
 
-`WardenArena` ถือสถานะผัง เสา เตือน พุ่ง และพักฟื้นของชั้น 5; `RunFloorFactory` เลือกผัง; `DungeonMap` ให้ renderer อ่านตำแหน่งเสาและสถานะสนาม; `WardenVerification` ตรวจรอบปกติและฉากทดลอง
+| Class | หน้าที่และเมธอด | ออบเจ็กต์ |
+|---|---|---|
+| `WardenArena` | ดูแลเสา แนวเตือน การพุ่ง และการพัก ใช้ `getStatus(...)`, `getPillarsRemaining()` และ `onBossDefeated()` | สร้าง `Enemy` ชื่อ Gate Warden (48 HP) |
+| `DragonArena` | ดูแลการเดินสลับพัก การเล็งช่อง พ่นไฟ และลาวา `retreatAfterHit(...)` จัดการการถอยเมื่อรอดจากการโจมตี ใช้ `getStatus(...)`, `getSceneRevision()` และ `onBossDefeated()` สำหรับสถานะ ฉาก และการจบการต่อสู้ | สร้าง `Enemy` ชื่อ Dragon (50 HP) |
+| `DungeonMap` | `isBossArena()` ตรวจว่าเป็นห้องบอส `getBoss()` คืนบอสประจำห้อง `isDragonWarning(...)` และ `isLava(...)` ให้ renderer อ่านช่องอันตราย | เก็บสนามและบอสหนึ่งตัวต่อห้องบอส |
+| `Player` | `burn(...)` เพิ่มระยะเวลา Burn และ `getBurnTurns()` อ่านจำนวนเทิร์นที่เหลือ | ผู้เล่นประจำรอบ |
+
+บอสแต่ละตัวใช้คลาส `Enemy` กับ `EnemyBehavior` ของสนามตัวเอง ตัวรัน `EnemyTurnScheduler` ส่ง `EnemyTurnEvent` ให้ UI แสดงผล `WardenVerification` และ `DragonVerification` ตรวจทั้งสนามและพฤติกรรมบอส

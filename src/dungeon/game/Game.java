@@ -92,6 +92,9 @@ public class Game {
     private InventoryDecision inventoryDecision;
     public InventoryDecision getInventoryDecision() { return inventoryDecision; }
     private List<EnemyTurnEvent> lastTurnEvents;
+    private EnemyTurnEvent pendingDragonRetreat;
+    private int lastLavaDamage;
+    private int lastBurnDamage;
     private final ArrayList<String> messageLog;
     private final ArrayList<String> unlockedDoorOrder;
     private final ArrayList<String> defeatedEnemyCoords;
@@ -274,7 +277,6 @@ public class Game {
         this.scenarioTitle = scenarioTitle;
         this.scenarioResetPreparer = scenarioResetPreparer;
         this.seed = initialSeed;
-        this.lastTurnEvents = Collections.emptyList();
         this.messageLog = new ArrayList<>();
         this.unlockedDoorOrder = new ArrayList<>();
         this.defeatedEnemyCoords = new ArrayList<>();
@@ -339,7 +341,7 @@ public class Game {
         this.resolvingWorldTurn = false;
         this.pendingDeferredChestEnemyPhase = false;
         this.inventoryDecision=null;
-        this.lastTurnEvents = Collections.emptyList();
+        clearActionEvents();
         this.messageLog.clear();
         this.unlockedDoorOrder.clear();
         this.defeatedEnemyCoords.clear();
@@ -423,7 +425,7 @@ public class Game {
         activeRewardChest = null;
         map.updateDiscovery(player.getX(), player.getY(), player.getDirection());
         addLog("Entered Floor " + floorNumber + ": The Sunken Ward. No return to the previous floor.");
-        if (map.isStairsSealed()) addLog("Defeat the Gate Warden to unseal the stairs.");
+        if (map.isStairsSealed()) addLog("Defeat " + map.getBoss().getName() + " to unseal the stairs.");
     }
 
     public Player getPlayer() {
@@ -460,6 +462,9 @@ public class Game {
     }
 
     /** Immutable list of enemy-phase events produced during the most recent handleCommand call. */
+    public int getLastLavaDamage() { return lastLavaDamage; }
+    public int getLastBurnDamage() { return lastBurnDamage; }
+
     public List<EnemyTurnEvent> getLastTurnEvents() {
         return lastTurnEvents;
     }
@@ -640,12 +645,18 @@ public class Game {
             lastTurnEvents = Collections.emptyList();
             return;
         }
-        int poisonDamage = player.tickPoison();
-        if (poisonDamage > 0) addLog("Poison deals " + poisonDamage + " damage (" + player.getPoisonTurns() + " turns left).");
+        tickDamageOverTime(false);
         if (map.getWardenArena() != null && !map.isStairsSealed()) {
             map.getWardenArena().onBossDefeated();
         }
         List<EnemyTurnEvent> events = enemyScheduler.runEnemyPhase(map, player, worldTurn, provokedEnemy);
+        if (pendingDragonRetreat != null) {
+            List<EnemyTurnEvent> eventsWithReaction = new ArrayList<>(events.size() + 1);
+            eventsWithReaction.add(pendingDragonRetreat);
+            eventsWithReaction.addAll(events);
+            events = List.copyOf(eventsWithReaction);
+            pendingDragonRetreat = null;
+        }
         lastTurnEvents = events;
         for (EnemyTurnEvent ev : events) {
             switch (ev.kind()) {
@@ -674,11 +685,32 @@ public class Game {
                     if (ev.kind() == EnemyTurnEvent.Kind.WARDEN_PILLAR) addLog("The pillar shatters.");
                     if (ev.hitPlayer()) addLog("The Gate Warden hits you for " + ev.damageToPlayer() + " damage.");
                     break;
+                case DRAGON_WARN:
+                    addLog("The Dragon takes a breath. Move off the marked tile!");
+                    break;
+                case DRAGON_RETREAT:
+                    int distance = EnemyPathfinder.manhattan(ev.fromX(), ev.fromY(), ev.toX(), ev.toY());
+                    addLog("The Dragon retreats " + distance + (distance == 1 ? " tile." : " tiles."));
+                    break;
+                case DRAGON_BREATH:
+                    if (ev.hitPlayer()) addLog("Dragon fire hits you for " + ev.damageToPlayer() + " damage and inflicts Burn.");
+                    else addLog("You dodge the Dragon's fire.");
+                    addLog("Lava covers the impact tile and its open neighbors.");
+                    break;
                 case LOST_TARGET:
                     addLog(ev.enemyName() + " loses track of you and stops.");
                     break;
             }
         }
+    }
+
+    private void tickDamageOverTime(boolean onStairs) {
+        int poisonDamage = player.tickPoison();
+        if (poisonDamage > 0) addLog("Poison deals " + poisonDamage + " damage"
+                + (onStairs ? " on the stairs." : " (" + player.getPoisonTurns() + " turns left)."));
+        // Tick before enemies act so newly applied Burn starts on the next paid turn.
+        lastBurnDamage = player.tickBurn();
+        if (lastBurnDamage > 0) addLog("Burn deals " + lastBurnDamage + " damage (" + player.getBurnTurns() + " turns left).");
     }
 
     private void finalizePostTurnMode() {
@@ -693,8 +725,15 @@ public class Game {
         }
     }
 
-    public boolean handleCommand(String rawInput) {
+    private void clearActionEvents() {
         lastTurnEvents = Collections.emptyList();
+        pendingDragonRetreat = null;
+        lastLavaDamage = 0;
+        lastBurnDamage = 0;
+    }
+
+    public boolean handleCommand(String rawInput) {
+        clearActionEvents();
         if (rawInput == null) {
             running = false;
             return false;
@@ -1075,7 +1114,7 @@ public class Game {
         resolvingWorldTurn = true;
         try {
             player.removeItem(bomb); enemy.engage();
-            int dealt = enemy.takeDamage(bomb.getDamage());
+            int dealt = damageEnemy(enemy, bomb.getDamage());
             addLog("Bomb hits " + enemy.getName() + " for " + dealt + ".");
             if (!enemy.isAlive()) {
                 defeatedEnemyCoords.add(enemy.getX() + "," + enemy.getY());
@@ -1192,12 +1231,21 @@ public class Game {
     }
 
     private Enemy.Reward claimDefeatReward(Enemy enemy) {
+        if (enemy == map.getDragon()) map.getDragonArena().onBossDefeated();
         if (!enemy.isRewardGranted()) {
-            int gold = map.getWarden() == enemy ? 15 : enemy.isElite() ? 10 : 4;
+            int gold = map.getBoss() == enemy ? 15 : enemy.isElite() ? 10 : 4;
             player.addGold(gold);
             addLog("+" + gold + " Gold.");
         }
         return enemy.claimReward();
+    }
+
+    private int damageEnemy(Enemy enemy, int damage) {
+        int dealt = enemy.takeDamage(damage);
+        if (dealt > 0 && enemy.isAlive() && enemy == map.getDragon()) {
+            pendingDragonRetreat = map.getDragonArena().retreatAfterHit(map, enemy, player, worldTurn + 1);
+        }
+        return dealt;
     }
 
     private void handleExploreCommand(String cmd) {
@@ -1374,7 +1422,7 @@ public class Game {
                     enemy.rootUntil(worldTurn + power);
                     addLog("Bound " + enemy.getName() + " for " + power + " turns. It can still attack in range.");
                 } else {
-                    int dealt = enemy.takeDamage(power);
+                    int dealt = damageEnemy(enemy, power);
                     if (skill.getEffect() == TacticalSkill.Effect.LIFE_DRAIN) player.heal(dealt / 2);
                     addLog(skill.getName() + " hits " + enemy.getName() + " for " + dealt + ".");
                     if (!enemy.isAlive()) {
@@ -1444,13 +1492,22 @@ public class Game {
         }
 
         if (map.isStairs(nx, ny) && map.isStairsSealed()) {
-            addLog("The stairs are sealed while the Gate Warden lives.");
+            addLog("The stairs are sealed while " + map.getBoss().getName() + " lives.");
             return;
         }
 
         // 5. Move once into (nx, ny).
         player.setPosition(nx, ny);
         map.updateDiscovery(player.getX(), player.getY(), player.getDirection());
+        if (map.isLava(nx, ny)) {
+            lastLavaDamage = player.takeDamage(2);
+            addLog("Lava deals " + lastLavaDamage + " damage.");
+            if (!player.isAlive()) {
+                worldTurn++;
+                finalizePostTurnMode();
+                return;
+            }
+        }
 
         // Automatically pick up floor item (never collect twice, never auto-equip).
         Item picked=map.getFloorItemAt(nx,ny);
@@ -1470,13 +1527,12 @@ public class Game {
         // Trigger stairs / victory (ends floor cleanly without enemy actions).
         if (map.isStairs(nx, ny)) {
             worldTurn++;
-            int poison = player.tickPoison();
-            if (poison > 0) addLog("Poison deals " + poison + " damage on the stairs.");
+            tickDamageOverTime(true);
             if (!player.isAlive()) { finalizePostTurnMode(); return; }
             if (isEndlessRun()) descend();
             else {
                 mode = GameMode.VICTORY;
-                addLog(map.getWardenArena() == null ? "Geometry fixture complete." : "Gate Warden trial complete.");
+                addLog(map.isBossArena() ? map.getBoss().getName() + " trial complete." : "Geometry fixture complete.");
             }
             return;
         }
@@ -1672,7 +1728,7 @@ public class Game {
                 playerAtk *= 2;
                 addLog("Critical strike!");
             }
-            int actualDealt = enemy.takeDamage(playerAtk);
+            int actualDealt = damageEnemy(enemy, playerAtk);
             // Recovery is tied to a real basic attack, never to UI/time/blocked commands.
             if (skillBonus == 0) {
                 player.restoreMana(2);
@@ -1712,7 +1768,8 @@ public class Game {
         int fx = player.getX() + player.getDirection().getDx();
         int fy = player.getY() + player.getDirection().getDy();
         if (map.isStairs(fx, fy)) {
-            addLog(map.isStairsSealed() ? "Defeat the Gate Warden to unseal these stairs." : "Stairs down. You cannot return.");
+            addLog(map.isStairsSealed() ? "Defeat " + map.getBoss().getName() + " to unseal these stairs."
+                    : "Stairs down. You cannot return.");
         }
     }
 
@@ -1756,6 +1813,7 @@ public class Game {
         sb.append("  \"level\": ").append(player.getLevel()).append(",\n");
         sb.append("  \"hp\": ").append(player.getHp()).append(",\n");
         sb.append("  \"maxHp\": ").append(player.getMaxHp()).append(",\n");
+        sb.append("  \"burnTurns\": ").append(player.getBurnTurns()).append(",\n");
         sb.append("  \"mana\": ").append(player.getMana()).append(",\n");
         sb.append("  \"maxMana\": ").append(player.getMaxMana()).append(",\n");
         sb.append("  \"wishdomPoints\": ").append(player.getWishdomPoints()).append(",\n");

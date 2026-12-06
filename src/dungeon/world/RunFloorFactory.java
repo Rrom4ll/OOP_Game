@@ -21,12 +21,8 @@ public final class RunFloorFactory implements DungeonMapFactory {
 
     public DungeonMap createFloor(long seed, int floor, RewardConfig config, int playerLevel) {
         FloorPlan plan = FloorPlan.roll(seed, floor);
-        long layoutSeed = ProceduralDungeonGenerator.mix64(seed ^ (floor * 0x6D2B79F531BC8A47L));
-        if (floor == WardenArena.FLOOR) {
-            DungeonMap arena = WardenArena.create(layoutSeed, plan);
-            FloorValidator.requireValid(arena, plan);
-            return arena;
-        }
+        long layoutSeed = layoutSeed(seed, floor);
+        if (plan.isBossFloor()) return createBossFloor(layoutSeed, plan, isDragonFloor(seed, floor));
         DungeonMapFactory selected = layoutFactory;
         if (layoutFactory instanceof ProceduralDungeonGenerator generator
                 && generator.getConfig().getForcedSizePreset() == null) {
@@ -43,5 +39,30 @@ public final class RunFloorFactory implements DungeonMapFactory {
         map.setFusionTable(FusionTable.roll(map));
         FloorValidator.requireValid(map, plan);
         return map;
+    }
+
+    public DungeonMap createWardenFloor(long seed, int floor, RewardConfig config) {
+        return createBossFloor(layoutSeed(seed, floor), FloorPlan.roll(seed, floor), false);
+    }
+
+    public DungeonMap createDragonFloor(long seed, int floor, RewardConfig config) {
+        return createBossFloor(layoutSeed(seed, floor), FloorPlan.roll(seed, floor), true);
+    }
+
+    private static DungeonMap createBossFloor(long layoutSeed, FloorPlan plan, boolean dragon) {
+        if (!plan.isBossFloor()) throw new IllegalArgumentException("A boss requires a boss floor");
+        DungeonMap arena = dragon ? DragonArena.create(layoutSeed, plan) : WardenArena.create(layoutSeed, plan);
+        FloorValidator.requireValid(arena, plan);
+        return arena;
+    }
+
+    private static boolean isDragonFloor(long seed, int floor) {
+        boolean dragonFirst = (ProceduralDungeonGenerator.mix64(seed ^ 0x8D24D0806B5F31A3L) & 1L) != 0;
+        boolean alternate = (floor / FloorPlan.BOSS_INTERVAL) % 2 == 0;
+        return dragonFirst ^ alternate;
+    }
+
+    private static long layoutSeed(long seed, int floor) {
+        return ProceduralDungeonGenerator.mix64(seed ^ (floor * 0x6D2B79F531BC8A47L));
     }
 }

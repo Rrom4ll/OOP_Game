@@ -19,11 +19,16 @@ import javax.sound.sampled.LineUnavailableException;
 import javax.sound.sampled.SourceDataLine;
 import javax.sound.sampled.UnsupportedAudioFileException;
 
-/** Mixes the ambient loop and short event sounds on one Java Sound worker. */
+/** Mixes background music and short event sounds on one Java Sound worker. */
 public final class SoundManager implements AutoCloseable {
+    public enum BackgroundTrack { AMBIENCE, BOSS_FIGHT, SILENT }
+
     public enum Cue {
         STEP("step"), SWORD("sword"), ENEMY_HIT("enemy-hit"), PLAYER_HURT("player-hurt"),
-        DOOR("door"), CHEST_OPEN("chest-open"), PICKUP("pickup"), POTION("potion"), SURGE("surge"),
+        DOOR("door"), CHEST_OPEN("chest-unlock"), PICKUP("pickup"), POTION("potion"),
+        SURGE("surge"), CLEAVE("cleave"), BRACE("brace"), FROST_BIND("frost-bind"),
+        FIRE_BOLT("fire-bolt"), LIFE_DRAIN("life-drain"),
+        DRAGON_ATTACK("dragon-attack"), DRAGON_HURT("dragon-hurt"), BUY("buy"), SELL("sell"),
         LEVEL_UP("level-up"), VICTORY("victory"), DEFEAT("defeat"),
         UI_CLICK("ui-click"), UI_EQUIP("ui-equip"), UI_UNEQUIP("ui-unequip"),
         UI_INVENTORY("ui-inventory"), UI_SKILL("ui-skill");
@@ -39,14 +44,14 @@ public final class SoundManager implements AutoCloseable {
     private static final int BLOCK_FRAMES = 256;
     private static final int MAX_REQUESTS = 16;
     private static final int MAX_VOICES = 8;
-    private static final double AMBIENCE_GAIN = 0.65;
+    private static final double BACKGROUND_GAIN = 0.65;
     private static final System.Logger LOG = System.getLogger(SoundManager.class.getName());
 
     private final Deque<Cue> requests = new ArrayDeque<>();
     private boolean started;
     private boolean workerRunning;
     private boolean closed;
-    private boolean ambienceWanted = true;
+    private BackgroundTrack backgroundTrack = BackgroundTrack.AMBIENCE;
     private boolean muted;
     static final int DEFAULT_VOLUME = 65;
     private int volume = DEFAULT_VOLUME;
@@ -72,15 +77,33 @@ public final class SoundManager implements AutoCloseable {
         return true;
     }
 
-    /** Restarts the loop and cuts off any end-of-round cue when leaving the end screen. */
     public synchronized void startAmbience() {
-        if (closed || ambienceWanted) return;
-        ambienceWanted = true;
-        cutPlayback();
+        selectBackground(BackgroundTrack.AMBIENCE);
     }
 
+    public synchronized void startBossMusic() {
+        selectBackground(BackgroundTrack.BOSS_FIGHT);
+    }
+
+    /** Fades out the current background while leaving event cues intact. */
     public synchronized void stopAmbience() {
-        ambienceWanted = false;
+        selectBackground(BackgroundTrack.SILENT);
+    }
+
+    /** The selected background, independent of mute, volume, or audio device availability. */
+    public synchronized BackgroundTrack getBackgroundTrack() {
+        return backgroundTrack;
+    }
+
+    private void selectBackground(BackgroundTrack track) {
+        if (closed || backgroundTrack == track) return;
+        boolean restart = backgroundTrack == BackgroundTrack.SILENT && track != BackgroundTrack.SILENT;
+        backgroundTrack = track;
+        if (restart) {
+            // Leaving an end screen also cuts off any unfinished victory or defeat cue.
+            cutPlayback();
+            return;
+        }
         notifyAll();
     }
 
@@ -109,6 +132,7 @@ public final class SoundManager implements AutoCloseable {
     public synchronized void close() {
         if (closed) return;
         closed = true;
+        backgroundTrack = BackgroundTrack.SILENT;
         requests.clear();
         notifyAll();
     }
@@ -122,15 +146,16 @@ public final class SoundManager implements AutoCloseable {
 
     private void runAudio() {
         try {
-            short[] ambience = load("ambience");
+            MusicLoop ambience = new MusicLoop(load("ambience"));
+            MusicLoop bossFight = new MusicLoop(load("bossfight"));
             Map<Cue, short[]> effects = loadEffects();
             synchronized (this) {
-                if (closed || (ambience.length == 0 && effects.isEmpty())) return;
+                if (closed || (!ambience.isActive(true) && !bossFight.isActive(true) && effects.isEmpty())) return;
             }
 
             try (SourceDataLine line = AudioSystem.getSourceDataLine(FORMAT)) {
                 line.open(FORMAT, BLOCK_FRAMES * FORMAT.getFrameSize() * 4);
-                mix(line, ambience, effects);
+                mix(line, ambience, bossFight, effects);
             }
         } catch (LineUnavailableException | RuntimeException e) {
             LOG.log(System.Logger.Level.DEBUG, "Game audio is unavailable", e);
@@ -150,9 +175,11 @@ public final class SoundManager implements AutoCloseable {
             short[] samples = load(cue.fileName);
             if (samples.length > 0) effects.put(cue, samples);
         }
-        // Use the supplied latch sound until a dedicated chest clip is available.
-        short[] door = effects.get(Cue.DOOR);
-        if (door != null) effects.putIfAbsent(Cue.CHEST_OPEN, door);
+        if (!effects.containsKey(Cue.CHEST_OPEN)) {
+            short[] legacyChest = load("chest-open");
+            short[] fallback = legacyChest.length > 0 ? legacyChest : effects.get(Cue.DOOR);
+            if (fallback != null) effects.put(Cue.CHEST_OPEN, fallback);
+        }
         return effects;
     }
 
@@ -182,16 +209,14 @@ public final class SoundManager implements AutoCloseable {
         return samples;
     }
 
-    private void mix(SourceDataLine line, short[] ambience, Map<Cue, short[]> effects)
+    private void mix(SourceDataLine line, MusicLoop ambience, MusicLoop bossFight, Map<Cue, short[]> effects)
             throws InterruptedException {
         int frameSize = FORMAT.getFrameSize();
         int frames = Math.min(BLOCK_FRAMES, line.getBufferSize() / frameSize);
         if (frames == 0) return;
         byte[] block = new byte[frames * frameSize];
         List<Voice> voices = new ArrayList<>(MAX_VOICES);
-        int ambiencePosition = 0;
         int generation = 0;
-        double ambienceGain = 0;
         double masterGain = 0;
         boolean lineStarted = false;
 
@@ -199,7 +224,8 @@ public final class SoundManager implements AutoCloseable {
             int available = line.available();
             boolean flush;
             boolean audible;
-            double targetAmbience;
+            boolean playAmbience;
+            boolean playBossFight;
             double targetMaster;
             synchronized (this) {
                 if (closed) return;
@@ -207,10 +233,11 @@ public final class SoundManager implements AutoCloseable {
                 generation = playbackGeneration;
                 if (flush) voices.clear();
                 audible = !muted && volume > 0;
-                targetAmbience = ambienceWanted && ambience.length > 0 ? AMBIENCE_GAIN : 0;
+                playAmbience = backgroundTrack == BackgroundTrack.AMBIENCE;
+                playBossFight = backgroundTrack == BackgroundTrack.BOSS_FIGHT;
                 targetMaster = volume / 100.0;
                 if (!flush) {
-                    if (!audible || (targetAmbience == 0 && ambienceGain == 0
+                    if (!audible || (!ambience.isActive(playAmbience) && !bossFight.isActive(playBossFight)
                             && voices.isEmpty() && requests.isEmpty())) {
                         wait();
                         continue;
@@ -233,8 +260,8 @@ public final class SoundManager implements AutoCloseable {
                 line.flush();
                 lineStarted = false;
                 masterGain = 0;
-                ambienceGain = 0;
-                ambiencePosition = 0;
+                ambience.reset();
+                bossFight.reset();
             }
             if (!audible) continue;
             if (!lineStarted) {
@@ -244,14 +271,9 @@ public final class SoundManager implements AutoCloseable {
             }
 
             for (int frame = 0; frame < frames; frame++) {
-                // Short gain ramps keep volume changes and ambience fades free of clicks.
-                ambienceGain += Math.clamp(targetAmbience - ambienceGain, -0.0015, 0.0015);
+                // Short gain ramps keep volume changes and track switches free of clicks.
                 masterGain += Math.clamp(targetMaster - masterGain, -0.004, 0.004);
-                double sample = 0;
-                if (ambienceGain > 0) {
-                    sample = ambience[ambiencePosition] * ambienceGain;
-                    ambiencePosition = (ambiencePosition + 1) % ambience.length;
-                }
+                double sample = ambience.nextSample(playAmbience) + bossFight.nextSample(playBossFight);
                 for (int i = voices.size() - 1; i >= 0; i--) {
                     Voice voice = voices.get(i);
                     sample += voice.samples[voice.position++];
@@ -263,6 +285,38 @@ public final class SoundManager implements AutoCloseable {
                 block[offset + 1] = (byte) (value >> 8);
             }
             line.write(block, 0, block.length);
+        }
+    }
+
+    private static final class MusicLoop {
+        private final short[] samples;
+        private int position;
+        private double gain;
+
+        MusicLoop(short[] samples) {
+            this.samples = samples;
+        }
+
+        boolean isActive(boolean selected) {
+            return gain > 0 || (selected && samples.length > 0);
+        }
+
+        double nextSample(boolean selected) {
+            if (samples.length == 0) return 0;
+            double targetGain = selected ? BACKGROUND_GAIN : 0;
+            gain += Math.clamp(targetGain - gain, -0.0015, 0.0015);
+            if (gain == 0) {
+                position = 0;
+                return 0;
+            }
+            double sample = samples[position] * gain;
+            position = (position + 1) % samples.length;
+            return sample;
+        }
+
+        void reset() {
+            position = 0;
+            gain = 0;
         }
     }
 

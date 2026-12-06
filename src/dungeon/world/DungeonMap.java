@@ -61,6 +61,7 @@ public class DungeonMap {
     private Merchant merchant;
     private FusionTable fusionTable;
     private WardenArena wardenArena;
+    private DragonArena dragonArena;
     private int floorNumber = 1;
     private int itemLevel = 1;
 
@@ -108,11 +109,20 @@ public class DungeonMap {
     }
 
     public WardenArena getWardenArena() { return wardenArena; }
+    public DragonArena getDragonArena() { return dragonArena; }
+
+    public boolean isBossArena() { return wardenArena != null || dragonArena != null; }
 
     void setWardenArena(FloorPlan plan, WardenArena arena) {
         floorNumber = plan.number();
         itemLevel = plan.itemLevel();
         wardenArena = arena;
+    }
+
+    void setDragonArena(FloorPlan plan, DragonArena arena) {
+        floorNumber = plan.number();
+        itemLevel = plan.itemLevel();
+        dragonArena = arena;
     }
 
     public boolean isPillar(int x, int y) {
@@ -123,13 +133,30 @@ public class DungeonMap {
         return wardenArena != null && wardenArena.isWarningTile(x, y);
     }
 
+    public boolean isDragonWarning(int x, int y) {
+        Enemy dragon = getDragon();
+        return dragon != null && dragon.isAlive() && dragonArena.isWarningTile(x, y);
+    }
+
+    public boolean isLava(int x, int y) {
+        Enemy dragon = getDragon();
+        return dragon != null && dragon.isAlive() && dragonArena.isLava(x, y);
+    }
+
     public boolean isStairsSealed() {
-        return wardenArena != null && wardenArena.isStairsSealed(this);
+        Enemy boss = getBoss();
+        return boss != null && boss.isAlive();
     }
 
     public Enemy getWarden() {
         return wardenArena == null ? null : getEnemyById(WardenArena.BOSS_ID);
     }
+
+    public Enemy getDragon() {
+        return dragonArena == null ? null : getEnemyById(DragonArena.BOSS_ID);
+    }
+
+    public Enemy getBoss() { return dragonArena == null ? getWarden() : getDragon(); }
 
     /** Apply the retained lock prefix to a fresh, validated four-zone layout. */
     DungeonMap forRunFloor(FloorPlan plan, java.util.Map<RewardRarity, Integer> lootWeights) {
@@ -212,6 +239,21 @@ public class DungeonMap {
      */
     public static DungeonMap createFixedFloor1Fixture(long seed, RewardConfig rewardConfig) {
         return FixedFloor1MapFactory.INSTANCE.createMap(seed, rewardConfig);
+    }
+
+    static DungeonMap createBossArena(long seed, String title, Enemy boss) {
+        int width = 17;
+        int height = 13;
+        boolean[][] walls = new boolean[height][width];
+        String[][] zones = new String[height][width];
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                walls[y][x] = x == 0 || x == width - 1 || y == 0 || y == height - 1;
+                zones[y][x] = title;
+            }
+        }
+        return createGenerated(width, height, 8, 9, Direction.NORTH, 8, 1, seed, null, title,
+                false, false, 1, 8, walls, zones, null, List.of(), List.of(boss), List.of());
     }
 
     static DungeonMap createGenerated(
@@ -381,6 +423,7 @@ public class DungeonMap {
         copy.floorNumber = floorNumber;
         copy.itemLevel = itemLevel;
         if (wardenArena != null) copy.wardenArena = new WardenArena();
+        if (dragonArena != null) copy.dragonArena = new DragonArena();
         if (merchant != null) copy.merchant = merchant.copyFresh();
         copy.fusionTable = fusionTable;
         return copy;
@@ -780,7 +823,7 @@ public class DungeonMap {
             return door.getName();
         }
         if (isStairs(x, y)) {
-            return isStairsSealed() ? "Stairs sealed by the Gate Warden" : "Stairs to Floor " + (floorNumber + 1);
+            return isStairsSealed() ? "Stairs sealed by the " + getBoss().getName() : "Stairs to Floor " + (floorNumber + 1);
         }
         Chest chest = getChestAt(x, y);
         if (chest != null) {
@@ -795,6 +838,8 @@ public class DungeonMap {
         if (item != null) {
             return item.getLootLabel();
         }
+        if (isDragonWarning(x, y)) return "Fire breath warning";
+        if (isLava(x, y)) return "Lava - 2 damage on entry";
         return "Open floor";
     }
 }

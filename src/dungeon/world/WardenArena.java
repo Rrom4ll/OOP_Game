@@ -9,16 +9,13 @@ import dungeon.enemy.EnemyTurnEvent;
 import dungeon.game.Player;
 
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 
-/** Floor 5 geometry and authoritative Warden encounter state. */
+/** Warden encounter terrain and authoritative behavior. */
 public final class WardenArena {
-    public static final int FLOOR = 5;
+    public static final int FLOOR = FloorPlan.BOSS_INTERVAL;
     static final String TITLE = "WARDEN'S HALL";
     static final String BOSS_ID = "gate_warden";
-    private static final int WIDTH = 17;
-    private static final int HEIGHT = 13;
     private static final int WARNING_TURNS = 2;
     private static final int CHARGE_RANGE = 5;
     private static final int RETURN_RANGE = 3;
@@ -44,18 +41,8 @@ public final class WardenArena {
     private boolean secondCharge;
 
     static DungeonMap create(long layoutSeed, FloorPlan plan) {
-        boolean[][] walls = new boolean[HEIGHT][WIDTH];
-        String[][] zones = new String[HEIGHT][WIDTH];
-        for (int y = 0; y < HEIGHT; y++) {
-            for (int x = 0; x < WIDTH; x++) {
-                walls[y][x] = x == 0 || x == WIDTH - 1 || y == 0 || y == HEIGHT - 1;
-                zones[y][x] = TITLE;
-            }
-        }
         Enemy warden = new Enemy(BOSS_ID, 8, 4, "Gate Warden", 48, 11, 28, 2, Behavior.INSTANCE);
-        DungeonMap map = DungeonMap.createGenerated(WIDTH, HEIGHT, 8, 9, Direction.NORTH,
-                8, 1, layoutSeed, null, TITLE, false, false, 1, 8,
-                walls, zones, null, List.of(), List.of(warden), List.of());
+        DungeonMap map = DungeonMap.createBossArena(layoutSeed, TITLE, warden);
         map.setWardenArena(plan, new WardenArena());
         return map;
     }
@@ -125,7 +112,7 @@ public final class WardenArena {
 
         if (!boss.isRooted(context.getWorldTurn())) {
             Direction step = EnemyPathfinder.findNextStep(map, boss, player.getX(), player.getY(),
-                    player.getX(), player.getY(), WIDTH + HEIGHT);
+                    player.getX(), player.getY(), map.getWidth() + map.getHeight());
             if (step != null && map.tryMoveEnemy(boss, fromX + step.getDx(), fromY + step.getDy(),
                     player.getX(), player.getY())) {
                 return event(boss, player, EnemyTurnEvent.Kind.MOVED, fromX, fromY, 0);

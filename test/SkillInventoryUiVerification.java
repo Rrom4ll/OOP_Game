@@ -58,6 +58,7 @@ public final class SkillInventoryUiVerification {
         check(game.getInventoryDecision()==null&&p.getInventory().size()==count&&game.getWorldTurn()==turn,"Esc cancels discard without a turn");
         Player one = oneSlot.getPlayer();
         GameController oneKey = new GameController(oneSlot);
+        oneKey.closeBossIntro();
         int beforeAssignment = oneSlot.getWorldTurn();
         int manaBefore = one.getMana();
         oneKey.dispatchKey("E");

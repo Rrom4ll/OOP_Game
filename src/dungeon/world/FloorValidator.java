@@ -13,6 +13,10 @@ public final class FloorValidator {
     private static final String[] KEYS = {"copper", "silver", "iron"};
     private FloorValidator() {}
     public static void requireValid(DungeonMap map, FloorPlan plan) {
+        if (map.isBossArena() != plan.isBossFloor()) throw new IllegalStateException("Wrong floor type");
+        if (map.isBossArena() && (map.getBoss() == null || map.getEnemies().size() != 1)) {
+            throw new IllegalStateException("A boss arena requires one boss");
+        }
         if (map.getDoors().size() != plan.lockCount()) throw new IllegalStateException("Wrong lock count");
         int keys = 0;
         Set<String> keyTypes = new HashSet<>(), doorTypes = new HashSet<>();
