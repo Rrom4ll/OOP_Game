@@ -23,7 +23,7 @@ Core กติกาและเทิร์นโลกอยู่ใน `dung
 - [x] ปุ่มทันที, หน้าต่าง Swing ปรับขนาดได้, ฉาก First Person, คบเพลิง 4 เฟรม (`WallTorch`) และมอนขยายต่อเนื่อง
 - [x] แอนิเมชันการเดินมอน (`ENEMY_STEP`), ท่าง้างเตือน (`WINDUP`), หีบเปิด 3 สี (แดง/เขียว/ฟ้า), การ์ดพลิกทีละใบ + Legendary burst, และหน้าต่าง `Cursed Chest` แบบกระชับ
 - [x] HUD กระชับ, Minimal Map ปรับสเกล 3 ขนาด, Log (`F3`) แสดง Seed/ขนาดแผนที่ที่หัวหน้าต่าง, ฟอนต์ Pixelify Sans + ตัวเลข monospace หนา
-- [x] Build พกพาพร้อมตัวเปิดแยก `Play.vbs` และ `ReviewScenarios.vbs` + ชุดตรวจอัตโนมัติ 19 suites แบบ fail-fast
+- [x] Build พกพาพร้อมตัวเปิดแยก `Play.vbs` และ `ReviewScenarios.vbs` + ชุดตรวจอัตโนมัติ 21 suites แบบ fail-fast
 
 ## งาน Review ด้วยมือและงานนำเสนอของ James (ยังไม่ได้ทำ — Manual Unperformed)
 

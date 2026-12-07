@@ -12,7 +12,7 @@ Esc closes panels or opens Pause. Select Quit to exit a run. R restarts after de
 In E select a learned skill and press or click an unlocked slot [1-4] to assign it.
 Cards: reveal 1/2/3 one at a time, select one after all revealed, Enter to claim.
 
-Maps grow: F1-2 17x13, F3-4 25x19, F5 Warden 17x13, F6-8 35x25, F9+ 45x31.
+Maps grow: F1-2 17x13, F3-4 25x19, boss floors 17x13, F6-8 35x25, F9+ 45x31.
 Log/end summary shows an 8-character replay code. Paste it in ReviewScenarios
 Custom Seed with Progressive Size to replay the same version/settings.
 All 15 item types have distinct art; tactical-loadout includes the collection.
@@ -57,8 +57,9 @@ ReviewScenarios -> Skill Hotkeys & Full Bags (inventory-capacity) tests these ru
 
 Main Menu pans and zooms through randomly ordered game scenes. New Run starts with 10 Gold and 0 WP.
 Gain 1 WP per level. Settings saves volume and mute for future runs.
-Open ReviewScenarios.vbs next to game.jar to try the merchant, fusion table, or Gate Warden.
+Open ReviewScenarios.vbs next to game.jar to try the merchant, fusion table, Warden, or Dragon.
 Gate Warden - Floor 5 also opens from ReviewScenarios.vbs or with --scenario warden-arena.
-Normal Play reaches the same arena at Floor 5 and continues to Floor 6 after defeating the boss.
+Dragon - Floor 5 is available with --scenario dragon-arena.
+Normal Play starts its boss rotation at Floor 5. Warden and Dragon alternate every five floors.
 At a Fusion Table, press F in Inventory to select a matching item as the first ingredient.
 Fusing equipped gear equips the result. Two 10 HP Healing Potions create one 20 HP potion.

@@ -23,14 +23,7 @@ final class BossIntroRenderer {
             "When the kingdom's army fell and its king fled, the knights performed a forbidden rite. "
                     + "They fused their commander's body and soul with the great iron gate, making him "
                     + "the last barrier that would never break."
-    ), List.of(
-            new Tactic("Leave the charge lane", "He closes in until you share a row or column within 5 tiles. "
-                    + "Step out of the marked lane during the 2-turn warning. A charge deals 11 damage before armor."),
-            new Tactic("Use pillars for cover", "A pillar stops one charge and shatters. After his last charge, "
-                    + "the Warden rests for 4 turns. Strike during that opening."),
-            new Tactic("Watch for a return charge", "At 16 HP or lower, a charge deals 15 damage before armor. "
-                    + "He can warn and charge back along the same lane unless his first charge broke a pillar.")
-    ));
+    ), List.of());
 
     private static final Briefing DRAGON = new Briefing("The Cinder-Gorged Wyrm", UiTheme.ACCENT_AMBER, List.of(
             "This accursed beast of the depths once guarded the royal family. It fought beside the commander "
@@ -64,9 +57,11 @@ final class BossIntroRenderer {
         Briefing briefing = map.getDragonArena() != null ? DRAGON : WARDEN;
 
         FontMetrics body = g.getFontMetrics(UiTheme.FONT_PIXEL_BODY);
+        boolean showTactics = !briefing.tactics().isEmpty();
+        int historyWidth = showTactics ? PANE_WIDTH : WIDTH - PADDING * 2;
         int textWidth = PANE_WIDTH - INSET * 2;
         List<List<String>> history = briefing.history().stream()
-                .map(text -> UiTheme.wrapText(text, body, textWidth)).toList();
+                .map(text -> UiTheme.wrapText(text, body, historyWidth - INSET * 2)).toList();
         List<List<String>> tactics = briefing.tactics().stream()
                 .map(tactic -> UiTheme.wrapText(tactic.text(), body, textWidth)).toList();
         int lineHeight = body.getHeight() + 2;
@@ -96,10 +91,12 @@ final class BossIntroRenderer {
             dialog.setColor(UiTheme.TEXT_PRIMARY);
             UiTheme.drawText(dialog, stats, WIDTH - PADDING - UiTheme.textWidth(dialog.getFontMetrics(), stats), 45);
 
-            int historyX = pane(dialog, PADDING, paneHeight, "History");
-            int tacticsX = pane(dialog, PADDING + PANE_WIDTH + GAP, paneHeight, "Combat");
+            int historyX = pane(dialog, PADDING, historyWidth, paneHeight, "History");
             paintHistory(dialog, history, historyX, lineHeight);
-            paintTactics(dialog, briefing, tactics, tacticsX, lineHeight);
+            if (showTactics) {
+                int tacticsX = pane(dialog, PADDING + PANE_WIDTH + GAP, PANE_WIDTH, paneHeight, "Combat");
+                paintTactics(dialog, briefing, tactics, tacticsX, lineHeight);
+            }
 
             dialog.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
             dialog.setColor(UiTheme.TEXT_PRIMARY);
@@ -116,8 +113,8 @@ final class BossIntroRenderer {
         hits.add(new OverlayRenderer.HitRegion(clickBounds, controller::closeBossIntro, null));
     }
 
-    private static int pane(Graphics2D g, int x, int height, String title) {
-        UiTheme.drawBox(g, new Rectangle(x, HEADER_HEIGHT, PANE_WIDTH, height), UiTheme.BG_PANE, UiTheme.BORDER_SUBTLE);
+    private static int pane(Graphics2D g, int x, int width, int height, String title) {
+        UiTheme.drawBox(g, new Rectangle(x, HEADER_HEIGHT, width, height), UiTheme.BG_PANE, UiTheme.BORDER_SUBTLE);
         g.setFont(UiTheme.FONT_PIXEL_LARGE);
         g.setColor(UiTheme.TEXT_PRIMARY);
         UiTheme.drawText(g, title, x + INSET, HEADER_HEIGHT + 29);

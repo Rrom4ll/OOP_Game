@@ -13,7 +13,7 @@ if (-not(Test-Path -LiteralPath $recordPath)) { throw 'Run Build.ps1 -VerifyAll 
 $record = Get-Content -LiteralPath $recordPath -Raw | ConvertFrom-Json
 $jarPath = Join-Path $releasePath 'game.jar'
 $hash = (Get-FileHash -LiteralPath $jarPath -Algorithm SHA256).Hash
-if (-not $record.VerifiedAll -or $record.SourceCommit -ne $commit -or $record.JarSha256 -ne $hash -or $record.Suites.Count -lt 19) {
+if (-not $record.VerifiedAll -or $record.SourceCommit -ne $commit -or $record.JarSha256 -ne $hash -or $record.Suites.Count -lt 21) {
     throw 'The successful verification record must match this commit and JAR. Rebuild with -VerifyAll.'
 }
 foreach ($file in @('runtime/bin/java.exe','runtime/bin/javaw.exe','Play.vbs','Play.cmd','ReviewScenarios.vbs','ReviewScenarios.cmd','Launch.ps1','README.txt','OFL.txt')) {
@@ -52,6 +52,11 @@ if (Test-Path -LiteralPath (Join-Path $projectRoot 'build/fusion-previews')) {
     $previewRoot = Join-Path $packetPath 'Previews'
     New-Item -ItemType Directory -Path $previewRoot -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $projectRoot 'build/fusion-previews') -Destination (Join-Path $previewRoot 'Fusion') -Recurse
+}
+if (Test-Path -LiteralPath (Join-Path $projectRoot 'build/boss-intro-previews')) {
+    $previewRoot = Join-Path $packetPath 'Previews'
+    New-Item -ItemType Directory -Path $previewRoot -Force | Out-Null
+    Copy-Item -LiteralPath (Join-Path $projectRoot 'build/boss-intro-previews') -Destination (Join-Path $previewRoot 'BossIntro') -Recurse
 }
 Copy-Item -LiteralPath (Join-Path $projectRoot 'docs/PLAYTEST_GUIDE.md') -Destination (Join-Path $packetPath 'TEST-THIS.txt')
 [IO.File]::WriteAllText((Join-Path $packetPath 'RESULT.txt'), @'

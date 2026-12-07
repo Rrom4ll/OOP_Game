@@ -13,14 +13,14 @@ Core เป็น Java มาตรฐาน แยก encapsulated state, inher
 ## ของที่เล่นได้
 
 - ผังสุ่มตาม Seed 8 ตัว ขนาดโตตามชั้น และรักษาสถานะข้ามชั้น
-- Warden ชั้น 5 อ่านท่าพุ่งจากท่าทางบอส มีเสาแตกและฉากทดลองโดยตรง
+- Warden และ Dragon สลับกันทุก 5 ชั้น มีฉากทดลองของแต่ละตัว
 - การ์ดสามใบเปิดทีละใบ, rarity curve, หีบสามประเภท, status/recovery/skill-slot cards
 - Regular skill offers + WP, chest union เรียนฟรี, exact half-base duplicates, equipped slots เริ่มหนึ่งสูงสุดสี่
 - สกิลหกแบบ, gear แปดแบบ, iLv/Mana tradeoffs, HP/Mana/Antidote/Bomb
 - มอนหลายบทบาทมี windup/leash, พิษ/ตรึง/หลบช่องร่าย, ยามประตู stationary
 - ฉาก ASCII, pixel text/ตัวเลขอ่านชัด, Minimal HUD/Map, hit/death feedback
 - พ่อค้าเร่และโต๊ะฟิวชั่นสุ่มในชั้นปกติ ซื้อขายด้วย Gold และฟิวชั่นของคู่ขึ้นหนึ่งขั้น
-- Main Menu มี Settings สำหรับเสียง เปิด 13 ฉากทดสอบจากไฟล์ ReviewScenarios.vbs ข้าง game.jar
+- Main Menu มี Settings สำหรับเสียง เปิด 14 ฉากทดสอบจากไฟล์ ReviewScenarios.vbs ข้าง game.jar
 
 ## สถานะส่งมอบ
 
