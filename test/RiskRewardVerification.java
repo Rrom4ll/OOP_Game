@@ -155,8 +155,8 @@ public final class RiskRewardVerification {
         assertEquals(8, EquipmentCatalog.getAll().size(), "EquipmentCatalog retains ONLY Iron Sword & Leather Armor");
         assertEquals("Iron Sword", EquipmentCatalog.IRON_SWORD.getName(), "Iron Sword preserved");
         assertEquals("Leather Armor", EquipmentCatalog.LEATHER_ARMOR.getName(), "Leather Armor preserved");
-        assertEquals(6, SkillCatalog.getAll().size(), "SkillCatalog retains ONLY Surge");
-        assertEquals(2, SkillCatalog.getChestExclusiveSkills().size(), "Chest-exclusive pool has two skills");
+        assertEquals(10, SkillCatalog.getAll().size(), "SkillCatalog retains ten production skills");
+        assertEquals(6, SkillCatalog.getChestExclusiveSkills().size(), "Chest-exclusive pool has six skills");
         assertEquals(3, ChestType.values().length, "Exactly 3 chest categories (Equipment/Status/Skill; no 4th Relic pool)");
         assertEquals(3, RewardCategory.values().length, "Exactly 3 reward categories (no Relic category)");
 
@@ -860,7 +860,7 @@ public final class RiskRewardVerification {
         assertTrue(elite.isWindingUp(), "Elite Goblin winds up before striking (no immediate double hit)");
         assertEquals(20, p.getHp(), "No damage taken during Elite windup turn");
 
-        // Now escape via W/A/D (no S!): A (NORTH), A (WEST) -> Elite strikes ONCE on 2nd turn for max(1, 7 - 2) = 5 dmg!
+        // Escape by turning around: A (NORTH), A (WEST) -> Elite strikes ONCE on 2nd turn for max(1, 7 - 2) = 5 dmg!
         g.handleCommand("A"); // facing NORTH; Elite strikes ONCE (20 -> 15 HP)
         assertEquals(15, p.getHp(), "Elite Goblin deals single 5 dmg (ATK 7 - DEF 2) on strike turn");
         assertFalse(elite.isWindingUp(), "Elite windup consumed after single strike");

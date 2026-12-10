@@ -162,6 +162,7 @@ public final class GamePanel extends JPanel {
         ActionMap am = getActionMap();
 
         bindLetterKey(im, am, KeyEvent.VK_W, "W");
+        bindLetterKey(im, am, KeyEvent.VK_S, "S");
         bindLetterKey(im, am, KeyEvent.VK_A, "A");
         bindLetterKey(im, am, KeyEvent.VK_D, "D");
         bindLetterKey(im, am, KeyEvent.VK_E, "E");
@@ -352,6 +353,7 @@ public final class GamePanel extends JPanel {
             paintToastStack(g2, sceneViewport);
             paintContextHint(g2, sceneViewport);
             paintBossStatus(g2, sceneViewport);
+            if (activeOverlay == OverlayMode.NONE) paintThornWarning(g2, sceneViewport);
 
             // 3. Flat bottom HP/EXP HUD
             paintBottomHud(g2, w, h);
@@ -376,6 +378,23 @@ public final class GamePanel extends JPanel {
         }
     }
 
+    private void paintThornWarning(Graphics2D g2, Rectangle scene) {
+        Game game = controller.getGame();
+        Player player = game.getPlayer();
+        DungeonMap map = game.getMap();
+        if (!map.isThornWarning(player.getX(), player.getY())) return;
+        String text = "THORNS  |  STEP OFF THIS TILE";
+        g2.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
+        int width = UiTheme.textWidth(g2.getFontMetrics(), text) + 28;
+        int x = scene.x + (scene.width - width) / 2;
+        int y = scene.y + 12;
+        g2.setColor(new Color(38, 17, 26, 240));
+        g2.fillRect(x, y, width, 28);
+        g2.setColor(UiTheme.THORN_WARNING);
+        g2.drawRect(x, y, width, 28);
+        UiTheme.drawText(g2, text, x + 14, y + 19);
+    }
+
     private void paintBossStatus(Graphics2D g2, Rectangle scene) {
         DungeonMap map = controller.getGame().getMap();
         var boss = map.getBoss();
@@ -383,12 +402,15 @@ public final class GamePanel extends JPanel {
 
         var dragonArena = map.getDragonArena();
         var wardenArena = map.getWardenArena();
+        var treantArena = map.getTreantArena();
+        String status = treantArena != null ? treantArena.getStatus() : dragonArena != null ? dragonArena.getStatus(boss)
+                : wardenArena != null && boss.isWindingUp() ? wardenArena.getStatus(boss) : null;
         int width = Math.min(344, scene.width - 16);
         if (width < 180) return;
         int x = scene.x + (scene.width - width) / 2;
         int y = scene.y + 10;
         g2.setColor(new Color(15, 17, 24, 238));
-        g2.fillRect(x, y, width, dragonArena == null ? 38 : 54);
+        g2.fillRect(x, y, width, status == null ? 38 : 54);
         g2.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
         FontMetrics fm = g2.getFontMetrics();
         String title = boss.getName().toUpperCase(Locale.ROOT) + "  " + boss.getHp() + "/" + boss.getMaxHp();
@@ -396,11 +418,11 @@ public final class GamePanel extends JPanel {
         UiTheme.drawText(g2, title, x + (width - UiTheme.textWidth(fm, title)) / 2, y + 19);
         g2.setColor(new Color(64, 46, 47));
         g2.fillRect(x + 14, y + 26, width - 28, 4);
-        boolean enraged = wardenArena != null && wardenArena.isEnraged(boss);
-        g2.setColor(dragonArena != null || enraged ? new Color(246, 84, 68) : new Color(213, 153, 91));
+        boolean enraged = (wardenArena != null && wardenArena.isEnraged(boss)) || (treantArena != null && treantArena.isEnraged(boss));
+        g2.setColor(dragonArena != null || enraged ? new Color(246, 84, 68)
+                : treantArena != null ? UiTheme.ACCENT_GREEN : new Color(213, 153, 91));
         g2.fillRect(x + 14, y + 26, (width - 28) * boss.getHp() / boss.getMaxHp(), 4);
-        if (dragonArena != null) {
-            String status = dragonArena.getStatus(boss);
+        if (status != null) {
             g2.setColor(boss.isWindingUp() ? UiTheme.ACCENT_GOLD : UiTheme.TEXT_SECONDARY);
             UiTheme.drawText(g2, status, x + (width - UiTheme.textWidth(fm, status)) / 2, y + 44);
         }

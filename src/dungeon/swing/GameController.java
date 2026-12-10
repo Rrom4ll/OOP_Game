@@ -2,6 +2,7 @@ package dungeon.swing;
 
 import dungeon.enemy.Enemy;
 import dungeon.enemy.EnemyTurnEvent;
+import dungeon.enemy.RoleBehavior;
 import dungeon.game.Game;
 import dungeon.game.GameMode;
 import dungeon.game.Player;
@@ -544,6 +545,7 @@ public final class GameController implements GameAnimator.BeatListener {
 
     private boolean handleRewardKey(String keyId) {
         if("ESCAPE".equals(keyId)) { executeCoreAction("DISMISS");return true; }
+        if ("R".equals(keyId)) return revealAllRewardCards();
         if ("1".equals(keyId) || "2".equals(keyId) || "3".equals(keyId)) {
             return interactRewardCard(keyId.charAt(0) - '1');
         }
@@ -587,6 +589,19 @@ public final class GameController implements GameAnimator.BeatListener {
             return offer.getSelectedIndex() == index;
         }
         return false;
+    }
+
+    public boolean revealAllRewardCards() {
+        if (overlay != OverlayMode.REWARD || animator.isInputLocked() || rewardUiState.isFlipping()) {
+            return false;
+        }
+        RewardOffer offer = game.getActiveRewardOffer();
+        if (offer == null || offer.areAllRevealed()) return false;
+        for (int i = 0; i < offer.getCardCount(); i++) {
+            if (!offer.isRevealed(i)) executeCoreAction("REVEAL " + (i + 1));
+        }
+        rewardUiState.syncWithOffer(offer);
+        return offer.areAllRevealed();
     }
 
     public boolean moveRewardSelection(int delta) {
@@ -643,6 +658,7 @@ public final class GameController implements GameAnimator.BeatListener {
                 executeCoreAction("TAKE");
                 return true;
             case "W":
+            case "S":
             case "A":
             case "D":
                 executeCoreAction(keyId);
@@ -1618,6 +1634,8 @@ public final class GameController implements GameAnimator.BeatListener {
                     : (showWindupHint
                             ? baseHint + " | Strike incoming!"
                             : (enemy.isElite() ? baseHint + " | Optional risk (higher EXP)" : baseHint));
+            if (showWindupHint && enemy.getBehavior() == RoleBehavior.BARK_SENTINEL) action = baseHint + " | Heavy hit pierces DEF";
+            if (enemy.getBarkProtection() > 0) action += " | Bark absorbs 2 damage";
             return new ContextHint(
                     title,
                     action,
@@ -1680,7 +1698,7 @@ public final class GameController implements GameAnimator.BeatListener {
                     Enemy guard = map.getEnemyById(chest.getGuardingEnemyId());
                     String guardName = guard != null ? guard.getName() : "Elite Goblin";
                     return new ContextHint(
-                            "Elite Chest [RISK]",
+                            chest.getDisplayName(),
                             "Guarded by " + guardName + " (defeat to unseal)",
                             UiTheme.ELITE_GOLD
                     );
@@ -1696,7 +1714,7 @@ public final class GameController implements GameAnimator.BeatListener {
                 }
                 if (chest.isEliteGuarded()) {
                     return new ContextHint(
-                            "Elite Chest [IMPROVED]",
+                            chest.isRootboundGuarded() ? chest.getDisplayName() : "Elite Chest [IMPROVED]",
                             "[W] Open improved chest",
                             UiTheme.ELITE_GOLD
                     );
@@ -1759,19 +1777,20 @@ public final class GameController implements GameAnimator.BeatListener {
             Armor a = (Armor) item;
             Armor cur = p.getEquippedArmor();
             boolean eq = cur == a;
-            int projected = p.getBaseDefense() + a.getDefenseBonus();
+            int effectiveDefense = p.effectiveArmorDefense(a.getDefenseBonus());
+            int projected = p.getBaseDefense() + effectiveDefense;
             String rarityNote = "Rarity: " + a.getRarity().getLabel() + ". ";
             String cmp;
             if (eq) {
                 cmp = "Currently equipped. Use the same button to unequip.";
             } else if (cur != null) {
-                int diff = a.getDefenseBonus() - cur.getDefenseBonus();
+                int diff = effectiveDefense - p.getArmorDefenseBonus();
                 String diffStr = (diff >= 0 ? "+" : "") + diff + " DEF";
-                cmp = "Not equipped (" + diffStr + " vs equipped " + cur.getName() + " +" + cur.getDefenseBonus() + ").";
+                cmp = "Not equipped (" + diffStr + " vs equipped " + cur.getName() + " +" + p.getArmorDefenseBonus() + ").";
             } else {
                 cmp = "Not equipped (no armor equipped).";
             }
-            return rarityNote + "Raises Defense by +" + a.getDefenseBonus() + " (Total DEF: " + projected + "), "
+            return rarityNote + "Raises Defense by +" + effectiveDefense + " (Total DEF: " + projected + "), "
                     + "reducing enemy attacks (minimum 1 damage). " + cmp;
         }
         if (item instanceof ManaPotion) {

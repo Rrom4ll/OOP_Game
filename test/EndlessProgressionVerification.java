@@ -4,6 +4,7 @@ import dungeon.reward.RewardTestAccess;
 import dungeon.game.PlayerTestAccess;
 import dungeon.enemy.Enemy;
 import dungeon.enemy.EnemyAiConfig;
+import dungeon.enemy.EnemyPathfinder;
 import dungeon.enemy.GuardBehavior;
 import dungeon.enemy.PursuerBehavior;
 import dungeon.enemy.RoleBehavior;
@@ -29,6 +30,8 @@ import dungeon.reward.RewardSource;
 import dungeon.reward.RiskRewardConfig;
 import dungeon.reward.SkillRewardDefinition;
 import dungeon.reward.SkillSlotRewardDefinition;
+import dungeon.reward.SkillRewardDefinition;
+import dungeon.enemy.EnemyTurnEvent;
 import dungeon.skill.Skill;
 import dungeon.skill.SkillCatalog;
 import dungeon.swing.*;
@@ -41,6 +44,7 @@ import dungeon.world.ChestType;
 import dungeon.world.Direction;
 import dungeon.world.Door;
 import dungeon.world.DungeonGenerationConfig;
+import dungeon.world.DungeonBiome;
 import dungeon.world.DungeonMap;
 import dungeon.world.DungeonSizePreset;
 import dungeon.world.FloorPlan;
@@ -59,7 +63,7 @@ public final class EndlessProgressionVerification {
     private static int checks;
     private static void check(boolean ok, String message) { checks++; if (!ok) throw new AssertionError(message); }
     public static void main(String[] args) throws Exception {
-        floors(); groundLoot(); chestHoarding(); slots(); tactics(); enemyRoles(); gearAndConsumables(); runContinuity(); commandBots(); uiPreviews();
+        floors(); grove(); treant(); groundLoot(); chestHoarding(); backstep(); slots(); tactics(); enemyRoles(); gearAndConsumables(); runContinuity(); commandBots(); uiPreviews();
         System.out.println("EndlessProgressionVerification: " + checks + " checks passed.");
     }
     private static void floors() {
@@ -84,6 +88,152 @@ public final class EndlessProgressionVerification {
         for(long seed=0;seed<10000;seed++) counts[FloorPlan.roll(seed,11).lockCount()]=true;
         for(boolean seen:counts)check(seen,"All allowed shorter prefixes possible");
     }
+    private static void grove() {
+        var factory = new RunFloorFactory(new ProceduralDungeonGenerator());
+        var forestNames = Set.of("Bramble Hound", "Bark Sentinel", "Thornspitter", "Bark Gatekeeper", "Elder Bark Sentinel", "Elder Thornspitter");
+        var seen = new HashSet<String>();
+        for (long seed = 0; seed < 100; seed++) {
+            DungeonMap grove = factory.createFloor(seed, 11, RewardConfig.DEFAULT);
+            check(grove.getBiome() == DungeonBiome.ROOTBOUND_GROVE, "Floor 11 uses the grove biome");
+            DungeonMap copy = grove.copyFresh();
+            check(copy.getBiome() == DungeonBiome.ROOTBOUND_GROVE, "Fresh copies retain the grove biome");
+            int trunks = 0;
+            for (int y = 1; y < grove.getHeight() - 1; y++) for (int x = 1; x < grove.getWidth() - 1; x++) {
+                if (!grove.isGroveTrunk(x, y)) continue;
+                trunks++;
+                check(grove.isWall(x, y) && copy.isGroveTrunk(x, y), "Tree trunks are solid and survive a fresh copy");
+                check(!EnemyPathfinder.hasLineOfSight(grove, x - 1, y, x + 1, y), "Tree trunks break line of sight");
+                check(grove.getFloorItemAt(x, y) == null && grove.getLivingEnemyAt(x, y) == null
+                        && !grove.isStationAt(x, y) && !grove.isStairs(x, y), "Tree trunks leave contents and stairs clear");
+                for (Direction direction : Direction.values()) {
+                    int nx = x + direction.getDx(), ny = y + direction.getDy();
+                    check(!grove.isWall(nx, ny) && grove.getDoorAt(nx, ny) == null, "Tree trunks leave open space on all four sides");
+                }
+            }
+            check(trunks == 5, "Default groves generate five pieces of cover");
+            check(grove.getZoneName(grove.getStartX(), grove.getStartY()).equals("ROOTBOUND GROVE"), "The starting zone has a forest label");
+            for (Enemy enemy : grove.getEnemies()) {
+                check(forestNames.contains(enemy.getName()), "Only forest enemies and forest guardians appear in the grove");
+                seen.add(enemy.getName());
+            }
+        }
+        check(seen.equals(forestNames), "Seeded groves show all forest enemies and guardians");
+        check(factory.createFloor(42, 12, RewardConfig.DEFAULT).getBiome() == DungeonBiome.ROOTBOUND_GROVE,
+                "The next ordinary floor remains in the grove");
+        check(factory.createFloor(42, 15, RewardConfig.DEFAULT).isBossArena(), "The forest keeps the boss cadence");
+        Game review = ReviewScenarios.createScenario(ReviewScenarios.ROOTBOUND_GROVE);
+        check(review.getFloorNumber() == 11 && review.getPlayer().isSkillEquipped(SkillCatalog.PINNING_SHOT)
+                && review.getPlayer().isSkillEquipped(SkillCatalog.SHOCKWAVE), "The forest review opens Floor 11 with its test loadout");
+        check(review.getMap().getEnemies().stream().map(Enemy::getName).collect(java.util.stream.Collectors.toSet())
+                .containsAll(Set.of("Bramble Hound", "Bark Sentinel", "Thornspitter")), "The review seed shows all three regular enemies");
+        checkTrunkCollision(review);
+        checkRootboundChest(review);
+    }
+
+    private static void checkTrunkCollision(Game game) {
+        DungeonMap map = game.getMap();
+        for (int y = 1; y < map.getHeight() - 1; y++) for (int x = 1; x < map.getWidth() - 1; x++) {
+            if (!map.isGroveTrunk(x, y) || map.isStationAt(x - 1, y) || map.getLivingEnemyAt(x - 1, y) != null) continue;
+            PlayerTestAccess.relocate(game.getPlayer(), x - 1, y, Direction.EAST);
+            game.handleCommand("W");
+            check(game.getPlayer().getX() == x - 1 && game.getWorldTurn() == 0, "Walking into a trunk leaves player and turn in place");
+            check(game.getLastMessage().contains("tree trunk"), "A trunk reports the obstacle");
+            return;
+        }
+        throw new AssertionError("Forest review had no approachable trunk");
+    }
+    private static void checkRootboundChest(Game game) {
+        DungeonMap map = game.getMap();
+        Chest chest = map.getChests().stream().filter(Chest::isRootboundGuarded).findFirst().orElseThrow();
+        Enemy guardian = map.getEnemyById(chest.getGuardingEnemyId());
+        check(map.getZoneName(chest.getX(), chest.getY()).equals("ROOTBOUND ALCOVE"), "Forest alcove is identified in play");
+        check(guardian.isDormant() && map.isChestGuardedByLivingElite(chest), "The optional guardian stays dormant and keeps the chest sealed");
+        faceNearby(game, chest.getX(), chest.getY());
+        int turn = game.getWorldTurn();
+        game.handleCommand("W");
+        check(game.getWorldTurn() == turn && chest.isUnopened(), "The sealed chest costs no turn");
+        game.getPlayer().addBaseAttack(1000);
+        faceNearby(game, guardian.getX(), guardian.getY());
+        game.handleCommand("W");
+        check(!guardian.isAlive() && !map.isChestGuardedByLivingElite(chest), "Defeating the guardian opens access to the reward");
+        while (game.getMode() == GameMode.REWARD) game.handleCommand("DISMISS");
+        faceNearby(game, chest.getX(), chest.getY());
+        game.handleCommand("W");
+        check(chest.getRevealedType() == ChestType.SKILL && game.getActiveRewardOffer() != null,
+                "The rootbound chest uses the normal skill chest reward pipeline");
+        game.reset();
+        check(game.getMap().isChestGuardedByLivingElite(game.getMap().getChests().stream()
+                .filter(Chest::isRootboundGuarded).findFirst().orElseThrow()), "Restart restores the rooted chest and guardian");
+    }
+
+    private static void faceNearby(Game game, int x, int y) {
+        DungeonMap map = game.getMap();
+        for (Direction direction : Direction.values()) {
+            int px = x - direction.getDx(), py = y - direction.getDy();
+            if (map.isSolidForRay(px, py) || map.isStationAt(px, py) || map.getChestAt(px, py) != null
+                    || map.getLivingEnemyAt(px, py) != null) continue;
+            PlayerTestAccess.relocate(game.getPlayer(), px, py, direction);
+            return;
+        }
+        throw new AssertionError("Cannot approach test target");
+    }
+
+    private static void treant() {
+        Game game = ReviewScenarios.createScenario(ReviewScenarios.TREANT_ARENA);
+        DungeonMap map = game.getMap();
+        var arena = map.getTreantArena();
+        Enemy boss = map.getBoss();
+        Player player = game.getPlayer();
+        int hp = player.getHp();
+        check(game.getFloorNumber() == 15 && map.isStairsSealed(), "Treant review starts at the sealed Floor 15");
+        game.handleCommand("W");
+        check(map.isTreantWarning(8, 8) && !map.isTreantWarning(8, 7), "A sweep locks the selected row");
+        game.handleCommand("W");
+        game.handleCommand("A");
+        check(player.getHp() == hp && game.getLastTurnEvents().stream().anyMatch(e -> e.kind() == EnemyTurnEvent.Kind.TREANT_SWEEP),
+                "Leaving the row dodges the sweep");
+        game.handleCommand("D");
+        PlayerTestAccess.relocate(player, 6, 5, Direction.WEST);
+        game.handleCommand("D");
+        check(map.isTreantWarning(6, 5) && !map.isTreantWarning(6, 3), "A slam marks a cross beside the trunk");
+        game.handleCommand("W");
+        game.handleCommand("W");
+        game.handleCommand("A");
+        check(arena.getBarkProtection() == 0 && arena.getStatus().contains("4"), "A slam near a trunk opens four turns to counter");
+        PlayerTestAccess.relocate(player, 8, 6, Direction.NORTH);
+        game.handleCommand("W");
+        check(boss.getMaxHp() - boss.getHp() == player.getAttack(), "An exposed Treant takes full damage");
+        player.addBaseAttack(1000);
+        game.handleCommand("W");
+        check(!map.isStairsSealed() && !map.isTreantWarning(8, 8), "Victory clears hazards and unseals the stairs");
+        Game rage = ReviewScenarios.createScenario(ReviewScenarios.TREANT_ARENA);
+        rage.getMap().getBoss().takeDamage(75);
+        rage.handleCommand("D");
+        rage.handleCommand("A");
+        rage.handleCommand("W");
+        check(rage.getMap().getTreantArena().getStatus().contains("SECOND SWEEP")
+                && rage.getMap().isTreantWarning(8, 8) && !rage.getMap().isTreantWarning(9, 8),
+                "Low HP starts a separate warned sweep on the perpendicular axis");
+        rage.handleCommand("D");
+        rage.handleCommand("W");
+        check(rage.getPlayer().getHp() == rage.getPlayer().getMaxHp(), "Both sweeps can be dodged normally");
+        check(rage.getMap().getTreantArena().getStatus().equals("COUNTER HIT  2"), "Dodging the full double sweep opens a counter");
+
+        Game sweep = ReviewScenarios.createScenario(ReviewScenarios.TREANT_ARENA);
+        sweep.handleCommand("W");
+        sweep.handleCommand("W");
+        sweep.handleCommand("A");
+        check(sweep.getMap().getTreantArena().getStatus().equals("COUNTER HIT  2"), "Dodging the sweep opens one full-power counter");
+        Enemy sweepBoss = sweep.getMap().getBoss();
+        PlayerTestAccess.relocate(sweep.getPlayer(), 8, 6, Direction.NORTH);
+        sweep.handleCommand("W");
+        check(sweepBoss.getMaxHp() - sweepBoss.getHp() == sweep.getPlayer().getAttack()
+                && sweep.getMap().getTreantArena().getBarkProtection() == 8, "The counter spends its opening on one hit");
+        sweep.handleCommand("W");
+        check(sweepBoss.getMaxHp() - sweepBoss.getHp() == 2 * sweep.getPlayer().getAttack() - 8,
+                "The next hit meets the closed bark");
+    }
+
     private static void groundLoot() {
         RunFloorFactory factory = new RunFloorFactory(new ProceduralDungeonGenerator());
         int earlyNonNormal = 0;
@@ -169,9 +319,41 @@ public final class EndlessProgressionVerification {
         check(c.getRolledOffer()==opened,"Offer stored once");
         check(c.open(high,g,new Random(99),RiskRewardConfig.DEFAULT)==opened,"Second open returns same offer without reroll");
     }
+    private static void backstep() {
+        Item[][] items = new Item[6][9];
+        items[4][2] = new Potion(RewardRarity.NORMAL);
+        Game game = chamber(List.of(), items);
+        Player player = game.getPlayer();
+        ActionOutcome step = ActionOutcome.execute(game, "S");
+        check(step.type == ActionOutcome.Type.MOVED && player.getX() == 2 && player.getY() == 4
+                && player.getDirection() == Direction.NORTH && game.getWorldTurn() == 1,
+                "Backstep moves rearward without turning and advances one turn");
+        check(step.pickedItem instanceof Potion && player.getInventory().contains(step.pickedItem),
+                "Backstep reports and collects the potion behind the player");
+
+        ActionOutcome wall = ActionOutcome.execute(game, "S");
+        check(wall.type == ActionOutcome.Type.BUMPED_WALL && player.getY() == 4 && game.getWorldTurn() == 1,
+                "Backing into a wall keeps the player in place without spending a turn");
+
+        Enemy enemy = new Enemy("rear", 2, 4, "Goblin", 12, 2, 0, 1, GuardBehavior.INSTANCE);
+        Game blocked = chamber(List.of(enemy));
+        blocked.handleCommand("S");
+        check(blocked.getPlayer().getY() == 3 && enemy.getHp() == 12 && blocked.getWorldTurn() == 0,
+                "Backstep does not attack a rear enemy");
+
+        PlayerTestAccess.relocate(player, 7, 3, Direction.NORTH);
+        game.handleCommand("S");
+        check(player.getY() == 3 && game.getWorldTurn() == 1 && game.getMode() == GameMode.EXPLORE,
+                "Backstep cannot descend stairs");
+    }
+
     private static Game chamber(List<Enemy> enemies) {
+        return chamber(enemies, null);
+    }
+
+    private static Game chamber(List<Enemy> enemies, Item[][] items) {
         DungeonMap m=DungeonMap.createScenarioMap(new String[]{"#########","#.......#","#.......#","#.......#","#.......#","#########"},
-                2,3,Direction.NORTH,7,4,null,List.of(),enemies,List.of());
+                2,3,Direction.NORTH,7,4,items,List.of(),enemies,List.of());
         return Game.createTestScenario(31,m,2,3,Direction.NORTH,RewardConfig.DEFAULT,SkillCatalog.DEFAULT_REGISTRY,EnemyAiConfig.DEFAULT);
     }
     private static void learn(Player p,Skill s) { p.acquireOrUpgradeSkillFromChest(s,RewardRarity.NORMAL,s.getAttackBonus()); }
@@ -225,6 +407,67 @@ public final class EndlessProgressionVerification {
         learn(sweep.getPlayer(),SkillCatalog.CLEAVE);sweep.handleCommand("CAST cleave");
         check(sweep.getMap().getEnemies().stream().allMatch(e->e.getHp()==5),"Cleave front three targets");
         check(sweep.getWorldTurn()==1,"Cleave pays one turn for all targets");
+
+        Enemy pinned = new Enemy("pinned", 2, 1, "Goblin", 12, 1, 0, 1, PursuerBehavior.INSTANCE);
+        Game pinning = chamber(List.of(pinned));
+        pinning.handleCommand("LEARN pinning_shot");
+        check(!pinning.getPlayer().hasLearnedSkill(SkillCatalog.PINNING_SHOT), "Pinning Shot is chest-exclusive");
+        learn(pinning.getPlayer(), SkillCatalog.PINNING_SHOT);
+        pinning.handleCommand("CAST pinning_shot");
+        check(pinned.getHp() == 8 && pinned.getY() == 1 && pinned.isRooted(2) && !pinned.isRooted(3),
+                "Pinning Shot damages and roots its target for two turns");
+        check(pinning.getWorldTurn() == 1 && pinning.getPlayer().getMana() == 5, "Pinning Shot spends one turn and five Mana");
+
+        Enemy front = new Enemy(2, 2, "Front", 10, 1, 0);
+        Enemy back = new Enemy(2, 4, "Back", 10, 1, 0);
+        Enemy diagonal = new Enemy(3, 2, "Diagonal", 10, 1, 0);
+        Game around = chamber(List.of(front, back, diagonal));
+        learn(around.getPlayer(), SkillCatalog.SHOCKWAVE);
+        check(around.getSkillTargets(SkillCatalog.SHOCKWAVE).size() == 2, "Shockwave targets front and back, excluding diagonals");
+        around.handleCommand("CAST shockwave");
+        check(front.getHp() == 5 && back.getHp() == 5 && diagonal.getHp() == 10, "Shockwave damages each adjacent target");
+        check(around.getWorldTurn() == 1 && around.getPlayer().getMana() == 4, "Shockwave spends one turn and six Mana");
+        groveSkills();
+    }
+
+    private static void groveSkills() {
+        Enemy quarry = new Enemy("vine", 2, 1, "Bramble Hound", 12, 2, 0, 1, PursuerBehavior.INSTANCE);
+        Game pull = chamber(List.of(quarry));
+        learn(pull.getPlayer(), SkillCatalog.GRAPPLING_VINE);
+        pull.handleCommand("CAST grappling_vine");
+        check(quarry.getY() == 2 && quarry.getHp() == 9 && pull.getPlayer().getMana() == 6 && pull.getWorldTurn() == 1,
+                "Grappling Vine hits and pulls one tile on one paid turn");
+        check(pull.getLastTurnEvents().stream().anyMatch(e -> e.kind() == EnemyTurnEvent.Kind.MOVED && e.fromY() == 1 && e.toY() == 2),
+                "Grappling Vine exposes the pull to the animator");
+        Game blocked = chamber(List.of(new Enemy("guard", 2, 1, "Guard", 12, 2, 0, 1, GuardBehavior.INSTANCE)));
+        learn(blocked.getPlayer(), SkillCatalog.GRAPPLING_VINE);
+        blocked.handleCommand("CAST grappling_vine");
+        check(blocked.getWorldTurn() == 0 && blocked.getPlayer().getMana() == 10, "Vine rejects stationary enemies without a cost");
+
+        Enemy poisoned = new Enemy("spores", 2, 1, "Bark Gatekeeper", 12, 2, 0, 1, GuardBehavior.INSTANCE);
+        Game cloud = chamber(List.of(poisoned));
+        learn(cloud.getPlayer(), SkillCatalog.SPORE_CLOUD);
+        cloud.handleCommand("CAST spore_cloud");
+        check(poisoned.getHp() == 10 && cloud.getMap().isSporeCloud(2, 1) && cloud.getWorldTurn() == 1,
+                "Spore Cloud marks tiles and ticks on the cast turn");
+        cloud.handleCommand("I");
+        cloud.handleCommand("0");
+        check(poisoned.getHp() == 10, "Opening menus does not tick spores");
+        cloud.handleCommand("A");
+        cloud.handleCommand("D");
+        check(poisoned.getHp() == 6 && cloud.getMap().getSporeCloud() == null, "The cloud ticks three times and expires");
+        check(cloud.getPlayer().getHp() == 20 && cloud.getPlayer().getMana() == 4, "The cloud affects enemies and spends its cost once");
+
+        var vine = new SkillRewardDefinition(SkillCatalog.GRAPPLING_VINE);
+        var spore = new SkillRewardDefinition(SkillCatalog.SPORE_CLOUD);
+        check(!vine.isEligible(cloud.getPlayer(), RewardConfig.DEFAULT) && !spore.isEligible(cloud.getPlayer(), RewardConfig.DEFAULT),
+                "Grove skills stay out of early chests");
+        Player grovePlayer = ReviewScenarios.createScenario(ReviewScenarios.ROOTBOUND_GROVE).getPlayer();
+        check(vine.isEligible(grovePlayer, RewardConfig.DEFAULT) && spore.isEligible(grovePlayer, RewardConfig.DEFAULT),
+                "Grove skills roll from chests at Floor 11");
+        Game empty = chamber(List.of());
+        learn(empty.getPlayer(), SkillCatalog.SPORE_CLOUD);
+        check(dungeon.swing.SkillStatusView.status(empty, SkillCatalog.SPORE_CLOUD).usable(), "Spore Cloud can target empty ground");
     }
     private static void enemyRoles() {
         Enemy archer=new Enemy("a",2,1,"Archer",12,4,5,1,RoleBehavior.ARCHER);
@@ -241,6 +484,57 @@ public final class EndlessProgressionVerification {
         check(poison.getPlayer().getPoisonTurns()==3,"Venom applies poison");
         int hp=poison.getPlayer().getHp();poison.handleCommand("I");poison.handleCommand("0");check(poison.getPlayer().getHp()==hp,"Menus don't tick poison");
         poison.handleCommand("A");check(poison.getPlayer().getHp()==hp-1,"Poison ticks on paid turn");
+
+        Enemy hound = new Enemy("hound", 5, 3, "Bramble Hound", 11, 5, 7, 1, RoleBehavior.BRAMBLE_HOUND);
+        Game hunt = chamber(List.of(hound));
+        hunt.handleCommand("A");
+        hunt.handleCommand("D");
+        check(hound.getX() == 3 && hunt.getPlayer().getHp() == 20, "Bramble Hound pursues on consecutive turns without striking while moving");
+
+        Enemy sentinel = new Enemy("bark", 2, 2, "Bark Sentinel", 20, 7, 9, 1, RoleBehavior.BARK_SENTINEL);
+        Game bark = chamber(List.of(sentinel));
+        bark.handleCommand("A");
+        bark.handleCommand("D");
+        check(bark.getPlayer().getHp() == 20, "Bark Sentinel gives two warning turns");
+        bark.handleCommand("A");
+        check(bark.getPlayer().getHp() == 13, "Bark Sentinel lands its heavy attack after the warning");
+        bark.getPlayer().addBaseAttack(4);
+        bark.handleCommand("D");
+        bark.handleCommand("W");
+        check(sentinel.getHp() == 14 && sentinel.getBarkProtection() == 0,
+                "Attacking during the windup deals full damage");
+        Enemy guarded = new Enemy("guarded_bark", 2, 2, "Bark Sentinel", 20, 7, 9, 1, RoleBehavior.BARK_SENTINEL);
+        Game guardedBark = chamber(List.of(guarded));
+        guardedBark.getPlayer().addBaseAttack(4);
+        guardedBark.handleCommand("W");
+        check(guarded.getHp() == 16, "Attacking before the windup loses two damage to bark");
+
+        Game heavy = chamber(List.of(new Enemy("heavy_bark", 2, 2, "Bark Sentinel", 20, 14, 9, 1, RoleBehavior.BARK_SENTINEL)));
+        heavy.getPlayer().addBaseDefense(8);
+        learn(heavy.getPlayer(), SkillCatalog.BRACE);
+        heavy.handleCommand("A");
+        heavy.handleCommand("D");
+        heavy.handleCommand("CAST brace");
+        check(heavy.getPlayer().getHp() == 16 && heavy.getPlayer().getBracePower() == 0,
+                "A heavy strike ignores one quarter of DEF and still applies Brace in full");
+
+        Enemy thorn = new Enemy("thorn", 2, 1, "Thornspitter", 10, 4, 8, 1, RoleBehavior.THORNSPITTER);
+        Game thicket = chamber(List.of(thorn));
+        thicket.handleCommand("A");
+        check(thicket.getMap().isThornWarning(2, 3) && !thicket.getMap().isThornWarning(2, 2),
+                "Thornspitter previews its actual locked tile");
+        thicket.handleCommand("D");
+        check(thicket.getMap().isThornWarning(2, 3), "The locked tile stays marked through the windup");
+        thicket.handleCommand("A");
+        check(!thicket.getMap().isThornWarning(2, 3), "The mark clears when the volley resolves");
+        check(thicket.getPlayer().getHp() == 16 && thicket.getPlayer().getPoisonTurns() == 2,
+                "Staying on the aimed tile takes thorn damage and poison");
+        Game escaped = chamber(List.of(new Enemy("thorn", 2, 1, "Thornspitter", 10, 4, 8, 1, RoleBehavior.THORNSPITTER)));
+        escaped.handleCommand("A");
+        escaped.handleCommand("D");
+        escaped.handleCommand("W");
+        check(escaped.getPlayer().getHp() == 20 && escaped.getPlayer().getPoisonTurns() == 0,
+                "Moving off a warned tile dodges both thorn damage and poison");
     }
     private static void gearAndConsumables() {
         Player p=new Player(1,1,Direction.NORTH);

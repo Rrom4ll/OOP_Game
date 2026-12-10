@@ -37,8 +37,15 @@ final class BossIntroRenderer {
                     + "1 HP each turn for 5 turns through armor."),
             new Tactic("Avoid red lava", "The marked tile and its four neighbors become lava even if you dodge. "
                     + "Entering it deals 2 HP through armor. It cools when the Dragon dies."),
-            new Tactic("Watch its retreat", "Outside breath range, it advances one tile and pauses for a turn. "
-                    + "When it takes damage, it retreats up to 2 tiles, or up to 5 on every third damaging hit.")
+            new Tactic("Counter after a dodge", "A missed breath gives you an action to counter. The first hit during recovery "
+                    + "keeps the Dragon in place. Outside recovery it retreats up to 2 tiles, or 3 on every third damaging hit.")
+    ));
+
+    private static final Briefing TREANT = new Briefing("Hollow Treant", UiTheme.ACCENT_GREEN, List.of(
+            "The grove grew around an ancient heartwood. Its guardian roots reach every path through the forest."
+    ), List.of(
+            new Tactic("Counter the sweep", "Dodge the full sweep sequence to bypass the bark with one hit within two turns."),
+            new Tactic("Bait the slam", "A slam goes through part of your armor. If it catches a tree trunk, the bark opens for four turns.")
     ));
 
     private static final int WIDTH = 880;
@@ -54,7 +61,7 @@ final class BossIntroRenderer {
         DungeonMap map = controller.getGame().getMap();
         Enemy boss = map.getBoss();
         if (boss == null || width <= 36 || height <= 72) return;
-        Briefing briefing = map.getDragonArena() != null ? DRAGON : WARDEN;
+        Briefing briefing = map.getTreantArena() != null ? TREANT : map.getDragonArena() != null ? DRAGON : WARDEN;
 
         FontMetrics body = g.getFontMetrics(UiTheme.FONT_PIXEL_BODY);
         boolean showTactics = !briefing.tactics().isEmpty();
@@ -100,7 +107,7 @@ final class BossIntroRenderer {
 
             dialog.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
             dialog.setColor(UiTheme.TEXT_PRIMARY);
-            UiTheme.drawText(dialog, "[A / D] Turn    [W] Move or attack    [M] Map", PADDING, dialogHeight - 54);
+            UiTheme.drawText(dialog, "[A / D] Turn    [W] Forward or attack    [S] Step back    [M] Map", PADDING, dialogHeight - 54);
             dialog.setFont(UiTheme.FONT_PIXEL_SMALL);
             dialog.setColor(UiTheme.TEXT_SECONDARY);
             UiTheme.drawText(dialog, "Turning and moving advance turns. Defeat the boss to open the stairs.",

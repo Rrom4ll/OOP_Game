@@ -196,6 +196,14 @@ public class Enemy {
         return isAlive() && intent == EnemyIntent.WINDUP && windupProgress > 0;
     }
 
+    public boolean hasThornAim() {
+        return behavior == RoleBehavior.THORNSPITTER && isWindingUp();
+    }
+
+    public int getBarkProtection() {
+        return behavior == RoleBehavior.BARK_SENTINEL && !isWindingUp() ? 2 : 0;
+    }
+
     public boolean isAlerted() {
         return isAlive() && alerted;
     }

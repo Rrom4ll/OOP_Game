@@ -77,13 +77,14 @@ public final class EnemyTurnContext {
 
     /**
      * Authoritative single melee strike from {@code enemy} onto {@code player}.
-     * Uses the exact damage formula {@code max(1, enemy.attack - player.defense)} and never acts on dead entities.
+     * Bark Sentinel strikes use reduced defense. Dead entities never act or take strikes.
      */
     public EnemyTurnEvent resolveStrike(Enemy enemy, boolean newlyAlerted) {
         if (!enemy.isAlive() || !player.isAlive() || !isAdjacentToPlayer(enemy)) {
             return null;
         }
-        int actualDamage = player.receiveStrike(enemy.getAttack());
+        int actualDamage = enemy.getBehavior() == RoleBehavior.BARK_SENTINEL
+                ? player.receiveHeavyStrike(enemy.getAttack()) : player.receiveStrike(enemy.getAttack());
         boolean defeated = !player.isAlive();
         enemy.resetWindup();
         enemy.setIntent(EnemyIntent.ALERT);

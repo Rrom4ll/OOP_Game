@@ -84,6 +84,7 @@ public final class AudioIntegrationVerification {
     }
     private static void slotHotkeysAndPause() throws Exception {
         Game g=ReviewScenarios.createScenario(ReviewScenarios.TACTICAL_LOADOUT);Player p=g.getPlayer();GameController c=controller(g);
+        var learnedBefore = List.copyOf(p.getLearnedSkills());
         int turn=g.getWorldTurn(),mana=p.getMana();
         check(tap(c,"E")&&c.getOverlay()==OverlayMode.SKILLS,"E opens skills after merge");
         Skill[] replacements={SkillCatalog.FROST_BIND,SkillCatalog.SURGE,SkillCatalog.CLEAVE,SkillCatalog.BRACE};
@@ -96,7 +97,7 @@ public final class AudioIntegrationVerification {
             check(c.getLastOutcome().type==ActionOutcome.Type.NOOP,"Equip sound owned by slot UI, not generic Skill action");
             check(ActionSoundPolicy.cuesFor(c.getLastOutcome()).isEmpty(),"Slot equip cannot produce a second generic cue");
         }
-        check(p.getLearnedSkills().size()==6,"Replaced skills remain learned");
+        check(List.copyOf(p.getLearnedSkills()).equals(learnedBefore),"Replaced skills remain learned");
         check(g.getWorldTurn()==turn&&p.getMana()==mana,"Slot/input sounds cost no turns or Mana");
         check(!tap(c,"5"),"Invalid slot key rejected");
         check(tap(c,"E")&&c.getOverlay()==OverlayMode.NONE,"Global E closes skills");

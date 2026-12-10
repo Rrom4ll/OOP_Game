@@ -21,7 +21,7 @@ final class MenuBackdrop {
     private final Random random = new Random();
     private final List<String> shots = new ArrayList<>(List.of(
             DUNGEON, ReviewScenarios.CHESTS_THREE_TYPES, ReviewScenarios.TACTICAL_LOADOUT,
-            ReviewScenarios.MERCHANT_STALL, ReviewScenarios.FUSION_TABLE, ReviewScenarios.WARDEN_ARENA));
+            ReviewScenarios.MERCHANT_STALL, ReviewScenarios.FUSION_TABLE, ReviewScenarios.WARDEN_ARENA, ReviewScenarios.ROOTBOUND_GROVE));
     private final SceneRenderer renderer = new SceneRenderer();
     private final Presentation view = new Presentation();
     private Game game;

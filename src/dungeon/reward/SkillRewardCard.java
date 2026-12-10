@@ -75,6 +75,10 @@ public final class SkillRewardCard extends RewardCard {
             case FROST_BIND -> "Roots a visible enemy ahead.";
             case FIRE_BOLT -> "Hits the first visible enemy ahead.";
             case LIFE_DRAIN -> "Deals damage and heals you for half.";
+            case PINNING_SHOT -> "Hits the first enemy ahead and roots it for 2 turns.";
+            case SHOCKWAVE -> "Hits the four tiles directly around you.";
+            case GRAPPLING_VINE -> "Hits and pulls a mobile enemy one tile closer.";
+            case SPORE_CLOUD -> "Poisons enemies on the marked tiles for 3 turns.";
         };
     }
 

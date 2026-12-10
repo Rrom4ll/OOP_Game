@@ -51,6 +51,12 @@ final class ScenePalette {
     static final int[] WALL_TORCH_FACE = new int[DEPTH_LEVELS];
     static final int[] WALL_TORCH_DIM = new int[DEPTH_LEVELS];
 
+    static final int[] GROVE_BARK = new int[DEPTH_LEVELS];
+    static final int[] GROVE_BARK_LIGHT = new int[DEPTH_LEVELS];
+    static final int[] GROVE_LEAF = new int[DEPTH_LEVELS];
+    static final int[] GROVE_LEAF_LIGHT = new int[DEPTH_LEVELS];
+    static final int[] GROVE_GROUND = new int[DEPTH_LEVELS];
+
     // Floor & ceiling depth ramps
     static final int[] FLOOR_EDGE = new int[DEPTH_LEVELS];
     static final int[] FLOOR_FILL = new int[DEPTH_LEVELS];
@@ -108,6 +114,12 @@ final class ScenePalette {
             WALL_TORCH_EDGE[i] = blendDepth(244, 194, 124, 128, 92, 72, darkR, darkG, darkB, coolT, fadeT);
             WALL_TORCH_FACE[i] = blendDepth(194, 142, 88, 90, 66, 58, darkR, darkG, darkB, coolT, fadeT);
             WALL_TORCH_DIM[i] = blendDepth(132, 94, 64, 58, 44, 46, darkR, darkG, darkB, coolT, fadeT);
+
+            GROVE_BARK[i] = lerpRgb(0x79553B, 0x1B2624, fadeT);
+            GROVE_BARK_LIGHT[i] = lerpRgb(0xB58757, 0x373F31, fadeT);
+            GROVE_LEAF[i] = lerpRgb(0x42693D, 0x102525, fadeT);
+            GROVE_LEAF_LIGHT[i] = lerpRgb(0x83A655, 0x20473F, fadeT);
+            GROVE_GROUND[i] = lerpRgb(0x191B13, BG_RGB, fadeT);
 
             // Floor: grounded stone perspective, darker than walls so sprites pop cleanly
             FLOOR_EDGE[i] = blendDepth(116, 110, 104, 48, 53, 76, darkR, darkG, darkB, coolT, fadeT);
@@ -184,6 +196,15 @@ final class ScenePalette {
             case "venom":
                 base = mask == 'K' ? 0x0A0D13 : mask == 'E' ? 0xF6E273 : mask == 'S' ? 0x425C32 : 0xA2BC69;
                 break;
+            case "bramble_hound":
+                base = mask == 'K' ? BG_RGB : mask == 'E' ? 0xFFD090 : mask == 'M' ? 0xA48764 : mask == 'S' ? 0x856F49 : 0xD0AE78;
+                break;
+            case "bark_sentinel":
+                base = mask == 'K' ? BG_RGB : mask == 'E' ? 0xAAF9CC : mask == 'M' ? 0xA27551 : mask == 'S' ? 0x715F3D : 0x8DAE72;
+                break;
+            case "thornspitter":
+                base = mask == 'K' ? BG_RGB : mask == 'E' ? 0xF4BBC3 : mask == 'M' ? 0x83BC75 : mask == 'S' ? 0x566139 : 0xDA8BA7;
+                break;
             case "dragon":
                 base = dragonBaseColor(mask);
                 break;
@@ -226,6 +247,9 @@ final class ScenePalette {
                 break;
             case "chest_elite_closed":
                 base = chestEliteClosedBaseColor(mask);
+                break;
+            case "chest_rootbound_closed":
+                base = mask == 'K' ? BG_RGB : lerpRgb(chestEliteClosedBaseColor(mask), 0x86D098, 0.40);
                 break;
             case "chest_empty":
                 base = chestEmptyBaseColor(mask);

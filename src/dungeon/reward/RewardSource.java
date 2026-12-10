@@ -6,6 +6,7 @@ package dungeon.reward;
  */
 public enum RewardSource {
     LEVEL_UP("Level Up", RewardCategory.STATUS),
+    MASTERY("Class Mastery", RewardCategory.STATUS),
     STATUS_CHEST("Status Chest", RewardCategory.STATUS),
     EQUIPMENT_CHEST("Equipment Chest", RewardCategory.EQUIPMENT),
     SKILL_CHEST("Skill Chest", RewardCategory.SKILL);

@@ -136,8 +136,65 @@ final class RoleAsciiArt {
             "                            \\######\\____     /\\",
             "                             \\__________\\___/##>",
             "                                         \\___/");
+    static final AsciiArt.Sprite BRAMBLE_HOUND = sprite(
+            "                            /\\__/\\  ",
+            "              __/\\____    (_@  @/  ",
+            "     /\\/\\____/ ##...##\\___/  \\/v   ",
+            " _/\\/  __ ##......#....####|       ",
+            "<_____/  \\___.../\\\\..___##/        ",
+            "           /|  /  \\\\/  / /        ",
+            "          /_/ /   //  / /        ",
+            "          \\___\\  /_/  \\__\\       ");
+    static final AsciiArt.Sprite BARK_SENTINEL = sprite(
+            "      \\      _/\\/\\_     //       ",
+            "       \\/\\__/..##..\\___//        ",
+            "         /##| @  @ |##\\          ",
+            "    \\___/.##|  ==  |##.\\___/     ",
+            "  __/##/....\\_#==#_/....\\##\\__   ",
+            " / /##/###\\....||..../###\\##\\ \\  ",
+            "  /##|  /###\\..||../###\\  |##\\   ",
+            " /##/   |##|...||...|##|   \\##\\  ",
+            "/ _/    /##\\__/  \\__/##\\    \\_ \\ ",
+            "        |###|      |###|         ",
+            "  ______/##/        \\##\\______   ",
+            " /__/__/_//          \\\\__\\__\\_\\  ");
+    static final AsciiArt.Sprite THORNSPITTER = sprite(
+            "      /\\     _____    /\\      ",
+            "   /\\/  \\___/.....\\__/  \\/\\   ",
+            "  /..\\\\/..@@..:..@@.\\\\//..\\   ",
+            " <==..==\\___\\/vv\\/___/==..==>  ",
+            "  \\..//\\.__/\\____/\\__./\\\\../   ",
+            "   \\/\\/      ||||      \\/\\/    ",
+            "      ______/####\\______       ",
+            "     /   __/##..##\\__   \\      ",
+            "   _/___/  \\__..__/  \\___\\_    ",
+            "   \\____\\____/  \\____/____/    ");
+
+    static final AsciiArt.Sprite HOLLOW_TREANT = sprite(
+            "                  /\\       /\\                     ",
+            "       \\         /##\\_____/##\\          //        ",
+            "        \\__/\\___/#############\\____/\\__//         ",
+            "   /\\____\\#######/..@@.@@..\\#######/____/\\         ",
+            "  /##############|...|=|...|#############\\        ",
+            " /####/  \\#######\\__(===)__/#######/  \\####\\       ",
+            "<###/    /###/....|#|#|#|#|....\\###\\    \\###>      ",
+            " \\/   \\_/###/.....|#|#|#|#|.....\\###\\_/   \\/      ",
+            "     __\\####\\....||==#==||..../####/__/            ",
+            "  __/##/\\####\\.../#/###\\#\\.../####/\\##\\__         ",
+            " \\#####/ \\___\\__/##/###\\##\\__/___/ \\#####/        ",
+            "  \\##/          |###...###|          \\##/         ",
+            "                |###.|.###|                       ",
+            "        ________/##/###\\##\\________              ",
+            "     __/#######/##/#####\\##\\#######\\__           ",
+            " ___/######___/##/  ###  \\##\\___######\\___       ",
+            " \\________/==/__/  /   \\  \\__\\==\\________/       ");
+
     static AsciiArt.Sprite select(String name, AsciiArt.Sprite fallback) {
         if(name==null)return fallback;
+        if(name.equals("Hollow Treant"))return HOLLOW_TREANT;
+        if(name.equals("Bramble Hound"))return BRAMBLE_HOUND;
+        if(name.contains("Bark Sentinel") || name.equals("Bark Gatekeeper"))return BARK_SENTINEL;
+        if(name.endsWith("Thornspitter"))return THORNSPITTER;
         if(name.contains("Archer"))return ARCHER;
         if(name.contains("Mage"))return MAGE;
         if(name.contains("Brute"))return BRUTE;
@@ -148,6 +205,10 @@ final class RoleAsciiArt {
     }
     static String variant(String name, boolean elite) {
         if ("Dragon".equals(name)) return "dragon";
+        if ("Hollow Treant".equals(name)) return "bark_sentinel";
+        if ("Bramble Hound".equals(name)) return "bramble_hound";
+        if (name != null && (name.contains("Bark Sentinel") || name.equals("Bark Gatekeeper"))) return "bark_sentinel";
+        if (name != null && name.endsWith("Thornspitter")) return "thornspitter";
         return name!=null&&name.contains("Mage")?"mage":name!=null&&name.contains("Crawler")?"venom":elite?"goblin_elite":"goblin";
     }
 }

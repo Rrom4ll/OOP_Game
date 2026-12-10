@@ -68,6 +68,7 @@ public final class RewardVerification {
                 verifyFractionalExpCarryFutureOnlyAndCap();
                 verifyRestartClearsEverything();
                 verifyCombatAnimationBeforeRewardAndSwingKeyboardMouseFlow();
+                verifyRevealAllShortcut();
                 verifyRendererImmutabilityAndNoHiddenRarityLeak();
                 exportHeadlessRewardPreviews(previewDir);
             } catch (Exception e) {
@@ -186,10 +187,10 @@ public final class RewardVerification {
         assertEquals(12, RewardCatalog.getStatusDefinitions().size(), "Seven stats, skill slot and four capacity definitions");
         assertEquals(8, RewardCatalog.getDefinitions(RewardCategory.EQUIPMENT).size(),
                 "Equipment reward pool uses ONLY existing Iron Sword and Leather Armor");
-        assertEquals(6, RewardCatalog.getDefinitions(RewardCategory.SKILL).size(),
+        assertEquals(10, RewardCatalog.getDefinitions(RewardCategory.SKILL).size(),
                 "Skill reward pool mirrors approved catalog");
-        assertEquals(2, SkillCatalog.getChestExclusiveSkills().size(), "Chest-exclusive pool has two skills");
-        assertEquals(6, SkillCatalog.getAll().size(), "SkillCatalog has six definitions");
+        assertEquals(6, SkillCatalog.getChestExclusiveSkills().size(), "Chest-exclusive pool has six skills");
+        assertEquals(10, SkillCatalog.getAll().size(), "SkillCatalog has ten definitions");
         assertEquals("surge", SkillCatalog.getAll().get(0).getId(), "Only Surge in SkillCatalog");
 
         // Verify provisional rarity values across all 7 definitions
@@ -545,6 +546,24 @@ public final class RewardVerification {
     // =========================================================================
     // 7. Combat death animation before reward overlay + Keyboard & Mouse flow
     // =========================================================================
+
+    private static void verifyRevealAllShortcut() {
+        Game game = TestFixtures.surgeFixture(437L);
+        game.grantExp(10);
+        GameController ctrl = new GameController(game);
+        GamePanel panel = new GamePanel(ctrl);
+        RewardOffer offer = game.getActiveRewardOffer();
+        int turn = game.getWorldTurn();
+        assertTrue(offer != null && !offer.areAllRevealed(), "Reveal All starts with a hidden offer");
+        tapKey(panel, KeyEvent.VK_R);
+        assertTrue(ctrl.getRewardUiState().areAllFacesVisible(offer), "R reveals all card faces");
+        assertTrue(game.getActiveRewardOffer() == offer && offer.getSelectedIndex() == -1,
+                "Reveal All preserves the offer and leaves selection explicit");
+        assertEquals(turn, game.getWorldTurn(), "Reveal All is free");
+        tapKey(panel, KeyEvent.VK_2);
+        assertEquals(1, offer.getSelectedIndex(), "The player can select immediately after Reveal All");
+        ctrl.closeAudio();
+    }
 
     private static void verifyCombatAnimationBeforeRewardAndSwingKeyboardMouseFlow() {
         Game game = TestFixtures.surgeFixture(1337L);

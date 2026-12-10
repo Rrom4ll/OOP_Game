@@ -239,9 +239,9 @@ public final class FinalIntegrationVerification {
         assertEquals(8, EquipmentCatalog.getAll().size(), "EquipmentCatalog has eight approved definitions");
         assertEquals("Iron Sword", EquipmentCatalog.IRON_SWORD.getName(), "Iron Sword registered");
         assertEquals("Leather Armor", EquipmentCatalog.LEATHER_ARMOR.getName(), "Leather Armor registered");
-        assertEquals(6, SkillCatalog.getAll().size(), "SkillCatalog has six production definitions");
+        assertEquals(10, SkillCatalog.getAll().size(), "SkillCatalog has ten production definitions");
         assertEquals("surge", SkillCatalog.SURGE.getId(), "Surge registered");
-        assertEquals(2, SkillCatalog.getChestExclusiveSkills().size(), "Chest-exclusive pool has two skills");
+        assertEquals(6, SkillCatalog.getChestExclusiveSkills().size(), "Chest-exclusive pool has six skills");
         assertEquals(3, ChestType.values().length, "Exactly 3 chest types (Equipment/Status/Skill)");
         assertEquals(3, RewardCategory.values().length, "Exactly 3 reward categories (Relics deferred)");
     }
@@ -286,8 +286,8 @@ public final class FinalIntegrationVerification {
         GamePanel panel = new GamePanel(new GameController(g));
         GameController ctrl = panel.getController();
 
-        // Unbound legacy/forbidden keys: S, J, F1
-        for (int vk : new int[]{KeyEvent.VK_S, KeyEvent.VK_J, KeyEvent.VK_F1}) {
+        // Unbound legacy keys: J, F1
+        for (int vk : new int[]{KeyEvent.VK_J, KeyEvent.VK_F1}) {
             assertTrue(panel.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
                     .get(KeyStroke.getKeyStroke(vk, 0, false)) == null, "Key " + vk + " must remain unbound");
         }

@@ -66,6 +66,7 @@ public final class SwingVerification {
         SwingUtilities.invokeAndWait(() -> {
             try {
                 verifyNoEnterKeyBindingsAndSuppression();
+                verifyBackstepKeyBinding();
                 verifyGameToAnimationBridgeAndCombatBeats();
                 verifyDelayedGameOverPresentation();
                 verifyOverlaysInventoryAndJournalPersistence();
@@ -88,6 +89,23 @@ public final class SwingVerification {
     // 1. No-Enter key bindings, one-press/one-action, busy suppression, focus
     // =========================================================================
 
+    private static void verifyBackstepKeyBinding() {
+        GamePanel panel = new GamePanel(new GameController(TestFixtures.surgeFixture()));
+        Game game = panel.getGame();
+        fireKeyPress(panel, KeyEvent.VK_W);
+        fireKeyRelease(panel, KeyEvent.VK_W);
+        panel.completeAnimations();
+        int turn = game.getWorldTurn();
+        fireKeyPress(panel, KeyEvent.VK_S);
+        fireKeyRelease(panel, KeyEvent.VK_S);
+        assertEquals(21, game.getPlayer().getY(), "S steps back through the keyboard binding");
+        assertEquals(Direction.NORTH, game.getPlayer().getDirection(), "S preserves the facing");
+        assertEquals(turn + 1, game.getWorldTurn(), "S advances the world one turn");
+        assertEquals(GameAnimator.Phase.MOVE_STEP, panel.getController().getAnimator().getPhase(),
+                "S uses movement interpolation");
+        panel.completeAnimations();
+    }
+
     private static void verifyNoEnterKeyBindingsAndSuppression() {
         GamePanel panel = new GamePanel(new GameController(TestFixtures.surgeFixture()));
         GameController ctrl = panel.getController();
@@ -104,7 +122,7 @@ public final class SwingVerification {
 
         // Verify InputMap/ActionMap bindings exist for all required keys (press & release)
         int[] requiredKeys = {
-                KeyEvent.VK_W, KeyEvent.VK_A, KeyEvent.VK_D,
+                KeyEvent.VK_W, KeyEvent.VK_A, KeyEvent.VK_S, KeyEvent.VK_D,
                 KeyEvent.VK_I, KeyEvent.VK_M, KeyEvent.VK_F3,
                 KeyEvent.VK_R,
                 KeyEvent.VK_ESCAPE, KeyEvent.VK_UP, KeyEvent.VK_DOWN,

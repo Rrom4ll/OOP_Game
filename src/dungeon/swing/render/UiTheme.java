@@ -57,6 +57,7 @@ public final class UiTheme {
     public static final Color ACCENT_CYAN_DARK = new Color(14, 38, 48);
     public static final Color ACCENT_GOLD = new Color(240, 196, 78);
     public static final Color ACCENT_AMBER = new Color(224, 148, 60);
+    public static final Color THORN_WARNING = new Color(0xF3A3AE);
     public static final Color ACCENT_SILVER = new Color(168, 204, 240);
     public static final Color MANA_WHITE = new Color(248, 249, 252);
     public static final Color MANA_TRACK = new Color(30, 50, 70);

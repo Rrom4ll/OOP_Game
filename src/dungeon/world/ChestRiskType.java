@@ -9,7 +9,8 @@ package dungeon.world;
 public enum ChestRiskType {
     NONE("Standard"),
     CURSED("Cursed"),
-    ELITE_GUARDED("Elite Guarded");
+    ELITE_GUARDED("Elite Guarded"),
+    ROOTBOUND_GUARDED("Rootbound");
 
     private final String label;
 

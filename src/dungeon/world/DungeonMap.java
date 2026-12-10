@@ -6,6 +6,7 @@ import dungeon.enemy.EnemyCatalog;
 import dungeon.enemy.EnemyPathfinder;
 import dungeon.enemy.GuardBehavior;
 import dungeon.enemy.PursuerBehavior;
+import dungeon.enemy.RoleBehavior;
 import dungeon.item.Antidote;
 import dungeon.item.Armor;
 import dungeon.item.Bomb;
@@ -60,8 +61,22 @@ public class DungeonMap {
     private final int traversableCellCount;
     private Merchant merchant;
     private FusionTable fusionTable;
+    private boolean[][] groveTrunks;
+    private SporeCloud sporeCloud;
+
+    public record SporeCloud(int x, int y, int damage, int lastTurn) {}
+
+    public SporeCloud getSporeCloud() { return sporeCloud; }
+
+    public void setSporeCloud(SporeCloud cloud) { this.sporeCloud = cloud; }
+
+    public boolean isSporeCloud(int x, int y) {
+        return sporeCloud != null && EnemyPathfinder.manhattan(x, y, sporeCloud.x(), sporeCloud.y()) <= 1
+                && !isSolidForRay(x, y) && getChestAt(x, y) == null && !isStationAt(x, y);
+    }
     private WardenArena wardenArena;
     private DragonArena dragonArena;
+    private TreantArena treantArena;
     private int floorNumber = 1;
     private int itemLevel = 1;
 
@@ -111,7 +126,13 @@ public class DungeonMap {
     public WardenArena getWardenArena() { return wardenArena; }
     public DragonArena getDragonArena() { return dragonArena; }
 
-    public boolean isBossArena() { return wardenArena != null || dragonArena != null; }
+    public TreantArena getTreantArena() { return treantArena; }
+
+    public boolean isBossArena() { return wardenArena != null || dragonArena != null || treantArena != null; }
+
+    public DungeonBiome getBiome() {
+        return treantArena != null ? DungeonBiome.ROOTBOUND_GROVE : DungeonBiome.forFloor(floorNumber);
+    }
 
     void setWardenArena(FloorPlan plan, WardenArena arena) {
         floorNumber = plan.number();
@@ -127,6 +148,21 @@ public class DungeonMap {
 
     public boolean isPillar(int x, int y) {
         return wardenArena != null && wardenArena.hasPillar(x, y);
+    }
+
+    public boolean isTreantWarning(int x, int y) {
+        return treantArena != null && isStairsSealed() && !isWall(x, y) && treantArena.isWarningTile(x, y);
+    }
+
+    public boolean isGroveTrunk(int x, int y) {
+        return groveTrunks != null && inBounds(x, y) && groveTrunks[y][x];
+    }
+
+    public boolean isThornWarning(int x, int y) {
+        for (Enemy enemy : enemies) {
+            if (enemy.hasThornAim() && enemy.getAimedX() == x && enemy.getAimedY() == y) return true;
+        }
+        return false;
     }
 
     public boolean isChargeWarning(int x, int y) {
@@ -156,7 +192,10 @@ public class DungeonMap {
         return dragonArena == null ? null : getEnemyById(DragonArena.BOSS_ID);
     }
 
-    public Enemy getBoss() { return dragonArena == null ? getWarden() : getDragon(); }
+    public Enemy getBoss() {
+        if (treantArena != null) return getEnemyById(TreantArena.BOSS_ID);
+        return dragonArena == null ? getWarden() : getDragon();
+    }
 
     /** Apply the retained lock prefix to a fresh, validated four-zone layout. */
     DungeonMap forRunFloor(FloorPlan plan, java.util.Map<RewardRarity, Integer> lootWeights) {
@@ -188,6 +227,8 @@ public class DungeonMap {
         List<Door> keptDoors = new ArrayList<>();
         for (Door d : doors) if (retained.contains(d.getRequiredKeyType()))
             keptDoors.add(new Door(d.getX(), d.getY(), d.getName(), d.getSymbol(), d.getRequiredKeyType()));
+        boolean grove = DungeonBiome.forFloor(plan.number()) == DungeonBiome.ROOTBOUND_GROVE;
+        Chest rootbound = grove ? GroveTerrain.chooseRootboundChest(this) : null;
         List<Enemy> scaledEnemies = new ArrayList<>();
         java.util.Random contentRng = new java.util.Random(ProceduralDungeonGenerator.mix64(seed ^ 0x126B31A2B5L));
         for (Enemy e : enemies) {
@@ -195,16 +236,35 @@ public class DungeonMap {
             boolean keepGuard = e.isGuard() && retained.contains(guardKey);
             EnemyArchetype archetype = EnemyCatalog.roll(plan.number(), contentRng);
             boolean preserve = e.isElite() || keepGuard;
-            scaledEnemies.add(new Enemy(e.getId(), e.getHomeX(), e.getHomeY(), preserve ? e.getName() : archetype.name(),
+            if (rootbound != null && e.getId().equals(rootbound.getGuardingEnemyId())) {
+                scaledEnemies.add(new Enemy(e.getId(), e.getHomeX(), e.getHomeY(), "Elder Thornspitter",
+                        plan.scaleHp(15), plan.scaleAttack(5), plan.scaleExp(12), e.getWpReward(), RoleBehavior.THORNSPITTER, true));
+                continue;
+            }
+            boolean groveGuardian = preserve && grove;
+            String name = groveGuardian ? (e.isElite() ? "Elder Bark Sentinel" : "Bark Gatekeeper")
+                    : preserve ? e.getName() : archetype.name();
+            scaledEnemies.add(new Enemy(e.getId(), e.getHomeX(), e.getHomeY(), name,
                     plan.scaleHp(preserve ? e.getMaxHp() : archetype.hp()), plan.scaleAttack(preserve ? e.getAttack() : archetype.attack()),
                     plan.scaleExp(preserve ? e.getExpReward() : archetype.exp()), e.getWpReward(),
-                    keepGuard ? GuardBehavior.INSTANCE : e.isElite() ? PursuerBehavior.INSTANCE : archetype.behavior(), e.isElite()));
+                    keepGuard ? GuardBehavior.INSTANCE : groveGuardian ? EnemyCatalog.BARK_SENTINEL.behavior()
+                            : e.isElite() ? PursuerBehavior.INSTANCE : archetype.behavior(), e.isElite()));
         }
         List<Chest> freshChests = new ArrayList<>();
-        for (Chest c : chests) freshChests.add(c.copyUnopened());
+        for (Chest c : chests) freshChests.add(c == rootbound ? c.asRootboundSkillChest() : c.copyUnopened());
+        boolean[][] trunks = grove ? GroveTerrain.plantTrunks(this) : null;
+        boolean[][] layoutWalls = walls;
+        if (trunks != null) {
+            layoutWalls = new boolean[height][];
+            for (int y = 0; y < height; y++) {
+                layoutWalls[y] = walls[y].clone();
+                for (int x = 0; x < width; x++) layoutWalls[y][x] |= trunks[y][x];
+            }
+        }
         DungeonMap result = new DungeonMap(width, height, startX, startY, startDirection, stairsX, stairsY,
                 seed, sizePreset, sizeLabel, fixedFixture, fallbackUsed, generationAttempts, criticalPathLength,
-                walls, zoneNames, items, keptDoors, scaledEnemies, freshChests);
+                layoutWalls, zoneNames, items, keptDoors, scaledEnemies, freshChests);
+        result.groveTrunks = trunks;
         result.floorNumber = plan.number();
         result.itemLevel = plan.itemLevel();
         return result;
@@ -242,6 +302,10 @@ public class DungeonMap {
     }
 
     static DungeonMap createBossArena(long seed, String title, Enemy boss) {
+        return createBossArena(seed, title, boss, null, null);
+    }
+
+    static DungeonMap createBossArena(long seed, String title, Enemy boss, FloorPlan plan, TreantArena treant) {
         int width = 17;
         int height = 13;
         boolean[][] walls = new boolean[height][width];
@@ -252,8 +316,22 @@ public class DungeonMap {
                 zones[y][x] = title;
             }
         }
-        return createGenerated(width, height, 8, 9, Direction.NORTH, 8, 1, seed, null, title,
+        boolean[][] trunks = treant != null ? new boolean[height][width] : null;
+        if (trunks != null) {
+            for (int y : new int[]{5, 8}) for (int x : new int[]{5, 11}) {
+                walls[y][x] = true;
+                trunks[y][x] = true;
+            }
+        }
+        DungeonMap arena = createGenerated(width, height, 8, 9, Direction.NORTH, 8, 1, seed, null, title,
                 false, false, 1, 8, walls, zones, null, List.of(), List.of(boss), List.of());
+        if (treant != null) {
+            arena.floorNumber = plan.number();
+            arena.itemLevel = plan.itemLevel();
+            arena.groveTrunks = trunks;
+            arena.treantArena = treant;
+        }
+        return arena;
     }
 
     static DungeonMap createGenerated(
@@ -422,8 +500,10 @@ public class DungeonMap {
     private DungeonMap preserveDepth(DungeonMap copy) {
         copy.floorNumber = floorNumber;
         copy.itemLevel = itemLevel;
+        copy.groveTrunks = groveTrunks;
         if (wardenArena != null) copy.wardenArena = new WardenArena();
         if (dragonArena != null) copy.dragonArena = new DragonArena();
+        if (treantArena != null) copy.treantArena = new TreantArena();
         if (merchant != null) copy.merchant = merchant.copyFresh();
         copy.fusionTable = fusionTable;
         return copy;
@@ -792,16 +872,27 @@ public class DungeonMap {
     }
 
     public String getZoneName(int x, int y) {
-        if (!inBounds(x, y)) {
-            return "THE SUNKEN WARD";
+        String zone = inBounds(x, y) ? zoneNames[y][x] : "THE SUNKEN WARD";
+        if (getBiome() != DungeonBiome.ROOTBOUND_GROVE) return zone;
+        if (zone.contains("ELITE ALCOVE")) {
+            for (Chest chest : chests) if (chest.isRootboundGuarded() && zone.equals(zoneNames[chest.getY()][chest.getX()])) {
+                return "ROOTBOUND ALCOVE";
+            }
         }
-        return zoneNames[y][x];
+        return switch (zone) {
+            case "ENTRY WARD" -> "ROOTBOUND GROVE";
+            case "COPPER WING" -> "THORN THICKET";
+            case "SILVER WARD" -> "ANCIENT CANOPY";
+            case "DESCENT CHAMBER" -> "HOLLOW ROOTS";
+            default -> zone;
+        };
     }
 
     public String describeAhead(int x, int y) {
+        if (isGroveTrunk(x, y)) return "Tree trunk";
         if (isPillar(x, y)) return "Stone pillar - blocks one Warden charge";
         if (isWall(x, y)) {
-            return "Stone wall";
+            return getBiome() == DungeonBiome.ROOTBOUND_GROVE ? "Tangled roots" : "Stone wall";
         }
         Enemy enemy = getLivingEnemyAt(x, y);
         if (enemy != null) {

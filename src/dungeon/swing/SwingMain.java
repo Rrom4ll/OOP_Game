@@ -3,6 +3,7 @@ package dungeon.swing;
 import dungeon.game.Game;
 import dungeon.review.ReviewScenarios;
 import dungeon.swing.menu.MainMenuPanel;
+import dungeon.swing.menu.ClassSelectionPanel;
 import dungeon.swing.menu.SettingsDialog;
 import dungeon.world.DungeonGenerationConfig;
 import dungeon.world.DungeonSizePreset;
@@ -63,7 +64,7 @@ public final class SwingMain {
         JFrame frame = new JFrame("The Sunken Ward");
         frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         MainMenuPanel menu = new MainMenuPanel(
-                () -> showFromMenu(frame, new GameWindow(createGameFromArgs(new String[0]))),
+                () -> showClassSelection(frame),
                 () -> SettingsDialog.show(frame),
                 frame::dispose);
         frame.setContentPane(menu);
@@ -72,6 +73,25 @@ public final class SwingMain {
         frame.setLocationRelativeTo(null);
         frame.setVisible(true);
         menu.focusNewRun();
+    }
+
+    private static void showClassSelection(JFrame frame) {
+        MainMenuPanel menu = (MainMenuPanel) frame.getContentPane();
+        ClassSelectionPanel selection = new ClassSelectionPanel(
+                adventurer -> {
+                    frame.setContentPane(menu);
+                    showFromMenu(frame, new GameWindow(Game.createClassRun(adventurer)));
+                },
+                () -> {
+                    frame.setContentPane(menu);
+                    frame.revalidate();
+                    frame.repaint();
+                    menu.focusNewRun();
+                });
+        frame.setContentPane(selection);
+        frame.revalidate();
+        frame.repaint();
+        selection.requestFocusInWindow();
     }
 
     private static void showFromMenu(JFrame menu, JFrame child) {

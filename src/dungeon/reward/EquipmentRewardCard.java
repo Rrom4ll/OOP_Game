@@ -72,10 +72,11 @@ public final class EquipmentRewardCard extends RewardCard {
             );
         } else {
             Armor eq = player.getEquippedArmor();
-            int curGear = eq != null ? eq.getDefenseBonus() : 0;
+            int curGear = player.getArmorDefenseBonus();
             int curTotal = player.getDefense();
-            int projectedTotal = player.getBaseDefense() + power;
-            int diff = power - curGear;
+            int effectiveDefense = player.effectiveArmorDefense(power);
+            int projectedTotal = player.getBaseDefense() + effectiveDefense;
+            int diff = effectiveDefense - curGear;
             String diffText = (diff >= 0 ? "+" : "") + diff + " DEF";
             String label = eq != null
                     ? "Equip vs +" + curGear + " (" + diffText + ")"

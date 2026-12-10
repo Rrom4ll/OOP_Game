@@ -10,6 +10,7 @@ import dungeon.item.Weapon;
 import dungeon.world.Chest;
 import dungeon.world.ChestType;
 import dungeon.world.Door;
+import dungeon.world.DungeonBiome;
 import dungeon.world.DungeonMap;
 
 import java.awt.AlphaComposite;
@@ -88,6 +89,7 @@ public final class SceneRenderer {
     private int cachedDoorMask = -1;
     private int cachedSceneRevision = -1;
     private int cachedMapId = 0;
+    private DungeonMap.SporeCloud cachedSporeCloud;
 
     // Reusable primitive working buffers for zero-GC rebuilds
     private char[] rowChars = new char[0];
@@ -135,7 +137,7 @@ public final class SceneRenderer {
 
             DungeonMap map = game.getMap();
             int doorMask = computeDoorMask(map);
-            int sceneRevision = 0;
+            int sceneRevision = map.getBiome() == DungeonBiome.ROOTBOUND_GROVE ? game.getWorldTurn() : 0;
             if (map.getDragonArena() != null) sceneRevision = map.getDragonArena().getSceneRevision();
             if (map.getWardenArena() != null) sceneRevision = map.getWardenArena().getSceneRevision();
             int mapId = System.identityHashCode(map);
@@ -153,6 +155,7 @@ public final class SceneRenderer {
                     || qBob != cachedWalkBob
                     || doorMask != cachedDoorMask
                     || sceneRevision != cachedSceneRevision
+                    || !java.util.Objects.equals(cachedSporeCloud, map.getSporeCloud())
                     || mapId != cachedMapId;
 
             if (staticDirty) {
@@ -164,6 +167,7 @@ public final class SceneRenderer {
                 cachedDoorMask = doorMask;
                 cachedSceneRevision = sceneRevision;
                 cachedMapId = mapId;
+                cachedSporeCloud = map.getSporeCloud();
             }
 
             // 1. Blit cached static dungeon walls, doors, ceiling, and floor
@@ -318,6 +322,24 @@ public final class SceneRenderer {
         boolean[] colPillar = new boolean[cols];
         boolean[] colCornerEdge = new boolean[cols];
 
+        boolean grove = map.getBiome() == DungeonBiome.ROOTBOUND_GROVE;
+        boolean[][] thornMarks = grove ? new boolean[map.getHeight()][map.getWidth()] : null;
+        if (thornMarks != null) {
+            for (Enemy enemy : map.getEnemies()) {
+                if (enemy.hasThornAim() && map.inBounds(enemy.getAimedX(), enemy.getAimedY())) {
+                    thornMarks[enemy.getAimedY()][enemy.getAimedX()] = true;
+                }
+            }
+        }
+        boolean[][] roots = map.getTreantArena() != null ? new boolean[map.getHeight()][map.getWidth()] : null;
+        boolean[][] spores = map.getSporeCloud() != null ? new boolean[map.getHeight()][map.getWidth()] : null;
+        if (roots != null || spores != null) {
+            for (int y = 0; y < map.getHeight(); y++) for (int x = 0; x < map.getWidth(); x++) {
+                if (roots != null) roots[y][x] = map.isTreantWarning(x, y);
+                if (spores != null) spores[y][x] = map.isSporeCloud(x, y);
+            }
+        }
+        boolean[] colTrunk = new boolean[cols];
         torchFlameCells.clear();
 
         for (int c = 0; c < cols; c++) {
@@ -385,7 +407,8 @@ public final class SceneRenderer {
             } else {
                 colDoorType[c] = 0;
                 colPillar[c] = map.isPillar(mx, my);
-                boolean sconce = !colPillar[c] && hasWallSconce(mx, my, side);
+                colTrunk[c] = grove && map.isGroveTrunk(mx, my);
+                boolean sconce = !grove && !colPillar[c] && hasWallSconce(mx, my, side);
                 colHasSconce[c] = sconce;
             }
         }
@@ -454,6 +477,10 @@ public final class SceneRenderer {
                                 rowColors[c] = d < 4 ? 0xB5A38C : 0x796D61;
                             } else if (doorType != 0) {
                                 sampleDoor(c, colU[c], v, colDu[c], dv, d, doorType);
+                            } else if (colTrunk[c]) {
+                                sampleTrunk(c, colU[c], v, d, colSide[c]);
+                            } else if (grove) {
+                                sampleRoots(c, colU[c], v, d, colMapX[c], colMapY[c], colSide[c]);
                             } else {
                                 sampleWall(c, r, colU[c], v, colDu[c], dv, d, colSide[c],
                                         colMapX[c], colMapY[c], colHasSconce[c], colCornerEdge[c]);
@@ -466,7 +493,18 @@ public final class SceneRenderer {
                         } else {
                             double fx = camX + colRayX[c] * floorDist;
                             double fy = camY + colRayY[c] * floorDist;
-                            int background = sampleFloor(c, map, fx, fy, floorDist);
+                            int tx = (int) Math.floor(fx), ty = (int) Math.floor(fy);
+                            boolean inside = map.inBounds(tx, ty);
+                            int background;
+                            if (inside && roots != null && roots[ty][tx]) {
+                                background = sampleRootThreat(c, fx, fy, floorDist);
+                            } else if (inside && spores != null && spores[ty][tx] && !map.isDragonWarning(tx, ty) && !map.isLava(tx, ty)) {
+                                background = sampleSporeCloud(c, fx, fy, floorDist);
+                            } else if (grove) {
+                                background = sampleForestFloor(c, fx, fy, floorDist, inside && thornMarks[ty][tx]);
+                            } else {
+                                background = sampleFloor(c, map, fx, fy, floorDist);
+                            }
                             if (background != ScenePalette.BG_RGB) {
                                 sg.setColor(cachedColor(background));
                                 sg.fillRect(originX + c * cellW, originY + r * cellH, cellW, cellH);
@@ -479,7 +517,8 @@ public final class SceneRenderer {
                         } else {
                             double cx = camX + colRayX[c] * ceilDist;
                             double cy = camY + colRayY[c] * ceilDist;
-                            sampleCeiling(c, cx, cy, ceilDist);
+                            if (grove) sampleCanopy(c, cx, cy, ceilDist);
+                            else sampleCeiling(c, cx, cy, ceilDist);
                         }
                     }
                 }
@@ -490,6 +529,76 @@ public final class SceneRenderer {
         } finally {
             sg.dispose();
         }
+    }
+
+    private void sampleTrunk(int column, double u, double v, double distance, int side) {
+        int depth = ScenePalette.depthIndex(distance, WALL_MAX_DIST);
+        double grain = frac(u * 15 + Math.sin(v * 15 + side) * 0.22);
+        boolean rim = u < 0.10 || u > 0.90;
+        rowChars[column] = rim ? '|' : grain < 0.28 ? '/' : grain < 0.56 ? '|' : ':';
+        rowColors[column] = rim || grain < 0.28 ? ScenePalette.GROVE_BARK_LIGHT[depth] : ScenePalette.GROVE_BARK[depth];
+    }
+
+    private void sampleRoots(int column, double u, double v, double distance, int x, int y, int side) {
+        int seed = mixHash(x, y, side);
+        int depth = ScenePalette.depthIndex(distance, WALL_MAX_DIST);
+        double skew = (Math.floorMod(seed, 11) - 5) * 0.018;
+        double bend = u - 0.5 + skew * (2 * v - 1) + 0.04 * Math.sin(v * 7 + (seed & 3));
+        double trunkWidth = 0.19 + 0.15 * v * v + (seed & 3) * 0.029;
+        double branch = Math.abs(Math.abs(bend) - (0.12 + (0.67 - v) * 0.48));
+        boolean wood = Math.abs(bend) < trunkWidth || (v > 0.12 && v < 0.66 && branch < 0.035);
+        if (wood) {
+            double groove = frac((bend + 0.5) * 13 + 0.14 * Math.sin(v * 22 + (seed & 7)));
+            double knotX = (bend + skew) * 13;
+            double knotY = (v - 0.46 - skew) * 15;
+            double knot = knotX * knotX + knotY * knotY;
+            rowChars[column] = knot > 0.52 && knot < 1.25 ? 'o' : groove < 0.21 ? '|' : groove < 0.46 ? ':' : '/';
+            rowColors[column] = (groove < 0.23 || branch < 0.018)
+                    ? ScenePalette.GROVE_BARK_LIGHT[depth] : ScenePalette.GROVE_BARK[depth];
+            return;
+        }
+        int leaf = Math.floorMod(mixHash(x * 19 + (int) (u * 19), y * 23 + (int) (v * 23), seed), 12);
+        rowChars[column] = leaf < 2 ? '*' : leaf < 5 ? ')' : leaf < 8 ? '.' : ' ';
+        rowColors[column] = leaf < 2 ? ScenePalette.GROVE_LEAF_LIGHT[depth] : ScenePalette.GROVE_LEAF[depth];
+    }
+
+    private int sampleRootThreat(int column, double x, double y, double distance) {
+        double u = frac(x), v = frac(y);
+        rowChars[column] = u < 0.09 || v < 0.09 || u > 0.91 || v > 0.91 ? '+' : frac((x - y) * 5) < 0.25 ? '/' : '.';
+        rowColors[column] = ScenePalette.lerpRgb(0xF4AE68, 0x895341, Math.min(1, distance / FLOOR_MAX_DIST));
+        return 0x362014;
+    }
+
+    private int sampleSporeCloud(int column, double x, double y, double distance) {
+        int grain = Math.floorMod(mixHash((int) (x * 13), (int) (y * 13), 29), 11);
+        rowChars[column] = grain < 3 ? '*' : grain < 6 ? ':' : '.';
+        rowColors[column] = ScenePalette.lerpRgb(0x9AE18E, 0x426749, Math.min(1, distance / FLOOR_MAX_DIST));
+        return 0x132F25;
+    }
+
+    private int sampleForestFloor(int column, double x, double y, double distance, boolean thornMark) {
+        int depth = ScenePalette.depthIndex(distance, FLOOR_MAX_DIST);
+        if (thornMark) {
+            double localX = frac(x), localY = frac(y);
+            boolean edge = localX < 0.08 || localX > 0.92 || localY < 0.08 || localY > 0.92;
+            rowChars[column] = edge ? '+' : frac((x + y) * 4) < 0.23 ? '^' : '.';
+            rowColors[column] = ScenePalette.lerpRgb(0xF3A3AE, 0x674450, depth / (double) (ScenePalette.DEPTH_LEVELS - 1));
+            return 0x2B151C;
+        }
+        int scatter = Math.floorMod(mixHash((int) (x * 13), (int) (y * 13), 71), 31);
+        double root = frac((x - y) * 0.74 + 0.32 * Math.sin(y * 2.1) + 0.18 * Math.sin(x * 4.2));
+        rowChars[column] = root < 0.085 ? '/' : scatter == 0 ? '^' : scatter < 9 ? '.' : ' ';
+        rowColors[column] = root < 0.085 ? ScenePalette.GROVE_BARK[depth] : ScenePalette.GROVE_LEAF[depth];
+        return ScenePalette.GROVE_GROUND[depth];
+    }
+
+    private void sampleCanopy(int column, double x, double y, double distance) {
+        int depth = ScenePalette.depthIndex(distance, CEIL_MAX_DIST);
+        double branch = frac((x + y) * 0.57 + Math.sin(y * 1.8) * 0.36);
+        int leaf = Math.floorMod(mixHash((int) (x * 10), (int) (y * 10), 127), 17);
+        rowChars[column] = branch < 0.055 ? '\\' : leaf < 3 ? '*' : leaf < 7 ? ',' : ' ';
+        rowColors[column] = branch < 0.055 ? ScenePalette.GROVE_BARK[depth]
+                : leaf == 0 ? ScenePalette.GROVE_LEAF_LIGHT[depth] : ScenePalette.GROVE_LEAF[depth];
     }
 
     /**
@@ -984,8 +1093,10 @@ public final class SceneRenderer {
                     camX, camY, camDx, camDy, projCols, p.timeSeconds);
         }
 
-        // 6. Stairs down to Floor 2
-        if (map.inBounds(map.getStairsX(), map.getStairsY())) {
+        // The tall stair sprite would obscure a boss sharing the exit tile.
+        Enemy boss = map.getBoss();
+        boolean bossOnStairs = boss != null && boss.isAlive() && map.isStairs(boss.getX(), boss.getY());
+        if (!bossOnStairs && map.inBounds(map.getStairsX(), map.getStairsY())) {
             addScenerySprite(map.getStairsX(), map.getStairsY(), AsciiArt.STAIRS, "stairs",
                     camX, camY, camDx, camDy, projCols, p.timeSeconds);
         }
@@ -1158,7 +1269,8 @@ public final class SceneRenderer {
             ws.sprite = AsciiArt.CHEST_CLOSED;
             ws.variant = chest.isCursed()
                     ? "chest_cursed_closed"
-                    : (chest.isEliteGuarded() ? "chest_elite_closed" : "chest_closed");
+                    : chest.isRootboundGuarded() ? "chest_rootbound_closed"
+                    : chest.isEliteGuarded() ? "chest_elite_closed" : "chest_closed";
             ws.heightFraction = 0.42;
             ws.shimmer = 0.25 + 0.20 * Math.sin(timeSeconds * 2.0 + chest.getX() * 1.3 + chest.getY() * 0.9);
         } else {

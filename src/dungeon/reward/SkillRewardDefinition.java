@@ -2,6 +2,7 @@ package dungeon.reward;
 
 import dungeon.game.Player;
 import dungeon.skill.Skill;
+import dungeon.skill.TacticalSkill;
 
 /**
  * Reward catalog adapter wrapping an immutable {@link Skill} for Skill Chests.
@@ -39,7 +40,8 @@ public final class SkillRewardDefinition implements RewardDefinition {
 
     @Override
     public boolean isEligible(Player player, RewardConfig config) {
-        return player != null && player.isAlive();
+        return player != null && player.isAlive()
+                && (!(skill instanceof TacticalSkill tactical) || player.getFloorNumber() >= tactical.getChestFloor());
     }
 
     @Override

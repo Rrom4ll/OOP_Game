@@ -97,9 +97,9 @@ public final class ChestVerification {
         assertEquals(EquipmentSlot.WEAPON, EquipmentCatalog.IRON_SWORD.getSlot(), "Iron Sword is WEAPON");
         assertEquals(EquipmentSlot.ARMOR, EquipmentCatalog.LEATHER_ARMOR.getSlot(), "Leather Armor is ARMOR");
         assertEquals(8, RewardCatalog.getEquipmentDefinitions().size(), "RewardCatalog equipment pool mirrors EquipmentCatalog");
-        assertEquals(6, RewardCatalog.getDefinitions(RewardCategory.SKILL).size(), "Skill reward pool mirrors approved catalog");
-        assertEquals(2, SkillCatalog.getChestExclusiveSkills().size(), "Chest-exclusive pool has two skills");
-        assertEquals(6, SkillCatalog.getAll().size(), "SkillCatalog has six definitions");
+        assertEquals(10, RewardCatalog.getDefinitions(RewardCategory.SKILL).size(), "Skill reward pool mirrors approved catalog");
+        assertEquals(6, SkillCatalog.getChestExclusiveSkills().size(), "Chest-exclusive pool has six skills");
+        assertEquals(10, SkillCatalog.getAll().size(), "SkillCatalog has ten definitions");
 
         // Provisional power scaling per rarity
         assertEquals(5, EquipmentCatalog.IRON_SWORD.getPowerForRarity(RewardRarity.NORMAL), "Normal Iron Sword ATK +5");

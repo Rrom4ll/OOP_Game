@@ -6,5 +6,6 @@ package dungeon.skill;
  */
 public enum SkillPoolType {
     REGULAR,
-    CHEST_EXCLUSIVE
+    CHEST_EXCLUSIVE,
+    CLASS_ONLY
 }

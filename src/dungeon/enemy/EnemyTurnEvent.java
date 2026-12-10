@@ -51,6 +51,9 @@ public record EnemyTurnEvent(
         WARDEN_PILLAR,
         DRAGON_WARN,
         DRAGON_RETREAT,
-        DRAGON_BREATH
+        DRAGON_BREATH,
+        TREANT_WARN,
+        TREANT_SWEEP,
+        TREANT_SLAM
     }
 }

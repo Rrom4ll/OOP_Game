@@ -28,11 +28,13 @@ import java.util.Set;
 
 public class Player {
     private static final int START_LEVEL = 1;
-    private static final int START_MAX_HP = 20;
-    private static final int BASE_ATTACK_AT_LEVEL_1 = 2;
 
     private final RewardConfig rewardConfig;
     private final SkillRegistry skillRegistry;
+    private final AdventurerClass adventurerClass;
+    private final java.util.EnumMap<Mastery, Integer> masteryRanks = new java.util.EnumMap<>(Mastery.class);
+    private int masteryChoices;
+    private boolean braceCounterReady;
     private final Random regularSkillOfferRng;
     private int x;
     private int y;
@@ -44,8 +46,8 @@ public class Player {
     private int expBonusPercent;
     private int expFractionHundredths;
     private int lastEffectiveExpGained;
-    private int mana = 10;
-    private int maxMana = 10;
+    private int mana;
+    private int maxMana;
     private int wishdomPoints;
     private int bonusBaseAttack;
     private int bonusBaseDefense;
@@ -96,7 +98,20 @@ public class Player {
     }
 
     public int receiveStrike(int attack) {
-        int damage = Math.max(1, attack - getDefense() - bracePower);
+        return receiveStrikeWithDefense(attack, getDefense());
+    }
+
+    public int receiveHeavyStrike(int attack) {
+        int defense = getDefense();
+        return receiveStrikeWithDefense(attack, defense - defense / 4);
+    }
+
+    private int receiveStrikeWithDefense(int attack, int defense) {
+        int unbracedDamage = Math.max(1, attack - defense);
+        int damage = Math.max(1, unbracedDamage - bracePower);
+        if (adventurerClass == AdventurerClass.VANGUARD && damage < unbracedDamage) {
+            braceCounterReady = true;
+        }
         bracePower = 0;
         return takeDamage(damage);
     }
@@ -160,6 +175,12 @@ public class Player {
 
     public Player(int startX, int startY, Direction startDirection, RewardConfig rewardConfig,
                   SkillRegistry skillRegistry, Random regularSkillOfferRng) {
+        this(startX, startY, startDirection, rewardConfig, skillRegistry, regularSkillOfferRng, AdventurerClass.WANDERER);
+    }
+
+    public Player(int startX, int startY, Direction startDirection, RewardConfig rewardConfig,
+                  SkillRegistry skillRegistry, Random regularSkillOfferRng, AdventurerClass adventurerClass) {
+        this.adventurerClass = java.util.Objects.requireNonNull(adventurerClass);
         this.rewardConfig = rewardConfig != null ? rewardConfig : RewardConfig.DEFAULT;
         this.skillRegistry = skillRegistry != null ? skillRegistry : SkillCatalog.DEFAULT_REGISTRY;
         this.regularSkillOfferRng = regularSkillOfferRng != null ? regularSkillOfferRng : new Random(0L);
@@ -167,8 +188,10 @@ public class Player {
         this.y = startY;
         this.direction = startDirection;
         this.level = START_LEVEL;
-        this.maxHp = START_MAX_HP;
-        this.hp = START_MAX_HP;
+        this.maxHp = adventurerClass.hp();
+        this.hp = maxHp;
+        this.maxMana = adventurerClass.mana();
+        this.mana = maxMana;
         this.exp = 0;
         this.expBonusPercent = 0;
         this.expFractionHundredths = 0;
@@ -178,6 +201,51 @@ public class Player {
         this.equippedWeapon = null;
         this.equippedArmor = null;
         this.inventory = new ArrayList<>();
+        if (adventurerClass.weapon() != null) {
+            Weapon weapon = (Weapon) adventurerClass.weapon().createItem(RewardRarity.NORMAL);
+            addItem(weapon);
+            equipWeapon(weapon);
+        }
+        if (adventurerClass.armor() != null) {
+            Armor armor = (Armor) adventurerClass.armor().createItem(RewardRarity.NORMAL);
+            addItem(armor);
+            equipArmor(armor);
+        }
+        Item spare = adventurerClass.createSpare();
+        if (spare != null) addItem(spare);
+        Skill starterSkill = adventurerClass.starterSkill();
+        if (starterSkill != null) {
+            learnedSkills.put(starterSkill.getId(),
+                    new SkillProgress(starterSkill, starterSkill.getAttackBonus() * 2, RewardRarity.NORMAL, false));
+            skillLoadout.equip(starterSkill.getId(), -1);
+        }
+    }
+
+    public AdventurerClass getAdventurerClass() {
+        return adventurerClass;
+    }
+
+    public int getMasteryRank(Mastery mastery) {
+        return masteryRanks.getOrDefault(mastery, 0);
+    }
+
+    public void addMasteryRank(Mastery mastery, int milestone) {
+        if (!adventurerClass.masteries().contains(mastery) || !adventurerClass.offersMasteryAt(milestone)
+                || milestone > level || milestone != (masteryChoices + 1) * 3) {
+            throw new IllegalArgumentException("Mastery choice is not available.");
+        }
+        masteryRanks.merge(mastery, 1, Integer::sum);
+        masteryChoices++;
+    }
+
+    int consumeBraceCounterBonus() {
+        if (!braceCounterReady) return 0;
+        braceCounterReady = false;
+        return 2 + 2 * getMasteryRank(Mastery.RIPOSTE);
+    }
+
+    int getBasicAttackManaRecovery() {
+        return adventurerClass == AdventurerClass.ARCANIST ? 0 : 2;
     }
 
     public int getX() {
@@ -262,7 +330,7 @@ public class Player {
 
     /** Base ATK including level growth (0 by provisional Phase 1 default) and permanent-for-run boosts, excluding equipped weapon. */
     public int getBaseAttack() {
-        return BASE_ATTACK_AT_LEVEL_1 + (level - 1) * rewardConfig.getAutoLevelAtkBonus() + bonusBaseAttack;
+        return adventurerClass.attack() + (level - 1) * rewardConfig.getAutoLevelAtkBonus() + bonusBaseAttack;
     }
 
     /** Permanent-for-run base ATK boosts granted by status rewards (separate from equipped weapon). */
@@ -289,7 +357,11 @@ public class Player {
     }
 
     public int getArmorDefenseBonus() {
-        return equippedArmor != null ? equippedArmor.getDefenseBonus() : 0;
+        return equippedArmor != null ? effectiveArmorDefense(equippedArmor.getDefenseBonus()) : 0;
+    }
+
+    public int effectiveArmorDefense(int equipmentDefense) {
+        return adventurerClass == AdventurerClass.DUELIST ? equipmentDefense / 2 : equipmentDefense;
     }
 
     public int getDefense() {
@@ -376,7 +448,9 @@ public class Player {
     }
 
     public Skill findSkillById(String id) {
-        return skillRegistry.findById(id);
+        if (id == null) return null;
+        Skill starter = adventurerClass.starterSkill();
+        return starter != null && starter.getId().equalsIgnoreCase(id.trim()) ? starter : skillRegistry.findById(id);
     }
 
     /**
@@ -451,18 +525,27 @@ public class Player {
             return 0;
         }
         SkillProgress progress = learnedSkills.get(skill.getId());
-        return progress != null ? progress.getResolvedCombatPower() : skill.getAttackBonus();
+        int power = progress != null ? progress.getResolvedCombatPower() : skill.getAttackBonus();
+        return power + masteryPowerBonus(skill);
+    }
+
+    private int masteryPowerBonus(Skill skill) {
+        if (skill instanceof TacticalSkill tactical) {
+            if (tactical.getEffect() == TacticalSkill.Effect.BRACE) return getMasteryRank(Mastery.BULWARK);
+            if (tactical.dealsDamage()) return getMasteryRank(Mastery.OVERCHARGE);
+        }
+        return 0;
     }
 
     public String getSkillPowerDisplay(Skill skill) {
-        return SkillProgress.formatHalves(getSkillPowerHalves(skill));
+        return SkillProgress.formatHalves(getSkillPowerHalves(skill) + 2 * masteryPowerBonus(skill));
     }
 
     public String getSkillDescription(Skill skill) {
         if (skill == null) {
             return "";
         }
-        return skill.formatDescriptionForPowerHalves(getSkillPowerHalves(skill));
+        return skill.formatDescriptionForPowerHalves(getSkillPowerHalves(skill) + 2 * masteryPowerBonus(skill));
     }
 
     public boolean hasViewedSkill(Skill skill) {
@@ -470,7 +553,7 @@ public class Player {
     }
 
     public void markSkillViewed(Skill skill) {
-        if (isAlive() && skill != null && skillRegistry.findById(skill.getId()) == skill
+        if (isAlive() && skill != null && findSkillById(skill.getId()) == skill
                 && canSeeSkill(skill)) {
             viewedSkillIds.add(skill.getId());
         }
@@ -537,7 +620,10 @@ public class Player {
     public int getSkillManaCost(Skill skill) {
         int adjustment = equippedArmor != null ? equippedArmor.getManaCostModifier() : 0;
         if (equippedWeapon != null && equippedWeapon.getTrait() == WeaponTrait.FOCUS) adjustment -= 2;
-        return Math.max(1, skill.getManaCost() + adjustment);
+        boolean damaging = skill instanceof TacticalSkill tactical && tactical.dealsDamage();
+        if (damaging) adjustment -= getMasteryRank(Mastery.CHANNELING);
+        int cost = Math.max(1, skill.getManaCost() + adjustment);
+        return damaging && adventurerClass == AdventurerClass.VANGUARD ? cost + 2 : cost;
     }
 
     private void rollRegularSkillOffersForCurrentLevel(int count) {

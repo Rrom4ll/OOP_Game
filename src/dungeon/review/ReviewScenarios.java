@@ -35,6 +35,8 @@ import dungeon.world.CurseSpec;
 import dungeon.world.Direction;
 import dungeon.world.Door;
 import dungeon.world.DungeonGenerationConfig;
+import dungeon.world.DungeonBiome;
+import dungeon.world.TreantArena;
 import dungeon.world.DungeonMap;
 import dungeon.world.DungeonSizePreset;
 import dungeon.world.ProceduralDungeonGenerator;
@@ -101,6 +103,8 @@ public final class ReviewScenarios {
     public static final String MERCHANT_STALL = "merchant-stall";
     public static final String WARDEN_ARENA = "warden-arena";
     public static final String DRAGON_ARENA = "dragon-arena";
+    public static final String ROOTBOUND_GROVE = "rootbound-grove";
+    public static final String TREANT_ARENA = "treant-arena";
     public static final String TACTICAL_LOADOUT = "tactical-loadout";
     private static final SkillRegistry SURGE_REVIEW = new SkillRegistry(List.of(SkillCatalog.SURGE), List.of());
 
@@ -155,7 +159,7 @@ public final class ReviewScenarios {
                     3003L
             ),
             new ScenarioDescriptor(TACTICAL_LOADOUT, "New Skills, Gear & Enemy Roles",
-                    "Combat sandbox: six learned skills, four slots, all gear, Archer/Brute/Crawler/Mage. Select a learned skill in E and press 1-4 to assign its hotkey.", 7201L),
+                    "Combat sandbox: ten learned skills, four slots, all gear, Archer/Brute/Crawler/Mage. Select a learned skill in E and press 1-4 to assign its hotkey.", 7201L),
             new ScenarioDescriptor(FUSION_TABLE, "Fusion Table",
                     "Fuse equipped gear or combine two 10 HP potions into one 20 HP potion.", 7205L),
             new ScenarioDescriptor(MERCHANT_STALL, "Wandering Merchant",
@@ -163,7 +167,11 @@ public final class ReviewScenarios {
             new ScenarioDescriptor(WARDEN_ARENA, "Gate Warden - Floor 5",
                     "Fight the Gate Warden in its Floor 5 arena.", 7203L),
             new ScenarioDescriptor(DRAGON_ARENA, "Dragon - Floor 5",
-                    "Dodge the Dragon's telegraphed breath and avoid the lava it leaves behind.", 7206L)
+                    "Dodge the Dragon's telegraphed breath and avoid the lava it leaves behind.", 7206L),
+            new ScenarioDescriptor(ROOTBOUND_GROVE, "Rootbound Grove - Floor 11",
+                    "Explore the forest, challenge the Rootbound Skill Chest and try the grove's skills.", 7212L),
+            new ScenarioDescriptor(TREANT_ARENA, "Hollow Treant - Floor 15",
+                    "Dodge marked root attacks and bait the slam into a trunk to open the bark.", 7213L)
     );
 
     private static final Map<String, ScenarioDescriptor> BY_ID = indexDescriptors();
@@ -206,6 +214,8 @@ public final class ReviewScenarios {
                 return buildFusionTable(desc, seed);
             case MERCHANT_STALL:
                 return buildMerchantStall(desc, seed);
+            case ROOTBOUND_GROVE, TREANT_ARENA:
+                return buildGroveTrial(desc, seed);
             case WARDEN_ARENA, DRAGON_ARENA:
                 return buildBossArena(desc, seed);
             case INVENTORY_CAPACITY:
@@ -316,6 +326,44 @@ public final class ReviewScenarios {
                     player.addItem(EquipmentCatalog.LEATHER_ARMOR.createItem(RewardRarity.NORMAL));
                     player.addItem(new Bomb());
                     player.addGold(14);
+                });
+    }
+
+    private static Game buildGroveTrial(ScenarioDescriptor desc, long seed) {
+        var floors = new RunFloorFactory(new ProceduralDungeonGenerator());
+        boolean treant = TREANT_ARENA.equals(desc.getId());
+        DungeonMap map = floors.createFloor(seed, treant ? TreantArena.FLOOR : DungeonBiome.GROVE_FIRST_FLOOR, RewardConfig.DEFAULT);
+        return Game.createPlayableScenario(desc.getId(), desc.getTitle(), seed, null, map, false,
+                map.getStartX(), map.getStartY(), map.getStartDirection(), RewardConfig.DEFAULT,
+                RiskRewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY, EnemyAiConfig.DEFAULT, game -> {
+                    Player player = game.getPlayer();
+                    player.increaseMaxHp(treant ? 33 : 24);
+                    player.heal(player.getMaxHp());
+                    player.increaseMaxMana(8);
+                    player.restoreMana(8);
+                    Weapon spear = (Weapon) EquipmentCatalog.SPEAR.createItem(RewardRarity.RARE, map.getItemLevel());
+                    Armor armor = (Armor) EquipmentCatalog.LEATHER_ARMOR.createItem(RewardRarity.RARE, map.getItemLevel());
+                    player.addItem(spear);
+                    player.equipWeapon(spear);
+                    player.addItem(armor);
+                    player.equipArmor(armor);
+                    player.addItem(new Potion(RewardRarity.RARE));
+                    player.addItem(new Antidote());
+                    if (treant) player.addItem(new Potion(RewardRarity.RARE));
+                    player.acquireOrUpgradeSkillFromChest(SkillCatalog.PINNING_SHOT, RewardRarity.NORMAL,
+                            SkillCatalog.PINNING_SHOT.getAttackBonus());
+                    player.unlockSkillSlot();
+                    player.acquireOrUpgradeSkillFromChest(SkillCatalog.SHOCKWAVE, RewardRarity.NORMAL,
+                            SkillCatalog.SHOCKWAVE.getAttackBonus());
+                    player.equipSkill(SkillCatalog.SHOCKWAVE, 1);
+                    player.unlockSkillSlot();
+                    player.acquireOrUpgradeSkillFromChest(SkillCatalog.GRAPPLING_VINE, RewardRarity.NORMAL,
+                            SkillCatalog.GRAPPLING_VINE.getAttackBonus());
+                    player.equipSkill(SkillCatalog.GRAPPLING_VINE, 2);
+                    player.unlockSkillSlot();
+                    player.acquireOrUpgradeSkillFromChest(SkillCatalog.SPORE_CLOUD, RewardRarity.NORMAL,
+                            SkillCatalog.SPORE_CLOUD.getAttackBonus());
+                    player.equipSkill(SkillCatalog.SPORE_CLOUD, 3);
                 });
     }
 

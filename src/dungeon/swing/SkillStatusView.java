@@ -67,7 +67,7 @@ public final class SkillStatusView {
         if (player.getMana() < player.getSkillManaCost(skill)) {
             return new Status(State.NO_MANA, "No mana");
         }
-        if (tactical != null && !isBrace && game.getSkillTargets(skill).isEmpty()) {
+        if (tactical != null && !isBrace && !game.hasTacticalTarget(tactical)) {
             return new Status(State.NO_TARGET, "No target");
         }
         return new Status(State.READY, "Ready");

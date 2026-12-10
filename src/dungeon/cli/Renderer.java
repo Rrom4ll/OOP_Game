@@ -645,7 +645,7 @@ public class Renderer {
                     Item item = map.getFloorItemAt(x, y);
                     char sym;
                     if (enemy != null) {
-                        if (enemy == map.getBoss()) sym = enemy == map.getDragon() ? 'D' : 'W';
+                        if (enemy == map.getBoss()) sym = map.getTreantArena() != null ? 'T' : enemy == map.getDragon() ? 'D' : 'W';
                         else sym = enemy.isElite() ? 'G' : 'g';
                     } else if (door != null) {
                         sym = door.isOpen() ? '/' : door.getSymbol();
@@ -659,8 +659,10 @@ public class Renderer {
                         sym = '$';
                     } else if (item != null) {
                         sym = item.getSymbol();
-                    } else if (map.isDragonWarning(x, y)) {
+                    } else if (map.isDragonWarning(x, y) || map.isTreantWarning(x, y) || map.isThornWarning(x, y)) {
                         sym = '!';
+                    } else if (map.isSporeCloud(x, y)) {
+                        sym = '*';
                     } else if (map.isLava(x, y)) {
                         sym = '~';
                     } else {
@@ -680,6 +682,7 @@ public class Renderer {
         String legend1 = "@^/>/v/< You | ?? Unknown | ## Wall | K/L/M Locked | / Open | g Goblin";
         String legend2;
         if (map.getDragonArena() != null) legend2 = "D Dragon | ! Breath warning | ~ Lava | X Sealed stairs | M/0 Back";
+        else if (map.getTreantArena() != null) legend2 = "T Treant | ! Root warning | X Sealed stairs | M/0 Back";
         else if (map.isBossArena()) legend2 = "W Warden | P Pillar | X Sealed stairs | M/0 Back";
         else legend2 = "> Stairs | W Sword | A Armor | ! HP / ? Mana | k/l/m Keys | M/0 Back";
         writeText(buf, legendRow, Math.max(1, (sw - legend1.length()) / 2), legend1);
@@ -813,6 +816,7 @@ public class Renderer {
             lines.add("QUIT: Exit");
         } else {
             lines.add(compact ? "W: Forward/Atk" : "W: Forward / Attack");
+            lines.add("S: Step Back");
             lines.add("A: Turn Left");
             lines.add("D: Turn Right");
             lines.add("E: Skills");
@@ -896,7 +900,7 @@ public class Renderer {
                 if (!chest.isUnopened()) {
                     contextHint = "Empty Chest ahead.";
                 } else if (map.isChestGuardedByLivingElite(chest)) {
-                    contextHint = "Elite Chest [RISK] ahead (sealed until guarding Elite Goblin is defeated).";
+                    contextHint = chest.getDisplayName() + " ahead (defeat the guardian to open it).";
                 } else if (chest.isCursed()) {
                     String tag = chest.getCurseSpec().formatShortGuaranteeTag(game.getRewardConfig(), game.getRiskConfig());
                     contextHint = "Cursed Chest [RISK] ahead (" + chest.getCurseSpec().formatCostLabel()

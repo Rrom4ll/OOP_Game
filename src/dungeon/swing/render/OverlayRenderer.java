@@ -21,6 +21,7 @@ import dungeon.world.CurseCostType;
 import dungeon.world.CurseSpec;
 import dungeon.world.Direction;
 import dungeon.world.Door;
+import dungeon.world.DungeonBiome;
 import dungeon.world.DungeonMap;
 import dungeon.world.RiskPrompt;
 
@@ -139,7 +140,9 @@ public final class OverlayRenderer {
         boolean bossArena = map.isBossArena();
         boolean dragonArena = map.getDragonArena() != null;
         var boss = map.getBoss();
-        String zone = bossArena ? map.getZoneName(player.getX(), player.getY()) : "THE SUNKEN WARD";
+        boolean grove = map.getBiome() == DungeonBiome.ROOTBOUND_GROVE;
+        String zone = bossArena ? map.getZoneName(player.getX(), player.getY())
+                : map.getBiome().getTitle().toUpperCase(java.util.Locale.ROOT);
         String title = "FLOOR " + game.getFloorNumber() + " - " + zone;
         g2.setFont(UiTheme.FONT_PIXEL_TITLE);
         FontMetrics tfm = g2.getFontMetrics();
@@ -165,10 +168,10 @@ public final class OverlayRenderer {
         g2.setColor(new Color(34, 42, 58));
         g2.drawRect(originX - 2, originY - 2, mapPixelW + 3, mapPixelH + 3);
 
-        Color wallFill = new Color(56, 68, 90);
-        Color wallBevel = new Color(76, 92, 120);
-        Color floorFill = new Color(21, 27, 38);
-        Color floorEdge = new Color(28, 36, 50);
+        Color wallFill = new Color(grove ? 0x3F5137 : 0x38445A);
+        Color wallBevel = new Color(grove ? 0x697B50 : 0x4C5C78);
+        Color floorFill = new Color(grove ? 0x20261B : 0x151B26);
+        Color floorEdge = new Color(grove ? 0x313E28 : 0x1C2432);
         Color lockedDoorFill = new Color(168, 114, 34);
         Color lockedDoorBar = new Color(240, 196, 78);
         Color openDoorJamb = new Color(110, 142, 120);
@@ -200,6 +203,11 @@ public final class OverlayRenderer {
                     g2.fillRect(cx, cy, cellSize, cellSize);
                     g2.setColor(wallBevel);
                     g2.fillRect(cx, cy, cellSize, 2);
+                    if (grove && map.isGroveTrunk(x, y)) {
+                        int inset = Math.max(2, cellSize / 4);
+                        g2.setColor(new Color(ScenePalette.GROVE_BARK_LIGHT[0]));
+                        g2.drawOval(cx + inset, cy + inset, cellSize - inset * 2, cellSize - inset * 2);
+                    }
                     continue;
                 }
 
@@ -268,6 +276,17 @@ public final class OverlayRenderer {
 
                 if (x == player.getX() && y == player.getY()) {
                     paintPlayerMapMarker(g2, cx, cy, cellSize, player.getDirection());
+                }
+                if (map.isTreantWarning(x, y) || (grove && map.isThornWarning(x, y)) || map.isSporeCloud(x, y)) {
+                    g2.setColor(map.isTreantWarning(x, y) ? UiTheme.ACCENT_AMBER
+                            : map.isThornWarning(x, y) ? UiTheme.THORN_WARNING : UiTheme.ACCENT_GREEN);
+                    g2.drawRect(cx, cy, cellSize - 1, cellSize - 1);
+                }
+                Chest chest = map.getChestAt(x, y);
+                if (chest != null && chest.isRootboundGuarded() && !chest.isClaimed()) {
+                    g2.setColor(UiTheme.ACCENT_GREEN);
+                    int inset = Math.max(2, cellSize / 4);
+                    g2.drawRect(cx + inset, cy + inset, cellSize - 2 * inset, cellSize - 2 * inset);
                 }
             }
         }
@@ -348,14 +367,16 @@ public final class OverlayRenderer {
         // Header
         g2.setFont(UiTheme.FONT_PIXEL_TITLE);
         g2.setColor(UiTheme.TEXT_PRIMARY);
-        UiTheme.drawText(g2, "Inventory", card.x + 22, card.y + 38);
+        var adventurer = p.getAdventurerClass();
+        boolean showClass = !adventurer.masteries().isEmpty();
+        UiTheme.drawText(g2, showClass ? "Inventory · " + adventurer.title() : "Inventory", card.x + 22, card.y + 38);
 
         Rectangle closeBtn = new Rectangle(card.x + card.width - 144, card.y + 14, 122, 32);
         UiTheme.drawFlatButton(g2, closeBtn, "[Esc] Back", isHovered(closeBtn, hover), false, UiTheme.BORDER_STRONG, UiTheme.FONT_PIXEL_SMALL_BOLD);
         hits.add(new HitRegion(closeBtn, controller::closeOverlay, null));
 
         // Character stat summary bar (two clean rows at 16px bold)
-        Rectangle statStrip = new Rectangle(card.x + 20, card.y + 56, card.width - 40, 58);
+        Rectangle statStrip = new Rectangle(card.x + 20, card.y + 56, card.width - 40, showClass ? 98 : 58);
         UiTheme.drawBox(g2, statStrip, UiTheme.BG_PANE, UiTheme.BORDER_SUBTLE);
         g2.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
 
@@ -371,6 +392,14 @@ public final class OverlayRenderer {
         drawClippedString(g2, lineA, statStrip.x + 14, statStrip.y + 23, statStrip.width - 28);
         g2.setColor(UiTheme.TEXT_SECONDARY);
         drawClippedString(g2, lineB, statStrip.x + 14, statStrip.y + 47, statStrip.width - 28);
+        if (showClass) {
+            String ranks = adventurer.masteries().stream().map(mastery -> mastery.title() + " " + p.getMasteryRank(mastery))
+                    .collect(java.util.stream.Collectors.joining("   |   "));
+            g2.setColor(UiTheme.ACCENT_GOLD);
+            drawClippedString(g2, ranks, statStrip.x + 14, statStrip.y + 68, statStrip.width - 28);
+            g2.setColor(UiTheme.TEXT_SECONDARY);
+            drawClippedString(g2, adventurer.drawback(), statStrip.x + 14, statStrip.y + 88, statStrip.width - 28);
+        }
 
         // Two-column body
         int bodyY = statStrip.y + statStrip.height + 12;

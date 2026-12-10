@@ -13,6 +13,7 @@ import dungeon.swing.OverlayMode;
 import dungeon.swing.audio.SoundManager.BackgroundTrack;
 import dungeon.swing.render.OverlayRenderer;
 import dungeon.world.Direction;
+import dungeon.world.DungeonBiome;
 import dungeon.world.DungeonMap;
 
 import java.awt.Graphics2D;
@@ -160,7 +161,12 @@ public final class BossIntroVerification {
                             && controller.getBackgroundTrack() == BackgroundTrack.AMBIENCE,
                             "Ordinary floor has its normal controls and ambience: " + floor);
                 }
-                if (floor == 11) break;
+                if (floor == 11) {
+                    check(map.getBiome() == DungeonBiome.ROOTBOUND_GROVE, "The normal descent from Floor 10 enters the grove");
+                    check(game.getLastMessage().contains("Rootbound Grove"), "The transition announces the new biome");
+                    break;
+                }
+                check(map.getBiome() == DungeonBiome.SUNKEN_WARD, "Floors 1 through 10 retain the Ward");
                 approach(game, map.getStairsX(), map.getStairsY());
                 int turn = game.getWorldTurn();
                 ActionOutcome descended = controller.executeCoreAction("W");

@@ -18,8 +18,9 @@ public final class DragonArena {
     private static final int FIRE_RANGE = 5;
     private static final int FIRE_ATTACK = 8;
     private static final int BURN_TURNS = 5;
+    private static final int MISSED_BREATH_RECOVERY = 1;
     private static final int RETREAT_DISTANCE = 2;
-    private static final int THIRD_HIT_RETREAT_DISTANCE = 5;
+    private static final int THIRD_HIT_RETREAT_DISTANCE = 3;
 
     private record Cell(int x, int y) {
         Cell step(Direction direction) {
@@ -31,12 +32,14 @@ public final class DragonArena {
     private Set<Cell> warningArea = Set.of();
     private Cell fireTarget;
     private boolean restAfterStep;
+    private int breathRecoveryTurns;
+    private boolean tookCounterHit;
     private int hitsSinceLongRetreat;
     private int hitReactionTurn = -1;
     private int sceneRevision;
 
     static DungeonMap create(long layoutSeed, FloorPlan plan) {
-        Enemy dragon = new Enemy(BOSS_ID, 8, 4, "Dragon", 50, FIRE_ATTACK, 28, 2, Behavior.INSTANCE);
+        Enemy dragon = new Enemy(BOSS_ID, 8, 4, "Dragon", plan.scaleReturningBossHp(50), FIRE_ATTACK, 28, 2, Behavior.INSTANCE);
         DungeonMap map = DungeonMap.createBossArena(layoutSeed, TITLE, dragon);
         map.setDragonArena(plan, new DragonArena());
         return map;
@@ -57,6 +60,9 @@ public final class DragonArena {
     public String getStatus(Enemy boss) {
         if (!boss.isAlive()) return "STAIRS OPEN";
         if (fireTarget != null) return "FIRE BREATH IN 1";
+        if (breathRecoveryTurns > 0) {
+            return (tookCounterHit ? "RECOVERING  " : "COUNTER WINDOW  ") + breathRecoveryTurns;
+        }
         if (restAfterStep) return "READYING TO MOVE";
         return "DEFEAT THE DRAGON";
     }
@@ -65,6 +71,8 @@ public final class DragonArena {
         lava.clear();
         clearWarning();
         restAfterStep = false;
+        breathRecoveryTurns = 0;
+        tookCounterHit = false;
         sceneRevision++;
     }
 
@@ -75,6 +83,10 @@ public final class DragonArena {
         if (++hitsSinceLongRetreat == 3) {
             hitsSinceLongRetreat = 0;
             distance = THIRD_HIT_RETREAT_DISTANCE;
+        }
+        if (breathRecoveryTurns > 0 && !tookCounterHit) {
+            tookCounterHit = true;
+            return null;
         }
         if (boss.isRooted(worldTurn)) return null;
 
@@ -93,6 +105,10 @@ public final class DragonArena {
 
     private EnemyTurnEvent takeTurn(Enemy boss, EnemyTurnContext context) {
         if (fireTarget != null) return breathe(boss, context);
+        if (breathRecoveryTurns > 0) {
+            breathRecoveryTurns--;
+            return null;
+        }
 
         boolean wasResting = restAfterStep;
         restAfterStep = false;
@@ -139,6 +155,9 @@ public final class DragonArena {
         if (target.x == player.getX() && target.y == player.getY()) {
             damage = player.receiveStrike(boss.getAttack());
             if (player.isAlive()) player.burn(BURN_TURNS);
+        } else {
+            breathRecoveryTurns = MISSED_BREATH_RECOVERY;
+            tookCounterHit = false;
         }
         lava.addAll(warningArea);
         clearWarning();

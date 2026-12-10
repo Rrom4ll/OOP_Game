@@ -71,9 +71,9 @@ public final class ActionSoundPolicy {
     private static Cue skillCue(Skill skill) {
         if (!(skill instanceof TacticalSkill tactical)) return Cue.SURGE;
         return switch (tactical.getEffect()) {
-            case CLEAVE -> Cue.CLEAVE;
+            case CLEAVE, SHOCKWAVE, SPORE_CLOUD -> Cue.CLEAVE;
             case BRACE -> Cue.BRACE;
-            case FROST_BIND -> Cue.FROST_BIND;
+            case FROST_BIND, PINNING_SHOT, GRAPPLING_VINE -> Cue.FROST_BIND;
             case FIRE_BOLT -> Cue.FIRE_BOLT;
             case LIFE_DRAIN -> Cue.LIFE_DRAIN;
         };

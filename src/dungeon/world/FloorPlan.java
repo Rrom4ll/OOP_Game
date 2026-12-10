@@ -24,6 +24,11 @@ public record FloorPlan(int number, int lockCount, int itemLevel) {
                 : (r < 2 ? 0 : r < 7 ? 1 : r < 20 ? 2 : 3);
         return new FloorPlan(number, count, 1 + (number - 1) / 2);
     }
+    public int scaleReturningBossHp(int base) {
+        long rematchSteps = Math.max(0, number / BOSS_INTERVAL - 1);
+        return (int) Math.min(1_000_000, base + base * rematchSteps / 5);
+    }
+
     public int scaleHp(int base) { return (int) Math.min(1_000_000, Math.ceil(base * (1 + .12 * (number - 1L)))); }
     public int scaleAttack(int base) { return (int) Math.min(100_000, Math.ceil(base * (1 + .06 * (number - 1L)))); }
     public int scaleExp(int base) { return (int) Math.min(100_000, Math.ceil(base * (1 + .08 * (number - 1L)))); }

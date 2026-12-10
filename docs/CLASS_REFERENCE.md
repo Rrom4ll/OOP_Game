@@ -126,7 +126,7 @@ classDiagram
 | `SwingMain` | class | ทางเข้า Swing หลัก รองรับ `--seed`, `--scenario`, `--map-size`, `--fixed-map`, `--list-scenarios` |
 | `ReviewScenarioLauncherMain` | class | ทางเข้า Swing แยกต่างหากสำหรับเลือกเปิดฉากทดสอบ (`ReviewScenarios.vbs/.cmd`) |
 | `GameWindow` | class extends `JFrame` | หน้าต่างหลักปรับขนาดได้ (`1024×720`–`1440×900+`), จัดการ focus/close |
-| `GamePanel` | class extends `JPanel` | พื้นที่วาดฉาก + HUD ล่าง/แถบบน + key bindings (`W/A/D/E/I/M/F3/1-4/T/F/Y/N/Esc/R`; ไม่มี `S/J/F1`) |
+| `GamePanel` | class extends `JPanel` | พื้นที่วาดฉาก + HUD ล่าง/แถบบน + key bindings (`W/A/S/D/E/I/M/F3/1-4/T/F/Y/N/Esc/R`) |
 | `GameController` | class implements `BeatListener` | ประสาน input (anti-repeat/animation lock), core, animator, overlays, และ context hint |
 | `ActionOutcome` / `GameAnimator` / `Presentation` | class | Snapshot ก่อน/หลังคำสั่ง, จังหวะภาพ (กล้อง/ฟัน/เดินมอน/ตี/เปิดหีบ), ข้อมูลภาพแบบอ่านอย่างเดียว |
 | `SceneRenderer` / `AsciiArt` / `ScenePalette` / `WallTorch` | class | วาดฉาก First Person ASCII, มอนขยายต่อเนื่อง, ท่าง้าง `WINDUP`, หีบ 3D, คบเพลิง 4 เฟรม |

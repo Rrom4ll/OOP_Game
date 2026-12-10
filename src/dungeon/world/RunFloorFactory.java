@@ -22,6 +22,11 @@ public final class RunFloorFactory implements DungeonMapFactory {
     public DungeonMap createFloor(long seed, int floor, RewardConfig config, int playerLevel) {
         FloorPlan plan = FloorPlan.roll(seed, floor);
         long layoutSeed = layoutSeed(seed, floor);
+        if (floor == TreantArena.FLOOR) {
+            DungeonMap arena = TreantArena.create(layoutSeed, plan);
+            FloorValidator.requireValid(arena, plan);
+            return arena;
+        }
         if (plan.isBossFloor()) return createBossFloor(layoutSeed, plan, isDragonFloor(seed, floor));
         DungeonMapFactory selected = layoutFactory;
         if (layoutFactory instanceof ProceduralDungeonGenerator generator

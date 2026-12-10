@@ -30,9 +30,12 @@ public final class DragonVerification {
         approachCadence();
         breathAndBurn();
         dodgeLockedTarget();
+        counterAfterMissedBreath();
+        backstepEvadesBreath();
         retreatOnDamage();
         retreatDirectionAndWalls();
         rootedHitCounts();
+        pinningShotStopsRetreat();
         retreatBeforeQueuedBreath();
         fatalHazards();
         victoryAndReset();
@@ -52,7 +55,8 @@ public final class DragonVerification {
             startsWithWarden |= !dragonFirst;
             assertBoss(first, 5, dragonFirst);
             assertBoss(floors.createFloor(seed, 10, RewardConfig.DEFAULT), 10, !dragonFirst);
-            assertBoss(floors.createFloor(seed, 15, RewardConfig.DEFAULT), 15, dragonFirst);
+            DungeonMap groveBoss = floors.createFloor(seed, 15, RewardConfig.DEFAULT);
+            check(groveBoss.getTreantArena() != null && groveBoss.isStairsSealed(), "Floor 15 is Hollow Treant's arena");
             assertBoss(floors.createFloor(seed, 20, RewardConfig.DEFAULT), 20, !dragonFirst);
             assertBoss(floors.createFloor(seed, 5, RewardConfig.DEFAULT), 5, dragonFirst);
         }
@@ -68,7 +72,9 @@ public final class DragonVerification {
         Enemy chosen = dragon ? map.getDragon() : map.getWarden();
         check(chosen != null && map.getBoss() == chosen && map.getEnemies().size() == 1,
                 "Floor " + floor + " contains the correct alternating boss");
-        check(chosen.getHp() == (dragon ? 50 : 48), "Boss starts at its configured HP");
+        int base = dragon ? 50 : 48;
+        int expected = base + base * (floor / 5 - 1) / 5;
+        check(chosen.getHp() == expected, "Returning bosses gain 20% of base HP per five floors");
     }
 
     private static void approachCadence() {
@@ -161,6 +167,47 @@ public final class DragonVerification {
         assertBreathAnimation(game, dodge);
     }
 
+    private static void counterAfterMissedBreath() {
+        Game game = trial();
+        DungeonMap map = game.getMap();
+        Enemy dragon = map.getDragon();
+        Player player = game.getPlayer();
+        PlayerTestAccess.relocate(player, 8, 6, Direction.NORTH);
+        game.handleCommand("D");
+        game.handleCommand("W");
+        check(map.getDragonArena().getStatus(dragon).startsWith("COUNTER WINDOW"), "A dodge opens the counter window");
+        PlayerTestAccess.relocate(player, 8, 5, Direction.NORTH);
+        ActionOutcome counter = ActionOutcome.execute(game, "W");
+        check(counter.dragonDamageDealt > 0 && dragon.getY() == 4 && counter.enemyEvents.isEmpty(),
+                "A counter damages the Dragon without retreating or starting another breath");
+        ActionOutcome next = ActionOutcome.execute(game, "W");
+        check(next.enemyEvents.stream().anyMatch(e -> e.kind() == EnemyTurnEvent.Kind.DRAGON_RETREAT),
+                "The next hit retreats after the counter is used");
+    }
+
+    private static void backstepEvadesBreath() {
+        Game game = trial();
+        Player player = game.getPlayer();
+        int x = player.getX();
+        int y = player.getY();
+        int hp = player.getHp();
+        game.handleCommand("D");
+        int before = game.getWorldTurn();
+        ActionOutcome dodge = ActionOutcome.execute(game, "S");
+        EnemyTurnEvent breath = dodge.enemyEvents.getFirst();
+        check(player.getX() == x - 1 && player.getY() == y && player.getDirection() == Direction.EAST
+                && game.getWorldTurn() == before + 1 && player.getHp() == hp && player.getBurnTurns() == 0
+                && breath.kind() == EnemyTurnEvent.Kind.DRAGON_BREATH && !breath.hitPlayer(),
+                "Backing out of the locked breath tile preserves facing and opens a counter");
+        check(game.getMap().getDragonArena().getStatus(game.getMap().getDragon()).startsWith("COUNTER WINDOW"),
+                "Backstep triggers the same counter window as other evasions");
+
+        PlayerTestAccess.relocate(player, x + 2, y, Direction.EAST);
+        game.handleCommand("S");
+        check(player.getX() == x + 1 && player.getHp() == hp - 2,
+                "Backing into already active lava still deals damage");
+    }
+
     private static void assertBreathAnimation(Game game, ActionOutcome outcome) {
         Presentation presentation = new Presentation();
         GameAnimator animator = new GameAnimator(presentation);
@@ -189,7 +236,6 @@ public final class DragonVerification {
                 "The first weapon hit makes Dragon retreat two tiles");
         assertRetreatAnimation(game, first, 2, 4, 6);
 
-        PlayerTestAccess.relocate(player, 3, 6, Direction.EAST);
         ActionOutcome failedCast = ActionOutcome.execute(game, "CAST fire_bolt");
         check(failedCast.dragonDamageDealt == 0 && dragon.getX() == 4,
                 "An attempted spell without damage does not trigger a retreat");
@@ -206,15 +252,32 @@ public final class DragonVerification {
         check(player.addItem(bomb), "The trial can carry a bomb");
         game.handleCommand("I");
         ActionOutcome third = ActionOutcome.execute(game, Integer.toString(player.getInventory().indexOf(bomb) + 1));
-        check(third.dragonDamageDealt == bomb.getDamage() && dragon.getX() == 11 && dragon.getY() == 6,
-                "A bomb is the third damaging hit and retreats five tiles");
-        assertRetreatAnimation(game, third, 6, 11, 6);
+        check(third.dragonDamageDealt == bomb.getDamage() && dragon.getX() == 9 && dragon.getY() == 6,
+                "A bomb is the third damaging hit and retreats three tiles");
+        assertRetreatAnimation(game, third, 6, 9, 6);
         game.handleCommand("0");
 
-        PlayerTestAccess.relocate(player, 10, 6, Direction.EAST);
+        PlayerTestAccess.relocate(player, 8, 6, Direction.EAST);
         ActionOutcome fourth = ActionOutcome.execute(game, "W");
-        check(fourth.dragonDamageDealt > 0 && dragon.getX() == 13 && dragon.getY() == 6,
+        check(fourth.dragonDamageDealt > 0 && dragon.getX() == 11 && dragon.getY() == 6,
                 "The fourth hit starts the next cycle with a two-tile retreat");
+    }
+
+    private static void pinningShotStopsRetreat() {
+        Game game = trial();
+        Player player = game.getPlayer();
+        Enemy dragon = game.getMap().getDragon();
+        dragon.setPosition(4, 6);
+        PlayerTestAccess.relocate(player, 1, 6, Direction.EAST);
+        player.acquireOrUpgradeSkillFromChest(SkillCatalog.PINNING_SHOT, RewardRarity.NORMAL,
+                SkillCatalog.PINNING_SHOT.getAttackBonus());
+        check(player.equipSkill(SkillCatalog.PINNING_SHOT, 0), "The trial can equip Pinning Shot");
+
+        ActionOutcome outcome = ActionOutcome.execute(game, "CAST pinning_shot");
+        check(outcome.dragonDamageDealt == 4 && dragon.getX() == 4,
+                "Pinning Shot deals damage and prevents immediate retreat");
+        check(outcome.enemyEvents.stream().anyMatch(event -> event.kind() == EnemyTurnEvent.Kind.DRAGON_WARN),
+                "The pinned Dragon can still prepare fire breath");
     }
 
     private static void assertRetreatAnimation(Game game, ActionOutcome outcome, int fromX, int toX, int y) {
@@ -268,7 +331,7 @@ public final class DragonVerification {
         check(dragon.getX() == 4, "The second hit retreats two tiles after the root expires");
         PlayerTestAccess.relocate(game.getPlayer(), 3, 6, Direction.EAST);
         game.handleCommand("W");
-        check(dragon.getX() == 9, "The actual hit taken while rooted still counts towards the third hit");
+        check(dragon.getX() == 7, "The actual hit taken while rooted still counts towards the third hit");
     }
 
     private static void retreatBeforeQueuedBreath() {
@@ -342,6 +405,7 @@ public final class DragonVerification {
         int attackX = dragon.getX();
         int attackY = dragon.getY() + 1;
         PlayerTestAccess.relocate(player, attackX, attackY, Direction.NORTH);
+        game.handleCommand("D");
         game.handleCommand("D");
         check(map.isDragonWarning(attackX, attackY), "Dragon has a second breath pending when struck");
         dragon.takeDamage(dragon.getHp() - 1);

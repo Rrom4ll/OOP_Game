@@ -64,7 +64,8 @@ public final class RewardOverlayRenderer {
         UiTheme.drawText(g2, title, modal.x + 24, modal.y + 38);
 
         int pendingCount = game.getPendingRewardCount();
-        String badgeText = pendingCount > 1
+        String badgeText = offer != null && offer.getSource() == RewardSource.MASTERY
+                ? "LEVEL " + offer.getSourceLevel() : pendingCount > 1
                 ? "QUEUE: " + pendingCount + " PENDING"
                 : (offer != null && offer.isImprovedQuality()
                         ? "IMPROVED · " + CurseSpec.formatGuaranteeHeadlineStatic(game.getRewardConfig(), game.getRiskConfig())
@@ -82,6 +83,11 @@ public final class RewardOverlayRenderer {
             g2.setFont(UiTheme.FONT_PIXEL_BODY);
             g2.setColor(UiTheme.TEXT_MUTED);
             drawCenteredString(g2, "No pending reward.", modal.x, modal.width, modal.y + modal.height / 2);
+            return;
+        }
+
+        if (offer.getSource() == RewardSource.MASTERY) {
+            paintMasteries(g2, modal, controller, hover, hits, offer);
             return;
         }
 
@@ -170,6 +176,10 @@ public final class RewardOverlayRenderer {
                     UiTheme.FONT_PIXEL_MED
             );
             hits.add(new OverlayRenderer.HitRegion(confirmBtn, controller::confirmRewardSelection, null));
+        } else if (!flipping && !offer.areAllRevealed()) {
+            UiTheme.drawFlatButton(g2, confirmBtn, "[R] Reveal All", isHovered(confirmBtn, hover), false,
+                    headerAccent, UiTheme.FONT_PIXEL_MED);
+            hits.add(new OverlayRenderer.HitRegion(confirmBtn, controller::revealAllRewardCards, null));
         } else {
             String disabledLabel = !allFacesVisible ? "Reveal cards" : "Select a card";
             UiTheme.drawBox(g2, confirmBtn, UiTheme.BG_PANE, UiTheme.BORDER_SUBTLE);
@@ -179,6 +189,55 @@ public final class RewardOverlayRenderer {
         }
 
 
+    }
+
+    private void paintMasteries(Graphics2D g, Rectangle modal, GameController controller, Point hover,
+                                List<OverlayRenderer.HitRegion> hits, RewardOffer offer) {
+        Player player = controller.getGame().getPlayer();
+        g.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
+        g.setColor(UiTheme.TEXT_SECONDARY);
+        drawCenteredString(g, player.getAdventurerClass().title() + " · Choose one permanent rank",
+                modal.x, modal.width, modal.y + 75);
+        int gap = 24;
+        int width = Math.min(350, (modal.width - 72 - gap) / 2);
+        int left = modal.x + (modal.width - (2 * width + gap)) / 2;
+        for (int i = 0; i < offer.getCardCount(); i++) {
+            RewardCard card = offer.getRevealedCard(i);
+            Rectangle bounds = new Rectangle(left + i * (width + gap), modal.y + 106, width, modal.height - 208);
+            boolean chosen = offer.getSelectedIndex() == i;
+            Color accent = UiTheme.ACCENT_GOLD;
+            UiTheme.drawRetroFrame(g, bounds, chosen ? UiTheme.BG_BUTTON_HOVER : UiTheme.BG_PANE,
+                    chosen || isHovered(bounds, hover) ? accent : UiTheme.BORDER_SUBTLE);
+            g.setFont(UiTheme.FONT_PIXEL_TITLE);
+            g.setColor(accent);
+            drawCenteredString(g, card.getTitle(), bounds.x, bounds.width, bounds.y + 42);
+            g.setFont(UiTheme.FONT_PIXEL_BODY);
+            g.setColor(UiTheme.TEXT_PRIMARY);
+            drawCenteredString(g, "Rank " + card.preview(player).formatTransition(),
+                    bounds.x, bounds.width, bounds.y + 82);
+            int y = bounds.y + 124;
+            for (String line : UiTheme.wrapText(card.getDescription(), g.getFontMetrics(), bounds.width - 48)) {
+                drawCenteredString(g, line, bounds.x, bounds.width, y);
+                y += 23;
+            }
+            g.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
+            g.setColor(chosen ? accent : UiTheme.TEXT_SECONDARY);
+            drawCenteredString(g, "[" + (i + 1) + "] " + (chosen ? "Selected" : "Select"),
+                    bounds.x, bounds.width, bounds.y + bounds.height - 22);
+            int index = i;
+            hits.add(new OverlayRenderer.HitRegion(bounds, () -> controller.interactRewardCard(index), null));
+        }
+        Rectangle confirm = new Rectangle(modal.x + (modal.width - 300) / 2, modal.y + modal.height - 72, 300, 44);
+        if (offer.getSelectedIndex() >= 0) {
+            UiTheme.drawFlatButton(g, confirm, "[Enter] Learn Mastery", isHovered(confirm, hover), false,
+                    UiTheme.ACCENT_GOLD, UiTheme.FONT_PIXEL_MED);
+            hits.add(new OverlayRenderer.HitRegion(confirm, controller::confirmRewardSelection, null));
+        } else {
+            UiTheme.drawBox(g, confirm, UiTheme.BG_PANE, UiTheme.BORDER_SUBTLE);
+            g.setColor(UiTheme.TEXT_MUTED);
+            g.setFont(UiTheme.FONT_PIXEL_MED);
+            drawCenteredString(g, "Select a mastery", confirm.x, confirm.width, confirm.y + 28);
+        }
     }
 
     /**

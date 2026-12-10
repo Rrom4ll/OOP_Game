@@ -55,13 +55,12 @@ public class RuleVerifier {
         Player p = g.getPlayer();
         g.handleCommand("");
         g.handleCommand("   ");
-        g.handleCommand("S");
         g.handleCommand("X");
         g.handleCommand("teleport 28 3");
         assertEquals(3, p.getX(), "Invalid input keeps X");
         assertEquals(21, p.getY(), "Invalid input keeps Y");
         assertEquals(Direction.NORTH, p.getDirection(), "Invalid input keeps direction");
-        assertEquals(0, g.getWorldTurn(), "Invalid input and S retreat consume 0 world turns");
+        assertEquals(0, g.getWorldTurn(), "Invalid input consumes 0 world turns");
 
         // Case-insensitive + whitespace trimming; turning consumes 1 world turn each
         g.handleCommand("  d ");
@@ -182,7 +181,7 @@ public class RuleVerifier {
 
         // Opening inventory / map / invalid input / S does NOT advance world turn or cause free enemy attacks
         int turnBeforeMenus = g.getWorldTurn();
-        runCommands(g, "I", "0", "M", "0", "BADCMD", "S");
+        runCommands(g, "I", "0", "M", "0", "BADCMD");
         assertEquals(turnBeforeMenus, g.getWorldTurn(), "Menus, invalid commands, and S consume 0 world turns");
         assertEquals(20, p.getHp(), "No free enemy attacks on I/M/invalid/S");
 

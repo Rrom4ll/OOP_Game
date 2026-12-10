@@ -45,7 +45,7 @@ import javax.swing.SwingUtilities;
 
 /**
  * Headless Phase 3 verification suite covering:
- * - Production catalog purity (Surge only in REGULAR, empty CHEST_EXCLUSIVE)
+ * - Production catalog purity (four regular and six chest-exclusive skills)
  * - Authoritative random regular skill offers on level-up (persistence, min-level, no duplicates, exhaustion, WP cost)
  * - Isolated test-only SkillRegistry injection (regular vs chest-exclusive filtering without leaking into global catalog)
  * - Skill Chest (BLUE burst, 0 WP free learn, immediate Level-1 usability, Mana cost preserved, zero pre-open leak)
@@ -86,12 +86,12 @@ public final class SkillPoolVerification {
     // =========================================================================
 
     private static void verifyProductionCatalogAndThreeChestTypes() {
-        assertEquals(6, SkillCatalog.getAll().size(), "Production catalog has six approved skills");
+        assertEquals(10, SkillCatalog.getAll().size(), "Production catalog has ten approved skills");
         assertEquals(4, SkillCatalog.getRegularSkills().size(), "Production regular pool has four skills");
-        assertEquals(2, SkillCatalog.getChestExclusiveSkills().size(), "Production chest-exclusive pool has two skills");
-        assertEquals(SkillCatalog.SURGE, SkillCatalog.getAll().get(0), "Only skill is Surge");
+        assertEquals(6, SkillCatalog.getChestExclusiveSkills().size(), "Production chest-exclusive pool has six skills");
+        assertEquals(SkillCatalog.SURGE, SkillCatalog.getAll().get(0), "Surge remains first in the catalog");
         assertEquals(SkillPoolType.REGULAR, SkillCatalog.SURGE.getPoolType(), "Surge belongs to REGULAR pool");
-        assertEquals(6, RewardCatalog.getSkillDefinitions().size(), "Skill reward pool mirrors production catalog");
+        assertEquals(10, RewardCatalog.getSkillDefinitions().size(), "Skill reward pool mirrors production catalog");
 
         RewardConfig cfg = RewardConfig.DEFAULT;
         assertTrue(cfg.getChestTypeWeight(ChestType.EQUIPMENT) > 0, "Equipment chest active");
@@ -129,7 +129,7 @@ public final class SkillPoolVerification {
         );
 
         // Global production SkillCatalog must remain completely uncontaminated!
-        assertEquals(6, SkillCatalog.getAll().size(), "Injected test skills must NOT leak into global SkillCatalog");
+        assertEquals(10, SkillCatalog.getAll().size(), "Injected test skills must NOT leak into global SkillCatalog");
         assertTrue(SkillCatalog.findById("test_cleave") == null, "Test regular skill absent from global catalog");
         assertTrue(SkillCatalog.findById("test_secret_low") == null, "Test exclusive skill absent from global catalog");
         assertEquals(4, customRegistry.getRegularSkills().size(), "Custom regular pool has Surge + 3 test regular skills");

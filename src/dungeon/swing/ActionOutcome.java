@@ -327,8 +327,9 @@ public final class ActionOutcome {
         int beforeInvSize = beforePlayer.getInventory().size();
         boolean beforeAlive = beforePlayer.isAlive();
 
-        int aheadX = beforeX + beforeDir.getDx();
-        int aheadY = beforeY + beforeDir.getDy();
+        int stepSign = "S".equals(normalized) ? -1 : 1;
+        int aheadX = beforeX + beforeDir.getDx() * stepSign;
+        int aheadY = beforeY + beforeDir.getDy() * stepSign;
 
         Enemy aheadEnemy = (beforeMode == GameMode.EXPLORE && beforeAlive)
                 ? beforeMap.getLivingEnemyAt(aheadX, aheadY)
@@ -564,7 +565,6 @@ public final class ActionOutcome {
                     lastMsg, resources);
         }
 
-        // Moved forward
         if (afterX != beforeX || afterY != beforeY) {
             Item picked = (aheadFloorItem != null && afterMap.getFloorItemAt(afterX, afterY) == null)
                     ? aheadFloorItem
@@ -667,7 +667,7 @@ public final class ActionOutcome {
         }
 
         // Wall bump
-        if (beforeMode == GameMode.EXPLORE && "W".equals(normalized) && aheadWall) {
+        if (beforeMode == GameMode.EXPLORE && ("W".equals(normalized) || "S".equals(normalized)) && aheadWall) {
             return new ActionOutcome(
                     normalized, Type.BUMPED_WALL, true,
                     beforeX, beforeY, afterX, afterY,

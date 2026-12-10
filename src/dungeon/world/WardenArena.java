@@ -41,7 +41,7 @@ public final class WardenArena {
     private boolean secondCharge;
 
     static DungeonMap create(long layoutSeed, FloorPlan plan) {
-        Enemy warden = new Enemy(BOSS_ID, 8, 4, "Gate Warden", 48, 11, 28, 2, Behavior.INSTANCE);
+        Enemy warden = new Enemy(BOSS_ID, 8, 4, "Gate Warden", plan.scaleReturningBossHp(48), 11, 28, 2, Behavior.INSTANCE);
         DungeonMap map = DungeonMap.createBossArena(layoutSeed, TITLE, warden);
         map.setWardenArena(plan, new WardenArena());
         return map;

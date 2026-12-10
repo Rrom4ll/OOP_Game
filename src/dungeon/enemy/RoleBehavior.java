@@ -4,17 +4,20 @@ import dungeon.game.Player;
 
 /** Roles share the same leash, movement and one-action scheduler as ordinary pursuers. */
 public enum RoleBehavior implements EnemyBehavior {
-    ARCHER("Archer"), BRUTE("Brute"), VENOM("Venom Crawler"), MAGE("Mage");
+    ARCHER("Archer"), BRUTE("Brute"), VENOM("Venom Crawler"), MAGE("Mage"),
+    BRAMBLE_HOUND("Bramble Hound"), BARK_SENTINEL("Bark Sentinel"), THORNSPITTER("Thornspitter");
     private final String role;
     RoleBehavior(String role) { this.role = role; }
     public String getRoleName() { return role; }
     public boolean isStationary() { return false; }
     public EnemyTurnEvent takeTurn(Enemy e, EnemyTurnContext ctx) {
         if (!e.isAlive() || !ctx.getPlayer().isAlive()) return null;
-        if (this == BRUTE) {
+        if (this == BRUTE || this == BARK_SENTINEL || this == BRAMBLE_HOUND) {
             EnemyAiConfig c = ctx.getConfig();
+            int cadence = this == BRAMBLE_HOUND ? 1 : c.getMoveIntervalTurns();
+            int windup = this == BRAMBLE_HOUND ? c.getWindupTurns() : c.getWindupTurns() + 1;
             return PursuerBehavior.INSTANCE.takeTurn(e, new EnemyTurnContext(ctx.getMap(), ctx.getPlayer(),
-                    new EnemyAiConfig(c.getDetectionRange(), c.getLeashRadius(), c.getMoveIntervalTurns(), c.getWindupTurns() + 1),
+                    new EnemyAiConfig(c.getDetectionRange(), c.getLeashRadius(), cadence, windup),
                     ctx.getWorldTurn(), ctx.isProvoked(e) ? e : null));
         }
         if (this == VENOM) {
@@ -23,19 +26,24 @@ public enum RoleBehavior implements EnemyBehavior {
             return event;
         }
         Player p = ctx.getPlayer();
-        boolean aligned = this == MAGE || e.getX() == p.getX() || e.getY() == p.getY();
+        boolean locksTile = this == MAGE || this == THORNSPITTER;
+        boolean aligned = locksTile || e.getX() == p.getX() || e.getY() == p.getY();
         boolean canFire = ctx.isPlayerWithinHomeZone(e) && ctx.canDetectPlayer(e) && aligned;
         if (this == ARCHER && e.getWindupProgress() > 0
                 && !((e.getX() == e.getAimedX() && p.getX() == e.getAimedX())
                 || (e.getY() == e.getAimedY() && p.getY() == e.getAimedY()))) {
             e.resetWindup();
         }
-        // Mage resolves its previously marked tile; moving away dodges it rather than retargeting.
-        if (this == MAGE && e.getWindupProgress() >= 2 && ctx.isPlayerWithinHomeZone(e)) {
+        int required = locksTile ? 2 : ctx.getConfig().getWindupTurns();
+        // A locked shot can miss if the player moves before it resolves.
+        if (locksTile && e.getWindupProgress() >= required && ctx.isPlayerWithinHomeZone(e)) {
             boolean hit = e.getAimedX() == p.getX() && e.getAimedY() == p.getY()
                     && ctx.hasLineOfSightToPlayer(e) && ctx.distanceToPlayer(e) <= ctx.getConfig().getDetectionRange();
             e.resetWindup(); e.setIntent(EnemyIntent.ALERT);
-            return hit ? ctx.resolveRangedStrike(e) : event(e, p, EnemyTurnEvent.Kind.ALERTED);
+            if (!hit) return event(e, p, EnemyTurnEvent.Kind.ALERTED);
+            EnemyTurnEvent strike = ctx.resolveRangedStrike(e);
+            if (this == THORNSPITTER && strike != null && p.isAlive()) p.poison(2);
+            return strike;
         }
         if (!canFire) {
             e.resetWindup();
@@ -43,7 +51,6 @@ public enum RoleBehavior implements EnemyBehavior {
         }
         e.recordLastSeen(p.getX(), p.getY());
         e.setAlerted(true);
-        int required = this == MAGE ? 2 : ctx.getConfig().getWindupTurns();
         if (e.getWindupProgress() >= required) return ctx.resolveRangedStrike(e);
         if (e.getWindupProgress() == 0) e.aimAt(p.getX(), p.getY());
         e.incrementWindup(); e.setIntent(EnemyIntent.WINDUP);

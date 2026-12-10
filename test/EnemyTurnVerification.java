@@ -222,9 +222,9 @@ public final class EnemyTurnVerification {
         Player p = g.getPlayer();
         assertEquals(0, g.getWorldTurn(), "Starts at worldTurn 0");
 
-        // 0-turn commands: empty, invalid, S (no retreat), wall bump, menus, VIEW
+        // 0-turn commands: empty, invalid, wall bump, menus, VIEW
         int cmdBefore = g.getCommandCount();
-        runCommands(g, "", "   ", "S", "INVALID", "OPEN", "I", "0", "M", "0", "E", "SKILLS");
+        runCommands(g, "", "   ", "INVALID", "OPEN", "I", "0", "M", "0", "E", "SKILLS");
         assertEquals(0, g.getWorldTurn(), "Invalid, S, empty, OPEN-none, and menus consume 0 world turns");
         assertTrue(g.getCommandCount() > cmdBefore, "commandCount incremented independently of worldTurn");
 

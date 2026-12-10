@@ -12,9 +12,8 @@ import java.util.Random;
  * Real world chest entity with stable identity, position, and lifecycle state
  * ({@link State#UNOPENED} -> {@link State#OPENING} -> {@link State#CLAIMED}).
  *
- * Type is rolled once per run and hidden behind {@link #getRevealedType()} while
- * {@link State#UNOPENED}, ensuring closed chests never leak their type or rewards
- * through art, map, labels, context text, or glow.
+ * Mystery chests hide their category until opened. Rootbound alcoves advertise the skill
+ * category while keeping the cards and their rarity hidden.
  */
 public final class Chest {
     public enum State {
@@ -58,8 +57,8 @@ public final class Chest {
         if (resolvedRisk == ChestRiskType.CURSED && curseSpec == null) {
             throw new IllegalArgumentException("Cursed chest requires a non-null CurseSpec");
         }
-        if (resolvedRisk == ChestRiskType.ELITE_GUARDED
-                && (guardingEnemyId == null || guardingEnemyId.isBlank())) {
+        boolean guarded = resolvedRisk == ChestRiskType.ELITE_GUARDED || resolvedRisk == ChestRiskType.ROOTBOUND_GUARDED;
+        if (guarded && (guardingEnemyId == null || guardingEnemyId.isBlank())) {
             throw new IllegalArgumentException("Elite-guarded chest requires a non-blank guardingEnemyId");
         }
         this.id = id;
@@ -68,7 +67,7 @@ public final class Chest {
         this.secretType = secretType;
         this.riskType = resolvedRisk;
         this.curseSpec = resolvedRisk == ChestRiskType.CURSED ? curseSpec : null;
-        this.guardingEnemyId = resolvedRisk == ChestRiskType.ELITE_GUARDED ? guardingEnemyId : null;
+        this.guardingEnemyId = guarded ? guardingEnemyId : null;
         this.qualityTier = qualityTier != null ? qualityTier : RewardQualityTier.STANDARD;
         this.state = State.UNOPENED;
         this.cursePaid = false;
@@ -92,6 +91,11 @@ public final class Chest {
      */
     public static Chest createEliteGuarded(String id, int x, int y, ChestType secretType, String guardingEnemyId) {
         return new Chest(id, x, y, secretType, ChestRiskType.ELITE_GUARDED, null, guardingEnemyId, RewardQualityTier.IMPROVED);
+    }
+
+    Chest asRootboundSkillChest() {
+        return new Chest(id, x, y, ChestType.SKILL, ChestRiskType.ROOTBOUND_GUARDED, null,
+                guardingEnemyId, RewardQualityTier.IMPROVED);
     }
 
     public String getId() {
@@ -131,7 +135,11 @@ public final class Chest {
     }
 
     public boolean isEliteGuarded() {
-        return riskType == ChestRiskType.ELITE_GUARDED;
+        return riskType == ChestRiskType.ELITE_GUARDED || isRootboundGuarded();
+    }
+
+    public boolean isRootboundGuarded() {
+        return riskType == ChestRiskType.ROOTBOUND_GUARDED;
     }
 
     public CurseSpec getCurseSpec() {
@@ -151,8 +159,7 @@ public final class Chest {
     }
 
     /**
-     * Strictly neutral name while unopened (marks RISK only on Cursed/Elite chests;
-     * NEVER leaks Equipment / Status / Skill category or rarity before opened).
+     * Displays the chest's risk or known alcove reward before it opens.
      */
     public String getDisplayName() {
         switch (state) {
@@ -160,9 +167,8 @@ public final class Chest {
                 if (riskType == ChestRiskType.CURSED) {
                     return "Cursed Chest [RISK]";
                 }
-                if (riskType == ChestRiskType.ELITE_GUARDED) {
-                    return "Elite Chest [RISK]";
-                }
+                if (isRootboundGuarded()) return "Rootbound Skill Chest";
+                if (isEliteGuarded()) return "Elite Chest [RISK]";
                 return "Treasure Chest";
             case OPENING:
                 return secretType.getLabel();
