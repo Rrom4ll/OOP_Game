@@ -46,7 +46,7 @@ public final class RewardGenerator {
     }
     public RewardOffer generateOffer(RewardSource source, int level, Player player, Random rng,
                                      RewardQualityTier quality, RiskRewardConfig risk) {
-        return source == null ? null : generateFromPool(source, level, pool(source), player, rng, quality, risk);
+        return source == null ? null : roll(source, level, pool(source), player, rng, quality, risk, true);
     }
     public RewardOffer generateFromPool(RewardSource source, int level, List<RewardDefinition> pool,
                                         Player player, Random rng) {
@@ -54,6 +54,11 @@ public final class RewardGenerator {
     }
     public RewardOffer generateFromPool(RewardSource source, int level, List<RewardDefinition> pool,
                                         Player player, Random rng, RewardQualityTier quality, RiskRewardConfig risk) {
+        return roll(source, level, pool, player, rng, quality, risk, false);
+    }
+    private RewardOffer roll(RewardSource source, int level, List<RewardDefinition> pool,
+                             Player player, Random rng, RewardQualityTier quality, RiskRewardConfig risk,
+                             boolean allowAccessories) {
         if (source == null || pool == null || player == null || !player.isAlive() || rng == null) return null;
         RewardQualityTier tier = quality != null ? quality : RewardQualityTier.STANDARD;
         RiskRewardConfig rc = risk != null ? risk : RiskRewardConfig.DEFAULT;
@@ -99,6 +104,14 @@ public final class RewardGenerator {
                 if (d.getId().equals(cards.get(i).getDefinitionId())) break;
             }
             if (replacement != null) { cards.set(i, replacement.createCardFor(player, guaranteed, config)); qualified++; }
+        }
+        // Roll after base rewards so the original rarity and improved guarantees survive.
+        if (allowAccessories && source.getCategory() == RewardCategory.EQUIPMENT && cards.size() == 3
+                && cards.stream().allMatch(EquipmentRewardCard.class::isInstance)
+                && rng.nextInt(100) < (tier.isImproved() ? 75 : 50)) {
+            int at = rng.nextInt(cards.size());
+            var kinds = dungeon.item.EquipmentCatalog.accessories();
+            cards.set(at, new EquipmentRewardCard(kinds.get(rng.nextInt(kinds.size())), cards.get(at).getRarity()));
         }
         String title = source == RewardSource.LEVEL_UP && level > 0 ? "LEVEL " + level + " REWARD"
                 : source.getLabel().toUpperCase(java.util.Locale.ROOT) + (tier.isImproved() ? " [IMPROVED]" : "");

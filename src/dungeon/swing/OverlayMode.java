@@ -10,6 +10,7 @@ public enum OverlayMode {
     REWARD,
     SKILLS,
     INVENTORY,
+    CHARACTER,
     TRADE,
     FUSION,
     INVENTORY_CHOICE,

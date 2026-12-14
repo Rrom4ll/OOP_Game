@@ -5,7 +5,11 @@ package dungeon.item;
  */
 public enum EquipmentSlot {
     WEAPON("Weapon"),
-    ARMOR("Armor");
+    ARMOR("Armor"),
+    RING("Ring"),
+    HANDS("Gloves"),
+    FEET("Boots"),
+    NECK("Amulet");
 
     private final String label;
 

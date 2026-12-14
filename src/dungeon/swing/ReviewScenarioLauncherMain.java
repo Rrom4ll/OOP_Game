@@ -186,7 +186,7 @@ public final class ReviewScenarioLauncherMain {
         seedLbl.setForeground(TEXT_MAIN);
         seedPanel.add(seedLbl);
 
-        JTextField seedField = new JTextField("K7MP4X9R", 10);
+        JTextField seedField = new JTextField("K7MP4X9R2TX6", 14);
         seedField.setBackground(BG_CARD);
         seedField.setForeground(TEXT_MAIN);
         seedField.setCaretColor(TEXT_MAIN);
@@ -211,7 +211,7 @@ public final class ReviewScenarioLauncherMain {
                 parsedSeed = dungeon.world.SeedCode.parse(raw);
             } catch (IllegalArgumentException ex) {
                 JOptionPane.showMessageDialog(frame,
-                        "Enter an 8-character run code (e.g. K7MP4X9R).",
+                        ex.getMessage(),
                         "Invalid Seed", JOptionPane.WARNING_MESSAGE);
                 return;
             }

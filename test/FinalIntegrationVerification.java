@@ -236,7 +236,7 @@ public final class FinalIntegrationVerification {
                 "Required regression fixture exists: " + winRoute);
 
         // Production content pools strictly preserved (no invented content, Relics deferred)
-        assertEquals(8, EquipmentCatalog.getAll().size(), "EquipmentCatalog has eight approved definitions");
+        assertEquals(14, EquipmentCatalog.getAll().size(), "EquipmentCatalog includes firearms and archery weapons");
         assertEquals("Iron Sword", EquipmentCatalog.IRON_SWORD.getName(), "Iron Sword registered");
         assertEquals("Leather Armor", EquipmentCatalog.LEATHER_ARMOR.getName(), "Leather Armor registered");
         assertEquals(10, SkillCatalog.getAll().size(), "SkillCatalog has ten production definitions");

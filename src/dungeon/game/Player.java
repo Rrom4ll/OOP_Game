@@ -1,6 +1,10 @@
 package dungeon.game;
 
 import dungeon.item.Armor;
+import dungeon.item.Accessory;
+import dungeon.item.EquipmentSlot;
+import dungeon.item.Ammunition;
+import dungeon.item.RangedWeapon;
 import dungeon.item.Item;
 import dungeon.item.KeyItem;
 import dungeon.item.Weapon;
@@ -19,10 +23,12 @@ import dungeon.world.Direction;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Random;
 import java.util.Set;
 
@@ -32,9 +38,11 @@ public class Player {
     private final RewardConfig rewardConfig;
     private final SkillRegistry skillRegistry;
     private final AdventurerClass adventurerClass;
-    private final java.util.EnumMap<Mastery, Integer> masteryRanks = new java.util.EnumMap<>(Mastery.class);
+    private final EnumMap<Mastery, Integer> masteryRanks = new EnumMap<>(Mastery.class);
     private int masteryChoices;
     private boolean braceCounterReady;
+    private enum ArcaneFocus { EMPTY, BUILDING, READY, SPENT }
+    private ArcaneFocus arcaneFocus = ArcaneFocus.EMPTY;
     private final Random regularSkillOfferRng;
     private int x;
     private int y;
@@ -56,7 +64,11 @@ public class Player {
     private int floorNumber = 1;
 
     public int getFloorNumber() { return floorNumber; }
-    void setFloorNumber(int floor) { floorNumber = Math.max(1, floor); }
+    void setFloorNumber(int floor) {
+        int next = Math.max(1, floor);
+        if (next != floorNumber) arcaneFocus = ArcaneFocus.EMPTY;
+        floorNumber = next;
+    }
     public int getItemLevel() { return 1 + (floorNumber - 1) / 2; }
     public int getSkillCapacity() { return skillLoadout.capacity(); }
     public List<String> getEquippedSkillIds() { return skillLoadout.equipped(); }
@@ -78,6 +90,19 @@ public class Player {
     private PendingSkillEffect pendingSkillEffect;
     private final java.util.Map<String, Integer> skillReadyTurns = new java.util.HashMap<>();
     private int bracePower;
+    private int armorGuard;
+    private int armorGuardAbsorbed;
+
+    void prepareArmorGuard(Armor.Trait trigger) {
+        armorGuard = equippedArmor != null && equippedArmor.getTrait() == trigger
+                ? effectiveArmorDefense(trigger.protection()) : 0;
+        armorGuardAbsorbed = 0;
+    }
+
+    int finishArmorGuard() {
+        armorGuard = 0;
+        return armorGuardAbsorbed;
+    }
     private int poisonTurns;
     private int burnTurns;
     public int getSkillCooldown(Skill skill, int turn) { return Math.max(0, skillReadyTurns.getOrDefault(skill.getId(), 0) - turn); }
@@ -107,13 +132,16 @@ public class Player {
     }
 
     private int receiveStrikeWithDefense(int attack, int defense) {
-        int unbracedDamage = Math.max(1, attack - defense);
+        int rawDamage = Math.max(1, attack - defense);
+        int unbracedDamage = Math.max(1, rawDamage - armorGuard);
+        armorGuardAbsorbed += rawDamage - unbracedDamage;
+        armorGuard = 0;
         int damage = Math.max(1, unbracedDamage - bracePower);
         if (adventurerClass == AdventurerClass.VANGUARD && damage < unbracedDamage) {
             braceCounterReady = true;
         }
         bracePower = 0;
-        return takeDamage(damage);
+        return takeDamage(effects.incoming(damage, damage < rawDamage));
     }
     private int gold = 10;
 
@@ -127,10 +155,87 @@ public class Player {
         gold -= amount;
     }
 
+    final AccessoryEffects effects = new AccessoryEffects(this);
+    private final EnumMap<EquipmentSlot, Accessory> accessories = new EnumMap<>(EquipmentSlot.class);
+    private int gearHp, gearMana;
+
+    public Accessory accessory(EquipmentSlot slot) { return accessories.get(slot); }
+    public Item equipped(EquipmentSlot slot) {
+        return switch (slot) {
+            case WEAPON -> equippedWeapon;
+            case ARMOR -> equippedArmor;
+            default -> accessory(slot);
+        };
+    }
+    public boolean isEquipped(Item item) {
+        return item != null && (item == equippedWeapon || item == equippedArmor || accessories.containsValue(item));
+    }
+
+    public void wear(EquipmentSlot slot, Accessory value) {
+        if (value != null && (slot != value.kind().slot || !inventory.contains(value))) {
+            throw new IllegalArgumentException("Accessory must be owned and fit the slot");
+        }
+        if (accessory(slot) == value) return;
+        if (value == null) accessories.remove(slot);
+        else accessories.put(slot, value);
+        effects.changed(slot);
+        gearHp = gearMana = 0;
+        for (Accessory a : accessories.values()) {
+            gearHp += a.kind().hp;
+            gearMana += a.kind().mana;
+        }
+        hp = Math.min(hp, getMaxHp());
+        mana = Math.min(mana, getMaxMana());
+    }
+
+    public String effectProgress(EquipmentSlot slot, int turn) { return effects.progress(slot, turn); }
+
     private Weapon equippedWeapon;
     private Armor equippedArmor;
     private final ArrayList<Item> inventory;
-    private final int[] inventoryCapacity = {3, 3, 5};
+    private final int[] inventoryCapacity = {3, 3, 5, 20, 6};
+    private final EnumMap<Ammunition.Family, Ammunition.Effect> selectedAmmunition = new EnumMap<>(Ammunition.Family.class);
+
+    public Ammunition.Effect selectedAmmunition(Ammunition.Family family) {
+        return selectedAmmunition.getOrDefault(family, Ammunition.Effect.STANDARD);
+    }
+
+    public void selectAmmunition(Ammunition.Family family, Ammunition.Effect effect) {
+        selectedAmmunition.put(family, effect);
+    }
+
+    public boolean hasAmmunition(Ammunition.Family family) {
+        return inventory.stream().anyMatch(item -> item instanceof Ammunition ammo && ammo.family() == family);
+    }
+
+    public int ammoCount(Ammunition.Family family, Ammunition.Effect effect) {
+        return (int) inventory.stream().filter(Ammunition.class::isInstance).map(Ammunition.class::cast)
+                .filter(ammo -> ammo.family() == family && ammo.effect() == effect).count();
+    }
+
+    public Ammunition takeSelectedAmmunition(Ammunition.Family family) {
+        Ammunition.Effect effect = selectedAmmunition(family);
+        for (int i = 0; i < inventory.size(); i++) {
+            if (inventory.get(i) instanceof Ammunition ammo && ammo.family() == family && ammo.effect() == effect) {
+                inventory.remove(i);
+                return ammo;
+            }
+        }
+        return null;
+    }
+
+    public Ammunition.Effect cycleAmmunition(Ammunition.Family family) {
+        Ammunition.Effect[] effects = Ammunition.Effect.values();
+        int current = selectedAmmunition(family).ordinal();
+        for (int i = 1; i <= effects.length; i++) {
+            Ammunition.Effect next = effects[(current + i) % effects.length];
+            if (ammoCount(family, next) > 0) {
+                selectAmmunition(family, next);
+                return next;
+            }
+        }
+        return selectedAmmunition(family);
+    }
     private boolean inventoryLimited = true;
     public boolean isInventoryLimited() { return inventoryLimited; }
     /** Only the explicit content-gallery review scenario bypasses storage limits. */
@@ -139,7 +244,7 @@ public class Player {
         return category == InventoryPolicy.Category.KEY ? Integer.MAX_VALUE : inventoryCapacity[category.ordinal()];
     }
     public void increaseInventoryCapacity(InventoryPolicy.Category category, int amount) {
-        if(amount<=0 || category==InventoryPolicy.Category.KEY) return;
+        if(amount<=0 || category==InventoryPolicy.Category.KEY || category==InventoryPolicy.Category.AMMUNITION || category==InventoryPolicy.Category.ACCESSORY) return;
         inventoryCapacity[category.ordinal()] = (int)Math.min(Integer.MAX_VALUE,(long)getInventoryCapacity(category)+amount);
     }
     public boolean canAddItem(Item item) { return item!=null && !inventory.contains(item) && InventoryPolicy.canAdd(this,item); }
@@ -152,15 +257,28 @@ public class Player {
         inventory.remove(second);
         if (replaceWeapon) equippedWeapon = (Weapon) result;
         if (replaceArmor) equippedArmor = (Armor) result;
+        if (result instanceof Accessory a && (isEquipped(first) || isEquipped(second))) wear(a.kind().slot, a);
+        if (first instanceof RangedWeapon a && second instanceof RangedWeapon b) {
+            for (RangedWeapon gun : List.of(a, b)) {
+                for (Ammunition.Effect effect : gun.loadedRounds()) {
+                    inventory.add(new Ammunition(gun.ammoFamily(), effect));
+                }
+            }
+        }
         return result;
     }
 
     public boolean replaceItem(Item outgoing, Item incoming) {
         if (incoming == null || inventory.contains(incoming) || outgoing instanceof KeyItem
-                || outgoing == equippedWeapon || outgoing == equippedArmor
+                || isEquipped(outgoing)
                 || InventoryPolicy.category(outgoing) != InventoryPolicy.category(incoming)) return false;
         int index = inventory.indexOf(outgoing);
         if (index < 0) return false;
+        if (incoming instanceof RangedWeapon gun) {
+            int removedAmmo = outgoing instanceof RangedWeapon old ? old.loadedCount() : 0;
+            int ammo = InventoryPolicy.usedSlots(this, InventoryPolicy.Category.AMMUNITION);
+            if (ammo - removedAmmo + gun.loadedCount() > getInventoryCapacity(InventoryPolicy.Category.AMMUNITION)) return false;
+        }
         inventory.set(index, incoming);
         return true;
     }
@@ -180,7 +298,7 @@ public class Player {
 
     public Player(int startX, int startY, Direction startDirection, RewardConfig rewardConfig,
                   SkillRegistry skillRegistry, Random regularSkillOfferRng, AdventurerClass adventurerClass) {
-        this.adventurerClass = java.util.Objects.requireNonNull(adventurerClass);
+        this.adventurerClass = Objects.requireNonNull(adventurerClass);
         this.rewardConfig = rewardConfig != null ? rewardConfig : RewardConfig.DEFAULT;
         this.skillRegistry = skillRegistry != null ? skillRegistry : SkillCatalog.DEFAULT_REGISTRY;
         this.regularSkillOfferRng = regularSkillOfferRng != null ? regularSkillOfferRng : new Random(0L);
@@ -203,12 +321,10 @@ public class Player {
         this.inventory = new ArrayList<>();
         if (adventurerClass.weapon() != null) {
             Weapon weapon = (Weapon) adventurerClass.weapon().createItem(RewardRarity.NORMAL);
-            addItem(weapon);
             equipWeapon(weapon);
         }
         if (adventurerClass.armor() != null) {
             Armor armor = (Armor) adventurerClass.armor().createItem(RewardRarity.NORMAL);
-            addItem(armor);
             equipArmor(armor);
         }
         Item spare = adventurerClass.createSpare();
@@ -238,10 +354,38 @@ public class Player {
         masteryChoices++;
     }
 
+    public boolean hasBraceCounter() {
+        return braceCounterReady;
+    }
+
     int consumeBraceCounterBonus() {
         if (!braceCounterReady) return 0;
         braceCounterReady = false;
         return 2 + 2 * getMasteryRank(Mastery.RIPOSTE);
+    }
+
+    boolean recordArcaneImpact(boolean fullCharge) {
+        if (adventurerClass != AdventurerClass.ARCANIST || hasArcaneFocus() || usedArcaneFocus()) return false;
+        arcaneFocus = fullCharge || arcaneFocus == ArcaneFocus.BUILDING ? ArcaneFocus.READY : ArcaneFocus.BUILDING;
+        return hasArcaneFocus();
+    }
+
+    public int getArcaneFocusProgress() {
+        return arcaneFocus == ArcaneFocus.BUILDING ? 1 : 0;
+    }
+
+    public boolean hasArcaneFocus() {
+        return arcaneFocus == ArcaneFocus.READY;
+    }
+
+    public boolean usedArcaneFocus() {
+        return arcaneFocus == ArcaneFocus.SPENT;
+    }
+
+    int consumeArcaneFocus() {
+        if (!hasArcaneFocus() || mana == getMaxMana()) return 0;
+        arcaneFocus = ArcaneFocus.SPENT;
+        return restoreMana(5);
     }
 
     int getBasicAttackManaRecovery() {
@@ -289,7 +433,7 @@ public class Player {
     }
 
     public int getMaxHp() {
-        return maxHp;
+        return Math.max(1, maxHp + gearHp);
     }
 
     public int getExp() {
@@ -369,7 +513,7 @@ public class Player {
     }
 
     public int getMana() { return mana; }
-    public int getMaxMana() { return maxMana; }
+    public int getMaxMana() { return maxMana + gearMana; }
     public int getWishdomPoints() { return wishdomPoints; }
     public PendingSkillEffect getPendingSkillEffect() { return pendingSkillEffect; }
 
@@ -384,7 +528,7 @@ public class Player {
 
     public int restoreMana(int amount) {
         if (!isAlive() || amount <= 0) return 0;
-        int restored = Math.min(amount, maxMana - mana);
+        int restored = Math.min(amount, getMaxMana() - mana);
         mana += restored;
         return restored;
     }
@@ -668,14 +812,24 @@ public class Player {
         return Collections.unmodifiableList(inventory);
     }
 
+    public int freeAmmunitionSlots() {
+        var category = InventoryPolicy.Category.AMMUNITION;
+        return Math.max(0, getInventoryCapacity(category) - InventoryPolicy.usedSlots(this, category));
+    }
+
     public boolean addItem(Item item) {
+        if (item instanceof Ammunition ammo && ammo.quantity() > 1) {
+            if (!canAddItem(ammo)) return false;
+            for (int i = 0; i < ammo.quantity(); i++) inventory.add(new Ammunition(ammo.family(), ammo.effect()));
+            return true;
+        }
         if (!canAddItem(item)) return false;
         inventory.add(item);
         return true;
     }
 
     public boolean removeItem(Item item) {
-        return item != equippedWeapon && item != equippedArmor && inventory.remove(item);
+        return !isEquipped(item) && inventory.remove(item);
     }
 
     public boolean equipWeapon(Weapon weapon) {
@@ -701,11 +855,11 @@ public class Player {
     }
 
     public int heal(int amount) {
-        if (!isAlive() || amount <= 0 || hp >= maxHp) {
+        if (!isAlive() || amount <= 0 || hp >= getMaxHp()) {
             return 0;
         }
-        int actual = Math.min(amount, maxHp - hp);
-        hp = Math.min(maxHp, hp + actual);
+        int actual = Math.min(amount, getMaxHp() - hp);
+        hp = Math.min(getMaxHp(), hp + actual);
         return actual;
     }
 

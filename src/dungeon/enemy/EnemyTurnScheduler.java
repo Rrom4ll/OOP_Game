@@ -30,10 +30,15 @@ public final class EnemyTurnScheduler {
     }
 
     public List<EnemyTurnEvent> runEnemyPhase(DungeonMap map, Player player, int worldTurn, Enemy provokedEnemy) {
+        return runEnemyPhase(map, player, worldTurn, provokedEnemy, false);
+    }
+
+    public List<EnemyTurnEvent> runEnemyPhase(DungeonMap map, Player player, int worldTurn,
+                                              Enemy provokedEnemy, boolean floorHunting) {
         if (map == null || player == null || !player.isAlive()) {
             return Collections.emptyList();
         }
-        EnemyTurnContext context = new EnemyTurnContext(map, player, config, worldTurn, provokedEnemy);
+        EnemyTurnContext context = new EnemyTurnContext(map, player, config, worldTurn, provokedEnemy, floorHunting);
         List<EnemyTurnEvent> events = new ArrayList<>();
         for (Enemy enemy : map.getEnemies()) {
             if (!player.isAlive()) {
@@ -46,7 +51,12 @@ public final class EnemyTurnScheduler {
                 continue;
             }
             enemy.setLastActedWorldTurn(worldTurn);
-            EnemyTurnEvent event = enemy.getBehavior().takeTurn(enemy, context);
+            EnemyBehavior behavior = enemy.getBehavior();
+            if (context.isHunting(enemy)) {
+                if (enemy.isDormant()) enemy.engage();
+                if (behavior.isStationary() || !context.canDetectPlayer(enemy)) behavior = PursuerBehavior.INSTANCE;
+            }
+            EnemyTurnEvent event = behavior.takeTurn(enemy, context);
             if (event != null) {
                 events.add(event);
             }

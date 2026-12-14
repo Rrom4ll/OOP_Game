@@ -18,7 +18,7 @@ public enum RoleBehavior implements EnemyBehavior {
             int windup = this == BRAMBLE_HOUND ? c.getWindupTurns() : c.getWindupTurns() + 1;
             return PursuerBehavior.INSTANCE.takeTurn(e, new EnemyTurnContext(ctx.getMap(), ctx.getPlayer(),
                     new EnemyAiConfig(c.getDetectionRange(), c.getLeashRadius(), cadence, windup),
-                    ctx.getWorldTurn(), ctx.isProvoked(e) ? e : null));
+                    ctx.getWorldTurn(), ctx.isProvoked(e) ? e : null, ctx.isHunting(e)));
         }
         if (this == VENOM) {
             EnemyTurnEvent event = PursuerBehavior.INSTANCE.takeTurn(e, ctx);

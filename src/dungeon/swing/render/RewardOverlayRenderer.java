@@ -227,6 +227,10 @@ public final class RewardOverlayRenderer {
             int index = i;
             hits.add(new OverlayRenderer.HitRegion(bounds, () -> controller.interactRewardCard(index), null));
         }
+        Rectangle pause = new Rectangle(modal.x + 24, modal.y + modal.height - 50, 132, 30);
+        UiTheme.drawFlatButton(g, pause, "[Esc] Pause", isHovered(pause, hover), false,
+                UiTheme.BORDER_SUBTLE, UiTheme.FONT_PIXEL_SMALL);
+        hits.add(new OverlayRenderer.HitRegion(pause, controller::openPause, null));
         Rectangle confirm = new Rectangle(modal.x + (modal.width - 300) / 2, modal.y + modal.height - 72, 300, 44);
         if (offer.getSelectedIndex() >= 0) {
             UiTheme.drawFlatButton(g, confirm, "[Enter] Learn Mastery", isHovered(confirm, hover), false,
@@ -357,37 +361,44 @@ public final class RewardOverlayRenderer {
             RarityStyle.paintCardCorners(g2, drawRect, rarity);
 
             boolean equipmentFace=card instanceof dungeon.reward.EquipmentRewardCard;
+            boolean accessory=card instanceof dungeon.reward.EquipmentRewardCard gear && gear.getItemDefinition().accessory()!=null;
 
             // Card Title
             g2.setFont(UiTheme.FONT_PIXEL_LARGE);
             g2.setColor(UiTheme.TEXT_PRIMARY);
-            drawCenteredClipped(g2, card.getTitle(), drawRect.x + 12, drawRect.width - 24, drawRect.y + (equipmentFace ? 78 : 98));
+            drawCenteredClipped(g2, card.getTitle(), drawRect.x + 12, drawRect.width - 24, drawRect.y + (equipmentFace ? (drawRect.height<330 ? 66 : 78) : 98));
 
             if(equipmentFace) {
+                int top=drawRect.height<330 ? 71 : 89;
+                int bottom=drawRect.height-(accessory ? 128 : 118);
                 ItemArtPainter.paint(g2,((dungeon.reward.EquipmentRewardCard)card).getItemDefinition().getId(),
-                        new Rectangle(drawRect.x+18,drawRect.y+96,drawRect.width-36,Math.max(16,drawRect.height-216)));
+                        new Rectangle(drawRect.x+18,drawRect.y+top,drawRect.width-36,Math.max(16,bottom-top)));
             }
 
             // Prominent Delta Headline (player-aware so duplicate skills show actual +half-base gain)
-            g2.setFont(UiTheme.FONT_PIXEL_HERO);
+            g2.setFont(accessory ? UiTheme.FONT_PIXEL_LARGE : UiTheme.FONT_PIXEL_HERO);
             g2.setColor(rarityColor);
-            drawCenteredClipped(g2, card.getHeadlineDeltaForPlayer(player), drawRect.x + 12, drawRect.width - 24, drawRect.y + (equipmentFace ? drawRect.height-84 : 138));
+            String headline = (accessory ? ((dungeon.reward.EquipmentRewardCard)card).getSlot().getLabel()+"   " : "")
+                    + card.getHeadlineDeltaForPlayer(player);
+            drawCenteredClipped(g2, headline, drawRect.x + 12, drawRect.width - 24,
+                    drawRect.y + (equipmentFace ? drawRect.height-(accessory?108:84) : 138));
 
             if(equipmentFace) {
-                String desc=((dungeon.reward.EquipmentRewardCard)card).getItemDefinition().getDescription();
+                var definition = ((dungeon.reward.EquipmentRewardCard)card).getItemDefinition();
+                String desc = definition.accessory() == null ? definition.getDescription() : card.getDescriptionForPlayer(player);
                 if(desc!=null && !desc.trim().isEmpty()) {
                     g2.setFont(UiTheme.FONT_PIXEL_SMALL);
                     g2.setColor(UiTheme.TEXT_SECONDARY);
                     int textW=drawRect.width-28;
                     List<String> descLines=UiTheme.wrapText(desc.trim(),g2.getFontMetrics(),textW);
-                    int lineCount=Math.min(2,descLines.size());
-                    int descY=drawRect.y+drawRect.height-(lineCount>1?66:58);
+                    int lineCount=Math.min(accessory?3:2,descLines.size());
+                    int descY=drawRect.y+drawRect.height-(accessory?85:lineCount>1?66:58);
                     for(int li=0;li<lineCount;li++) {
                         String line=descLines.get(li);
                         if(li==lineCount-1 && descLines.size()>lineCount) {
                             line=line+"..";
                         }
-                        drawCenteredClipped(g2,line,drawRect.x+14,textW,descY+li*14);
+                        drawCenteredClipped(g2,line,drawRect.x+14,textW,descY+li*(accessory?16:14));
                     }
                 }
             }

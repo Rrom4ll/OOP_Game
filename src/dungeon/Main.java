@@ -195,7 +195,7 @@ public class Main {
         System.out.println("  java -cp game.jar dungeon.Main [--seed <code>] [--scenario <id>] [--fixed-map] [--map-size small|medium|large]");
         System.out.println("                                 [--size 240x70|160x50|120x40] [--plain] [--script <file>] [--state]");
         System.out.println("Options:");
-        System.out.println("  --seed <code>        Replay an 8-character run code (legacy integers also accepted)");
+        System.out.println("  --seed <code>        Replay a 12-character run code (8-character codes and integers also accepted)");
         System.out.println("  --scenario <id>      Run a deterministic review scenario (authoritative rules)");
         System.out.println("  --list-scenarios     List available deterministic review scenarios and exit");
         System.out.println("  --fixed-map          Use the deterministic 35x25 Floor 1 geometry fixture (current gameplay rules)");

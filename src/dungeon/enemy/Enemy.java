@@ -41,6 +41,46 @@ public class Enemy {
     void aimAt(int x, int y) { aimedX = x; aimedY = y; }
     public int getAimedX() { return aimedX; }
     public int getAimedY() { return aimedY; }
+    private int ammoBurnThrough = -1;
+    private int ammoPoisonThrough = -1;
+    private int lastAmmoBurnApplied = -1;
+    private int lastAmmoPoisonApplied = -1;
+
+    public void applyAmmoBurn(int turn) {
+        burn(turn, 2);
+    }
+
+    public void applyAmmoPoison(int turn) {
+        poison(turn, 3);
+    }
+
+    // Refresh expiry without skipping damage already due this turn.
+    public void burn(int turn, int duration) {
+        if (ammoBurnThrough < turn) lastAmmoBurnApplied = turn;
+        ammoBurnThrough = Math.max(ammoBurnThrough, turn + duration);
+    }
+
+    public void poison(int turn, int duration) {
+        if (ammoPoisonThrough < turn) lastAmmoPoisonApplied = turn;
+        ammoPoisonThrough = Math.max(ammoPoisonThrough, turn + duration);
+    }
+
+    public int burnLeft(int turn) { return Math.max(0, ammoBurnThrough - turn); }
+    public int poisonLeft(int turn) { return Math.max(0, ammoPoisonThrough - turn); }
+    public String statusSuffix(int turn) {
+        int fire = burnLeft(turn), toxin = poisonLeft(turn);
+        return (fire > 0 ? "  Burn " + fire : "") + (toxin > 0 ? "  Poison " + toxin : "")
+                + (rootThroughTurn > turn ? "  Root " + (rootThroughTurn - turn) : "");
+    }
+
+    public void extinguish() { ammoBurnThrough = -1; }
+
+    public int ammoStatusDamage(int turn) {
+        int burn = turn > lastAmmoBurnApplied && turn <= ammoBurnThrough ? 1 : 0;
+        int poison = turn > lastAmmoPoisonApplied && turn <= ammoPoisonThrough ? 1 : 0;
+        return burn + poison;
+    }
+
     public void rootUntil(int turn) { rootThroughTurn = Math.max(rootThroughTurn, turn); }
     public boolean isRooted(int turn) { return turn <= rootThroughTurn; }
 
@@ -233,7 +273,11 @@ public class Enemy {
     }
 
     public boolean canMoveOnTurn(int currentWorldTurn, EnemyAiConfig config) {
-        if (behavior.isStationary() || !isAlive()) {
+        return canMoveOnTurn(currentWorldTurn, config, false);
+    }
+
+    boolean canMoveOnTurn(int currentWorldTurn, EnemyAiConfig config, boolean hunting) {
+        if ((behavior.isStationary() && !hunting) || !isAlive()) {
             return false;
         }
         int interval = config != null ? config.getMoveIntervalTurns() : EnemyAiConfig.DEFAULT_MOVE_INTERVAL_TURNS;

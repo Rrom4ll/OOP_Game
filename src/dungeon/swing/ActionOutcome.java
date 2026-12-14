@@ -2,7 +2,9 @@ package dungeon.swing;
 
 import dungeon.enemy.Enemy;
 import dungeon.enemy.EnemyTurnEvent;
+import dungeon.game.AdventurerClass;
 import dungeon.game.Game;
+import dungeon.game.ProjectileShot;
 import dungeon.game.GameMode;
 import dungeon.game.Player;
 import dungeon.item.Armor;
@@ -36,6 +38,8 @@ public final class ActionOutcome {
         TURNED_LEFT,
         TURNED_RIGHT,
         COMBAT,
+        PROJECTILE,
+        RELOAD,
         DOOR_UNLOCKED,
         DOOR_LOCKED,
         CHEST_OPENED,
@@ -89,6 +93,7 @@ public final class ActionOutcome {
     public final int lavaDamageTaken;
     public final int burnDamageTaken;
     public final TradeAction tradeAction;
+    public final ProjectileShot projectileShot;
 
     private record ResourceChange(
             int beforeWorldTurn, int afterWorldTurn,
@@ -99,7 +104,7 @@ public final class ActionOutcome {
             int curseHpPaid, int curseManaPaid, int lavaDamageTaken, int burnDamageTaken,
             String enemyId, boolean enemyWasWindingUp, boolean enemyWasGuard, boolean enemyWasElite,
             boolean enemyIsDragon, int dragonDamageDealt, TradeAction tradeAction,
-            List<EnemyTurnEvent> enemyEvents) {}
+            List<EnemyTurnEvent> enemyEvents, ProjectileShot projectileShot) {}
 
     // Movement / Pickup / Victory
     public final Item pickedItem;
@@ -283,6 +288,7 @@ public final class ActionOutcome {
         this.enemyIsDragon = resources.enemyIsDragon();
         this.dragonDamageDealt = resources.dragonDamageDealt();
         this.tradeAction = resources.tradeAction();
+        this.projectileShot = resources.projectileShot();
     }
 
     public boolean hasEnemyVisualEvents() {
@@ -324,12 +330,20 @@ public final class ActionOutcome {
         int beforeDefense = beforePlayer.getDefense();
         Weapon beforeWeapon = beforePlayer.getEquippedWeapon();
         Armor beforeArmor = beforePlayer.getEquippedArmor();
+        boolean closingWithC = beforeMode == GameMode.EXPLORE && "C".equals(normalized) && game.hasOpenFirearm();
+        boolean rangedForward = beforeMode == GameMode.EXPLORE && "W".equals(normalized)
+                && game.getRangedTarget() != null;
         int beforeInvSize = beforePlayer.getInventory().size();
         boolean beforeAlive = beforePlayer.isAlive();
 
-        int stepSign = "S".equals(normalized) ? -1 : 1;
-        int aheadX = beforeX + beforeDir.getDx() * stepSign;
-        int aheadY = beforeY + beforeDir.getDy() * stepSign;
+        Direction actionDirection = switch (normalized) {
+            case "S" -> beforeDir.turnLeft().turnLeft();
+            case "Z" -> beforeDir.turnLeft();
+            case "C" -> closingWithC ? beforeDir : beforeDir.turnRight();
+            default -> beforeDir;
+        };
+        int aheadX = beforeX + actionDirection.getDx();
+        int aheadY = beforeY + actionDirection.getDy();
 
         Enemy aheadEnemy = (beforeMode == GameMode.EXPLORE && beforeAlive)
                 ? beforeMap.getLivingEnemyAt(aheadX, aheadY)
@@ -464,7 +478,7 @@ public final class ActionOutcome {
                 game.getLastLavaDamage(), game.getLastBurnDamage(),
                 enemyId, enemyWasWindingUp, enemyWasGuard, enemyWasElite,
                 aheadEnemy != null && aheadEnemy == dragon, dragonDamageDealt, tradeAction,
-                turnEvents);
+                turnEvents, game.getLastProjectileShot());
 
         if (!stillRunning) {
             return new ActionOutcome(
@@ -521,7 +535,8 @@ public final class ActionOutcome {
             boolean weaponChanged = afterWeapon != beforeWeapon;
             boolean armorChanged = afterArmor != beforeArmor;
             boolean unequipped = (weaponChanged && afterWeapon == null)
-                    || (armorChanged && afterArmor == null);
+                    || (armorChanged && afterArmor == null)
+                    || (inventorySlotItem instanceof dungeon.item.Accessory && !afterPlayer.isEquipped(inventorySlotItem));
             boolean fullHpSkip = !consumed && healed == 0
                     && inventorySlotItem instanceof Potion
                     && beforeHp >= beforeMaxHp;
@@ -539,8 +554,10 @@ public final class ActionOutcome {
                     lastMsg, resources);
         }
 
-        // Combat on W against living adjacent enemy
-        if (beforeMode == GameMode.EXPLORE && ("W".equals(normalized) || normalized.startsWith("CAST "))
+        // A weapon attack, spell or Shield Bash against a visible target.
+        if (beforeMode == GameMode.EXPLORE && !rangedForward
+                && ("W".equals(normalized) || normalized.startsWith("CAST ")
+                || ("G".equals(normalized) && beforePlayer.getAdventurerClass() == AdventurerClass.VANGUARD))
                 && aheadEnemy != null && ("W".equals(normalized) || aheadEnemy.getHp() < enemyBeforeHp)) {
             int enemyAfterHp = aheadEnemy.getHp();
             int dealt = Math.max(0, enemyBeforeHp - enemyAfterHp);
@@ -559,16 +576,19 @@ public final class ActionOutcome {
                     dealt > 0, enemyName, aheadX, aheadY,
                     enemyBeforeHp, enemyAfterHp, enemyMaxHp,
                     dealt, defeated, taken, expGain, lvGain,
-                    beforeWeapon != null, playerDead,
+                    beforeWeapon != null && !"G".equals(normalized), playerDead,
                     null, null, -1, -1,
                     null, 0, false, false, false, false, false,
                     lastMsg, resources);
         }
 
         if (afterX != beforeX || afterY != beforeY) {
-            Item picked = (aheadFloorItem != null && afterMap.getFloorItemAt(afterX, afterY) == null)
-                    ? aheadFloorItem
-                    : null;
+            Item remainingItem = afterMap.getFloorItemAt(afterX, afterY);
+            Item picked = remainingItem == null ? aheadFloorItem : null;
+            if (aheadFloorItem instanceof dungeon.item.Ammunition pile
+                    && remainingItem instanceof dungeon.item.Ammunition rest && pile.quantity() > rest.quantity()) {
+                picked = new dungeon.item.Ammunition(pile.family(), pile.effect(), pile.quantity() - rest.quantity());
+            }
             boolean won = afterMode == GameMode.VICTORY || afterMap.isStairs(afterX, afterY);
             return new ActionOutcome(
                     normalized, Type.MOVED, true,
@@ -650,7 +670,7 @@ public final class ActionOutcome {
         }
 
         // Door unlocked or locked
-        if (beforeMode == GameMode.EXPLORE && "W".equals(normalized) && aheadDoor != null && !doorWasOpen) {
+        if (beforeMode == GameMode.EXPLORE && !rangedForward && "W".equals(normalized) && aheadDoor != null && !doorWasOpen) {
             Type doorType = aheadDoor.isOpen() ? Type.DOOR_UNLOCKED : Type.DOOR_LOCKED;
             return new ActionOutcome(
                     normalized, doorType, true,
@@ -667,7 +687,7 @@ public final class ActionOutcome {
         }
 
         // Wall bump
-        if (beforeMode == GameMode.EXPLORE && ("W".equals(normalized) || "S".equals(normalized)) && aheadWall) {
+        if (beforeMode == GameMode.EXPLORE && !rangedForward && ("W".equals(normalized) || "S".equals(normalized)) && aheadWall) {
             return new ActionOutcome(
                     normalized, Type.BUMPED_WALL, true,
                     beforeX, beforeY, afterX, afterY,
@@ -682,8 +702,13 @@ public final class ActionOutcome {
                     lastMsg, resources);
         }
 
+        boolean attuned = beforeMode == GameMode.EXPLORE && "G".equals(normalized)
+                && beforePlayer.getAdventurerClass() == AdventurerClass.ARCANIST && afterWorldTurn > beforeWorldTurn;
+        boolean projectile = resources.projectileShot() != null;
+        boolean reload = beforeMode == GameMode.EXPLORE && afterWorldTurn > beforeWorldTurn
+                && ("R".equals(normalized) || "CLOSE_RELOAD".equals(normalized) || closingWithC);
         // Mode changed (e.g. EXPLORE <-> INVENTORY or MAP)
-        if (afterMode != beforeMode) {
+        if (afterMode != beforeMode && !attuned && !projectile && !reload) {
             return new ActionOutcome(
                     normalized, Type.MODE_CHANGED, true,
                     beforeX, beforeY, afterX, afterY,
@@ -699,8 +724,9 @@ public final class ActionOutcome {
         }
 
         return new ActionOutcome(
-                normalized, ("LEARN".equals(skillCommand[0]) || "CAST".equals(skillCommand[0])
-                        || "VIEW".equals(skillCommand[0])) ? Type.SKILL_ACTION : Type.NOOP, true,
+                normalized, projectile ? Type.PROJECTILE : reload ? Type.RELOAD
+                        : ("LEARN".equals(skillCommand[0]) || "CAST".equals(skillCommand[0])
+                        || "VIEW".equals(skillCommand[0]) || attuned) ? Type.SKILL_ACTION : Type.NOOP, true,
                 beforeX, beforeY, afterX, afterY,
                 beforeDir, afterDir, beforeMode, afterMode,
                 beforeHp, afterHp, beforeMaxHp, afterMaxHp,

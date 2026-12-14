@@ -319,6 +319,7 @@ if (-not $SkipTests) {
         @{ Name = 'dungeon.DragonVerification'; Label = 'Boss rotation / Dragon breath / Burn / lava'; OutDir = $null },
         @{ Name = 'dungeon.BossIntroVerification'; Label = 'Boss introductions / modal input / room music'; OutDir = (Join-Path $rootDir 'build/boss-intro-previews') },
         @{ Name = 'dungeon.MerchantVerification'; Label = 'Wandering merchant / fixed stock / atomic trade / Swing'; OutDir = (Join-Path $rootDir 'build/merchant-previews') },
+        @{ Name = 'dungeon.game.AccessoryVerification'; Label = 'Accessory effects, chest odds, character controls and workshops'; OutDir = $null }
         @{ Name = 'dungeon.FusionVerification'; Label = 'Fusion placement / exact matches / rarity / Swing'; OutDir = (Join-Path $rootDir 'build/fusion-previews') }
     )
 

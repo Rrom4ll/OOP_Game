@@ -185,8 +185,8 @@ public final class RewardVerification {
 
     private static void verifyCatalogFilteringAndNoInfiniteLoop() {
         assertEquals(12, RewardCatalog.getStatusDefinitions().size(), "Seven stats, skill slot and four capacity definitions");
-        assertEquals(8, RewardCatalog.getDefinitions(RewardCategory.EQUIPMENT).size(),
-                "Equipment reward pool uses ONLY existing Iron Sword and Leather Armor");
+        assertEquals(14, RewardCatalog.getDefinitions(RewardCategory.EQUIPMENT).size(),
+                "Equipment reward pool includes both firearms");
         assertEquals(10, RewardCatalog.getDefinitions(RewardCategory.SKILL).size(),
                 "Skill reward pool mirrors approved catalog");
         assertEquals(6, SkillCatalog.getChestExclusiveSkills().size(), "Chest-exclusive pool has six skills");

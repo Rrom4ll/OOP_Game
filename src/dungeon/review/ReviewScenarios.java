@@ -3,12 +3,16 @@ package dungeon.review;
 import dungeon.enemy.Enemy;
 import dungeon.enemy.EnemyAiConfig;
 import dungeon.enemy.GuardBehavior;
+import dungeon.game.AdventurerClass;
+import dungeon.item.Accessory;
 import dungeon.enemy.PursuerBehavior;
 import dungeon.enemy.RoleBehavior;
 import dungeon.game.Game;
+import dungeon.game.InventoryPolicy;
 import dungeon.game.Player;
 import dungeon.item.Antidote;
 import dungeon.item.Armor;
+import dungeon.item.Ammunition;
 import dungeon.item.Bomb;
 import dungeon.item.EquipmentCatalog;
 import dungeon.item.Item;
@@ -106,9 +110,28 @@ public final class ReviewScenarios {
     public static final String ROOTBOUND_GROVE = "rootbound-grove";
     public static final String TREANT_ARENA = "treant-arena";
     public static final String TACTICAL_LOADOUT = "tactical-loadout";
+    public static final String REVOLVER_RANGE = "revolver-range";
+    public static final String RIFLE_RANGE = "rifle-range";
+    public static final String ARCHERY_RANGE = "archery-range";
+    public static final String GEAR_GALLERY = "gear-gallery";
+    public static final String RANGED_GALLERY = "ranged-gallery";
     private static final SkillRegistry SURGE_REVIEW = new SkillRegistry(List.of(SkillCatalog.SURGE), List.of());
 
     private static final List<ScenarioDescriptor> DESCRIPTORS = List.of(
+            new ScenarioDescriptor(GEAR_GALLERY, "Accessory Workshop | Vanguard",
+                    "P compares 12 items. A then F opens fusion. D then T opens the shop. Go straight to test Brace.", 7218L),
+            new ScenarioDescriptor("gear-duelist", "Accessory Workshop | Duelist",
+                    "P for gear. A then F for fusion. D then T to trade. Dodge the mage in the east hall.", 7218L),
+            new ScenarioDescriptor("gear-arcanist", "Accessory Workshop | Arcanist",
+                    "P for gear. A then F for fusion. D then T to trade. Chain Arcane Spark into Fire Bolt.", 7218L),
+            new ScenarioDescriptor(RANGED_GALLERY, "Ranged Weapons Gallery",
+                    "Swap between all four ranged weapons and throw darts. Try R to reload and C to close gun chambers.", 7217L),
+            new ScenarioDescriptor(ARCHERY_RANGE, "Bow & Crossbow Range",
+                    "Try five arrow and bolt types against guards at five and seven tiles. The bag holds the crossbow and two tactical armors.", 7216L),
+            new ScenarioDescriptor(RIFLE_RANGE, "Sniper Rifle Range",
+                    "R opens and loads one round. R or C then closes the chamber. Try five round types and a target ten tiles away.", 7215L),
+            new ScenarioDescriptor(REVOLVER_RANGE, "Revolver & Ammunition Range",
+                    "R opens, loads one round per press, and closes when full or out of rounds. C closes early. W fires with the cylinder closed.", 7214L),
             new ScenarioDescriptor(INVENTORY_CAPACITY,"Skill Hotkeys & Full Bags","Four skill keys, full category bags, replacement/discard and capacity-card Status chest.",7202L),
             new ScenarioDescriptor(
                     REWARD_RARITIES_QUEUE,
@@ -210,6 +233,16 @@ public final class ReviewScenarios {
         }
         long seed = SeedCode.normalize(seedOverride != null ? seedOverride : desc.getDefaultSeed());
         switch (desc.getId()) {
+            case REVOLVER_RANGE:
+                return buildRevolverRange(desc, seed);
+            case RIFLE_RANGE:
+                return buildRifleRange(desc, seed);
+            case ARCHERY_RANGE:
+                return buildArcheryRange(desc, seed);
+            case GEAR_GALLERY, "gear-duelist", "gear-arcanist":
+                return buildWorkshop(desc, seed);
+            case RANGED_GALLERY:
+                return buildRangedGallery(desc, seed);
             case FUSION_TABLE:
                 return buildFusionTable(desc, seed);
             case MERCHANT_STALL:
@@ -258,6 +291,173 @@ public final class ReviewScenarios {
     // Scenario Builders (authoritative Game/Reward/AI rules, zero invented pool)
     // =========================================================================
 
+    private static Game buildRevolverRange(ScenarioDescriptor desc, long seed) {
+        String[] rows = {
+                "#################",
+                "#...............#",
+                "#........##.....#",
+                "#...............#",
+                "#........##.....#",
+                "#...............#",
+                "#################"
+        };
+        List<Enemy> targets = List.of(
+                new Enemy("range_front", 4, 3, "Front Guard", 24, 3, 0, 0, GuardBehavior.INSTANCE),
+                new Enemy("range_rear", 6, 3, "Rear Guard", 24, 3, 0, 0, GuardBehavior.INSTANCE),
+                new Enemy("range_left", 4, 2, "Left Guard", 14, 3, 0, 0, GuardBehavior.INSTANCE),
+                new Enemy("range_right", 4, 4, "Right Guard", 14, 3, 0, 0, GuardBehavior.INSTANCE),
+                new Enemy("range_far", 14, 1, "Far Guard", 16, 4, 0, 0, GuardBehavior.INSTANCE)
+        );
+        Item[][] supplies = new Item[rows.length][rows[0].length()];
+        supplies[1][1] = new Ammunition(Ammunition.Family.ROUND, Ammunition.Effect.STANDARD, 5);
+        supplies[5][1] = new Ammunition(Ammunition.Family.ROUND, Ammunition.Effect.PIERCING, 3);
+        supplies[4][1] = new Potion(RewardRarity.NORMAL);
+        DungeonMap map = DungeonMap.createScenarioMap(rows, 2, 3, Direction.EAST, 15, 5,
+                supplies, List.of(), targets, List.of());
+        return Game.createPlayableScenario(desc.getId(), desc.getTitle(), seed, null, map, true,
+                2, 3, Direction.EAST, RewardConfig.DEFAULT, RiskRewardConfig.DEFAULT,
+                SkillCatalog.DEFAULT_REGISTRY, EnemyAiConfig.DEFAULT, game -> {
+                    var player = game.getPlayer();
+                    player.increaseMaxHp(36);
+                    player.heal(36);
+                    player.equipWeapon((Weapon) EquipmentCatalog.REVOLVER.createItem(RewardRarity.NORMAL));
+                    for (Ammunition.Effect effect : Ammunition.Effect.values()) {
+                        player.addItem(new Ammunition(Ammunition.Family.ROUND, effect));
+                        player.addItem(new Ammunition(Ammunition.Family.DART, effect));
+                    }
+                });
+    }
+
+    private static Game buildRifleRange(ScenarioDescriptor desc, long seed) {
+        String[] rows = {
+                "#######################",
+                "#.....................#",
+                "#..............###....#",
+                "#.....................#",
+                "#.....................#",
+                "#.....................#",
+                "#.....................#",
+                "#.....................#",
+                "#######################"
+        };
+        List<Enemy> targets = List.of(
+                new Enemy("rifle_near", 9, 4, "Lead Guard", 24, 3, 0, 0, GuardBehavior.INSTANCE),
+                new Enemy("rifle_edge", 12, 4, "Ten-Tile Guard", 28, 3, 0, 0, GuardBehavior.INSTANCE),
+                new Enemy("rifle_beyond", 14, 4, "Far Target", 28, 3, 0, 0, GuardBehavior.INSTANCE),
+                new Enemy("rifle_left", 10, 3, "North Guard", 20, 3, 0, 0, GuardBehavior.INSTANCE),
+                new Enemy("rifle_right", 10, 5, "South Guard", 20, 3, 0, 0, GuardBehavior.INSTANCE),
+                new Enemy("rifle_patrol", 20, 1, "Rear Patrol", 20, 4, 0, 0, GuardBehavior.INSTANCE)
+        );
+        DungeonMap map = DungeonMap.createScenarioMap(rows, 2, 4, Direction.EAST, 21, 7,
+                null, List.of(), targets, List.of());
+        return Game.createPlayableScenario(desc.getId(), desc.getTitle(), seed, null, map, true,
+                2, 4, Direction.EAST, RewardConfig.DEFAULT, RiskRewardConfig.DEFAULT,
+                SkillCatalog.DEFAULT_REGISTRY, EnemyAiConfig.DEFAULT, game -> {
+                    var player = game.getPlayer();
+                    player.increaseMaxHp(36);
+                    player.heal(36);
+                    player.equipWeapon((Weapon) EquipmentCatalog.SNIPER_RIFLE.createItem(RewardRarity.NORMAL));
+                    for (Ammunition.Effect effect : Ammunition.Effect.values()) {
+                        player.addItem(new Ammunition(Ammunition.Family.ROUND, effect));
+                        player.addItem(new Ammunition(Ammunition.Family.ROUND, effect));
+                    }
+                });
+    }
+
+    private static Game buildArcheryRange(ScenarioDescriptor desc, long seed) {
+        String[] rows = {
+                "#####################",
+                "#...................#",
+                "#..............###..#",
+                "#...................#",
+                "#...................#",
+                "#...................#",
+                "#...................#",
+                "#...................#",
+                "#####################"
+        };
+        List<Enemy> targets = List.of(
+                new Enemy("archery_near", 7, 4, "5 Tiles", 20, 3, 0, 0, GuardBehavior.INSTANCE),
+                new Enemy("archery_edge", 9, 4, "7 Tiles", 24, 3, 0, 0, GuardBehavior.INSTANCE),
+                new Enemy("archery_far", 10, 4, "8 Tiles", 24, 3, 0, 0, GuardBehavior.INSTANCE),
+                new Enemy("archery_left", 6, 3, "Left", 15, 3, 0, 0, GuardBehavior.INSTANCE),
+                new Enemy("archery_right", 6, 5, "Right", 15, 3, 0, 0, GuardBehavior.INSTANCE),
+                new Enemy("archery_patrol", 17, 1, "Rear Patrol", 20, 4, 0, 0, PursuerBehavior.INSTANCE)
+        );
+        DungeonMap map = DungeonMap.createScenarioMap(rows, 2, 4, Direction.EAST, 19, 7,
+                null, List.of(), targets, List.of());
+        return Game.createPlayableScenario(desc.getId(), desc.getTitle(), seed, null, map, true,
+                2, 4, Direction.EAST, RewardConfig.DEFAULT, RiskRewardConfig.DEFAULT,
+                SkillCatalog.DEFAULT_REGISTRY, EnemyAiConfig.DEFAULT, game -> {
+                    Player player = game.getPlayer();
+                    player.increaseMaxHp(36);
+                    player.heal(36);
+                    Weapon bow = (Weapon) EquipmentCatalog.SHORT_BOW.createItem(RewardRarity.NORMAL);
+                    player.addItem(bow);
+                    player.equipWeapon(bow);
+                    player.addItem(EquipmentCatalog.CROSSBOW.createItem(RewardRarity.NORMAL));
+                    player.addItem(EquipmentCatalog.SCOUT_LEATHERS.createItem(RewardRarity.NORMAL));
+                    player.addItem(EquipmentCatalog.BULWARK_MAIL.createItem(RewardRarity.NORMAL));
+                    for (Ammunition.Effect effect : Ammunition.Effect.values()) {
+                        player.addItem(new Ammunition(Ammunition.Family.ARROW, effect));
+                        player.addItem(new Ammunition(Ammunition.Family.BOLT, effect));
+                    }
+                });
+    }
+
+    private static Game buildRangedGallery(ScenarioDescriptor desc, long seed) {
+        String[] rows = {
+                "#####################",
+                "#...................#",
+                "#...................#",
+                "#...................#",
+                "#...................#",
+                "#...................#",
+                "#...................#",
+                "#...................#",
+                "#...................#",
+                "#...................#",
+                "#...................#",
+                "#...................#",
+                "#####################"
+        };
+        int startX = 3, startY = 7;
+        var front = new Enemy("gallery_front", 7, 7, "4 Tiles", 120, 0, 0, 0, GuardBehavior.INSTANCE);
+        List<Enemy> targets = List.of(
+                front,
+                new Enemy("gallery_second", 8, 7, "5 Tiles", 120, 0, 0, 0, GuardBehavior.INSTANCE),
+                new Enemy("gallery_left", 6, 6, "Scatter Left", 80, 0, 0, 0, GuardBehavior.INSTANCE),
+                new Enemy("gallery_right", 6, 8, "Scatter Right", 80, 0, 0, 0, GuardBehavior.INSTANCE),
+                new Enemy("gallery_seven", 10, 3, "7 Tiles", 120, 0, 0, 0, GuardBehavior.INSTANCE),
+                new Enemy("gallery_ten", 13, 11, "10 Tiles", 120, 0, 0, 0, GuardBehavior.INSTANCE)
+        );
+        Item[][] supplies = new Item[rows.length][rows[0].length()];
+        supplies[startY][startX - 1] = new Ammunition(Ammunition.Family.ROUND, Ammunition.Effect.STANDARD, 5);
+        supplies[startY - 1][startX - 1] = new Ammunition(Ammunition.Family.ARROW, Ammunition.Effect.STANDARD, 5);
+        supplies[startY + 1][startX - 1] = new Ammunition(Ammunition.Family.BOLT, Ammunition.Effect.STANDARD, 5);
+        supplies[startY + 2][startX - 1] = new Ammunition(Ammunition.Family.DART, Ammunition.Effect.STANDARD, 5);
+        DungeonMap map = DungeonMap.createScenarioMap(rows, startX, startY, Direction.EAST, 19, 11,
+                supplies, List.of(), targets, List.of());
+        return Game.createPlayableScenario(desc.getId(), desc.getTitle(), seed, null, map, true,
+                startX, startY, Direction.EAST, RewardConfig.DEFAULT, RiskRewardConfig.DEFAULT,
+                SkillCatalog.DEFAULT_REGISTRY, EnemyAiConfig.DEFAULT, game -> {
+                    Player player = game.getPlayer();
+                    player.increaseInventoryCapacity(InventoryPolicy.Category.WEAPON, 1);
+                    player.equipWeapon((Weapon) EquipmentCatalog.REVOLVER.createItem(RewardRarity.NORMAL));
+                    for (ItemDefinition definition : List.of(EquipmentCatalog.SNIPER_RIFLE,
+                            EquipmentCatalog.SHORT_BOW, EquipmentCatalog.CROSSBOW)) {
+                        player.addItem(definition.createItem(RewardRarity.NORMAL));
+                    }
+                    for (Ammunition.Family family : Ammunition.Family.values()) {
+                        for (Ammunition.Effect effect : Ammunition.Effect.values()) {
+                            player.addItem(new Ammunition(family, effect));
+                        }
+                    }
+                    // Keep firing distances stable after a gunshot triggers the normal floor alarm.
+                    game.getMap().getEnemies().forEach(enemy -> enemy.rootUntil(Integer.MAX_VALUE));
+                });
+    }
+
     private static Game buildInventoryCapacity(ScenarioDescriptor desc,long seed) {
         String[] rows={"#############","#...........#","#...........#","#...........#","#...........#","#...........#","#...........#","#...........#","#############"};
         Item[][] items=new Item[9][13];
@@ -278,6 +478,53 @@ public final class ReviewScenarios {
                     for(int n=0;n<3;n++) p.unlockSkillSlot();
                     for(Skill skill:SkillCatalog.getAll()) p.acquireOrUpgradeSkillFromChest(skill,RewardRarity.NORMAL,skill.getAttackBonus());
                 });
+    }
+
+    private static Game buildWorkshop(ScenarioDescriptor desc, long seed) {
+        String[] rows = {
+                "#####################", "#...................#", "#...................#",
+                "#...................#", "#...................#", "#...................#",
+                "#...................#", "#...................#", "#####################"
+        };
+        var hero = switch (desc.getId()) {
+            case "gear-duelist" -> AdventurerClass.DUELIST;
+            case "gear-arcanist" -> AdventurerClass.ARCANIST;
+            default -> AdventurerClass.VANGUARD;
+        };
+        var guards = List.of(
+                new Enemy("post", 7, 4, "Iron Guard", 48, 4, 0, 0, GuardBehavior.INSTANCE),
+                new Enemy("ember", 7, 3, "Cinder Guard", 12, 3, 0, 0, GuardBehavior.INSTANCE),
+                new Enemy("mark", 17, 4, "Ward Mage", 48, 3, 0, 0, RoleBehavior.MAGE));
+        var map = DungeonMap.createScenarioMap(rows, 3, 4, Direction.EAST, 19, 6, null, List.of(), guards, List.of());
+        map.setFusionTable(new FusionTable(3, 3));
+        map.setMerchant(new Merchant(3, 5, List.of(new Accessory(Accessory.Kind.BELL, RewardRarity.RARE),
+                new Potion(RewardRarity.NORMAL), new ManaPotion(RewardRarity.NORMAL))));
+        return Game.createClassScenario(desc.getId(), desc.getTitle(), seed, map, hero, game -> {
+            var p = game.getPlayer();
+            p.allowInventoryGallery();
+            p.addGold(40);
+            for (var k : Accessory.Kind.values()) {
+                var item = new Accessory(k, k == Accessory.Kind.EMBER ? RewardRarity.NORMAL
+                        : RewardRarity.values()[k.ordinal() % 4]);
+                p.addItem(item);
+                boolean wear = switch (hero) {
+                    case VANGUARD -> k == Accessory.Kind.BELL || k == Accessory.Kind.OATH
+                            || k == Accessory.Kind.ANCHOR || k == Accessory.Kind.VOW;
+                    case DUELIST -> k == Accessory.Kind.EMBER || k == Accessory.Kind.CINDER
+                            || k == Accessory.Kind.SLIP || k == Accessory.Kind.ASH;
+                    default -> k == Accessory.Kind.BRIAR || k == Accessory.Kind.PRISM
+                            || k == Accessory.Kind.ROOT || k == Accessory.Kind.ECHO;
+                };
+                if (wear) p.wear(k.slot, item);
+            }
+            p.addItem(new Accessory(Accessory.Kind.EMBER, RewardRarity.NORMAL));
+            p.unlockSkillSlot();
+            p.acquireOrUpgradeSkillFromChest(SkillCatalog.FIRE_BOLT, RewardRarity.NORMAL, SkillCatalog.FIRE_BOLT.getAttackBonus());
+            p.equipSkill(SkillCatalog.FIRE_BOLT, -1);
+            p.heal(p.getMaxHp());
+            p.restoreMana(p.getMaxMana());
+            p.addItem(new Potion(RewardRarity.NORMAL));
+        });
     }
 
     private static Game buildFusionTable(ScenarioDescriptor desc, long seed) {
@@ -317,7 +564,7 @@ public final class ReviewScenarios {
                 EquipmentCatalog.CLOTH.createItem(RewardRarity.RARE),
                 EquipmentCatalog.PLATE.createItem(RewardRarity.NORMAL),
                 new Potion(RewardRarity.NORMAL), new ManaPotion(RewardRarity.LEGENDARY),
-                new Antidote(RewardRarity.RARE))));
+                new Antidote(RewardRarity.RARE)), new Ammunition(Ammunition.Family.ARROW, Ammunition.Effect.PIERCING), 3));
         return Game.createPlayableScenario(desc.getId(), desc.getTitle(), seed, null, map, false,
                 map.getStartX(), map.getStartY(), map.getStartDirection(), RewardConfig.DEFAULT,
                 RiskRewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY, EnemyAiConfig.DEFAULT, game -> {

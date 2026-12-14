@@ -44,7 +44,7 @@ public final class SkillCatalog {
             TacticalSkill.Effect.SPORE_CLOUD, SkillPoolType.CHEST_EXCLUSIVE,
             "Cloud the first enemy tile ahead or the farthest clear tile. The center and open neighbors hurt enemies for Power each turn for 3 turns.",
             DungeonBiome.GROVE_FIRST_FLOOR);
-    public static final TacticalSkill ARCANE_SPARK = new TacticalSkill("arcane_spark", "Arcane Spark", 1, 0, 4, 3, 3, 0,
+    public static final TacticalSkill ARCANE_SPARK = new TacticalSkill("arcane_spark", "Arcane Spark", 1, 0, 3, 4, 3, 0,
             TacticalSkill.Effect.FIRE_BOLT, SkillPoolType.CLASS_ONLY, "Hit the first visible enemy within 3 tiles.");
     private static final List<Skill> REGULAR = List.of(SURGE, CLEAVE, BRACE, FROST_BIND);
     private static final List<Skill> CHEST_EXCLUSIVE = List.of(FIRE_BOLT, LIFE_DRAIN, PINNING_SHOT, SHOCKWAVE, GRAPPLING_VINE, SPORE_CLOUD);

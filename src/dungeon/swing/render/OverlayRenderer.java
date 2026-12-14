@@ -80,6 +80,35 @@ public final class OverlayRenderer {
         g2.setColor(UiTheme.BG_SCRIM);
         g2.fillRect(0, 0, width, height);
 
+        boolean equipmentPanel = switch (mode) {
+            case REWARD, INVENTORY, INVENTORY_CHOICE, FUSION, TRADE -> true;
+            default -> false;
+        };
+        // Keep hover and click coordinates aligned when the window is smaller than the layout.
+        double scale = Math.min(width / 900.0, (height - TOP_CLEARANCE) / (540.0 - TOP_CLEARANCE));
+        if (equipmentPanel && scale > 0 && scale < 1) {
+            int offset = (int)Math.round(TOP_CLEARANCE * (1 - scale));
+            Graphics2D small = (Graphics2D)g2.create();
+            var local = new java.util.ArrayList<HitRegion>();
+            try {
+                small.translate(0,offset);
+                small.scale(scale,scale);
+                Point mouse = hoverPoint == null ? null : new Point((int)(hoverPoint.x/scale),
+                        (int)((hoverPoint.y-offset)/scale));
+                paintModal(small,(int)(width/scale),(int)((height-offset)/scale),controller,mouse,local,mode);
+            } finally { small.dispose(); }
+            for (var hit : local) {
+                var b = hit.bounds;
+                hitRegions.add(new HitRegion(new Rectangle((int)(b.x*scale),offset+(int)(b.y*scale),
+                        (int)(b.width*scale),(int)(b.height*scale)),hit.onClick,hit.onDoubleClick));
+            }
+            return;
+        }
+        paintModal(g2,width,height,controller,hoverPoint,hitRegions,mode);
+    }
+
+    private void paintModal(Graphics2D g2, int width, int height, GameController controller,
+                            Point hoverPoint, List<HitRegion> hitRegions, OverlayMode mode) {
         switch (mode) {
             case BOSS_INTRO:
                 bossIntroRenderer.paint(g2, width, height, controller, hoverPoint, hitRegions);
@@ -101,6 +130,9 @@ public final class OverlayRenderer {
                 break;
             case TRADE:
                 new MerchantRenderer().paint(g2, width, height, controller, hoverPoint, hitRegions);
+                break;
+            case CHARACTER:
+                CharacterRenderer.paint(g2, width, height, controller, hoverPoint, hitRegions);
                 break;
             case INVENTORY:
                 paintInventory(g2, width, height, controller, hoverPoint, hitRegions);
@@ -375,7 +407,12 @@ public final class OverlayRenderer {
         UiTheme.drawFlatButton(g2, closeBtn, "[Esc] Back", isHovered(closeBtn, hover), false, UiTheme.BORDER_STRONG, UiTheme.FONT_PIXEL_SMALL_BOLD);
         hits.add(new HitRegion(closeBtn, controller::closeOverlay, null));
 
-        // Character stat summary bar (two clean rows at 16px bold)
+        Rectangle character = new Rectangle(closeBtn.x - 158, closeBtn.y, 150, closeBtn.height);
+        UiTheme.drawFlatButton(g2, character, "[P] Character", isHovered(character, hover), false,
+                UiTheme.ACCENT_CYAN, UiTheme.FONT_PIXEL_SMALL_BOLD);
+        hits.add(new HitRegion(character, controller::openCharacter, null));
+
+        // Character stat summary bar
         Rectangle statStrip = new Rectangle(card.x + 20, card.y + 56, card.width - 40, showClass ? 98 : 58);
         UiTheme.drawBox(g2, statStrip, UiTheme.BG_PANE, UiTheme.BORDER_SUBTLE);
         g2.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
@@ -446,14 +483,25 @@ public final class OverlayRenderer {
             ItemArtPainter.paint(g2,item.getArtId(),artArea);
             g2.setFont(UiTheme.FONT_PIXEL_BODY);
             g2.setColor(UiTheme.TEXT_PRIMARY);
-            List<String> descLines=UiTheme.wrapText(controller.describeItemDetails(item),g2.getFontMetrics(),
+            String effect = controller.describeItemDetails(item);
+            if (item instanceof dungeon.item.Accessory a) {
+                effect = a.effect();
+                g2.setFont(UiTheme.FONT_PIXEL_SMALL);
+                String warning = a.preview(p).warning();
+                if (!warning.isEmpty()) {
+                    g2.setColor(UiTheme.THORN_WARNING);
+                    drawClippedString(g2, warning, rightPane.x+16, rightPane.y+rightPane.height-68, rightPane.width-32);
+                    g2.setColor(UiTheme.TEXT_PRIMARY);
+                }
+            }
+            List<String> descLines=UiTheme.wrapText(effect,g2.getFontMetrics(),
                     Math.max(80,rightPane.width-artW-44));
             int dy=rightPane.y+128;
             int maxDescY=rightPane.y+rightPane.height-64;
             for(String line:descLines) {
                 if(dy>maxDescY) break;
                 UiTheme.drawText(g2,line,rightPane.x+16,dy);
-                dy+=24;
+                dy+=item instanceof dungeon.item.Accessory ? 18 : 24;
             }
 
             String btnLabel = itemActionLabel(item, p);
@@ -476,7 +524,7 @@ public final class OverlayRenderer {
                 nextButtonX += fusionWidth;
             }
             Rectangle discard=new Rectangle(nextButtonX,actionBtn.y,96,42);
-            boolean disposable=!(item instanceof KeyItem) && item!=p.getEquippedWeapon() && item!=p.getEquippedArmor();
+            boolean disposable=!(item instanceof KeyItem) && !p.isEquipped(item);
             UiTheme.drawFlatButton(g2,discard,"[X] Discard",isHovered(discard,hover),false,
                     disposable?UiTheme.ACCENT_RED:UiTheme.TEXT_MUTED,UiTheme.FONT_PIXEL_SMALL);
             if(disposable) hits.add(new HitRegion(discard,controller::discardSelectedInventoryItem,null));
@@ -511,9 +559,9 @@ public final class OverlayRenderer {
         List<Item> items = player.getInventory();
         List<Integer> order = controller.getInventoryDisplayOrder();
         int selected = controller.getSelectedInventoryIndex();
-        String[] categories = {"Weapon", "Armor", "Consumable", "Key"};
+        String[] categories = {"Weapon", "Armor", "Consumable", "Ammunition", "Accessory", "Key"};
         Color[] accents = {UiTheme.ACCENT_SILVER, UiTheme.ACCENT_CYAN, UiTheme.ACCENT_GREEN,
-                UiTheme.ACCENT_GOLD};
+                UiTheme.ACCENT_GOLD, UiTheme.ACCENT_CYAN, UiTheme.ACCENT_GOLD};
         int[] counts = new int[categories.length];
         int[] headerTops = new int[categories.length];
         int[] itemTops = new int[items.size()];
@@ -556,7 +604,8 @@ public final class OverlayRenderer {
                 listG.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
                 listG.setColor(accents[category]);
                 var storageType=dungeon.game.InventoryPolicy.Category.values()[category];
-                String count=player.isInventoryLimited() && storageType!=dungeon.game.InventoryPolicy.Category.KEY
+                String count=(player.isInventoryLimited() || storageType==dungeon.game.InventoryPolicy.Category.AMMUNITION)
+                        && storageType!=dungeon.game.InventoryPolicy.Category.KEY
                         ? dungeon.game.InventoryPolicy.usedSlots(player,storageType)+"/"+player.getInventoryCapacity(storageType)
                         : ""+counts[category];
                 UiTheme.drawText(listG, categories[category] + " (" + count + ")",
@@ -595,16 +644,25 @@ public final class OverlayRenderer {
                 listG.setColor(UiTheme.TEXT_SECONDARY);
                 UiTheme.drawText(listG, displayNumbers[index] + ".", row.x + 10, baseline);
 
-                boolean equipped = player.getEquippedWeapon() == item || player.getEquippedArmor() == item;
+                boolean equipped = player.isEquipped(item);
                 int nameRight = row.x + row.width - (equipped ? 39 : 9);
-                if (!(item instanceof KeyItem)) {
+                if (item instanceof dungeon.item.Ammunition ammo) {
+                    String count = "×" + player.ammoCount(ammo.family(), ammo.effect());
+                    listG.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
+                    listG.setColor(UiTheme.ACCENT_GOLD);
+                    int countWidth = UiTheme.textWidth(listG.getFontMetrics(), count);
+                    UiTheme.drawText(listG, count, nameRight - countWidth, baseline);
+                    nameRight -= countWidth + 9;
+                } else if (!(item instanceof KeyItem)) {
                     int badgeWidth = RarityStyle.badgeWidth(listG, item.getRarity());
-                    if (row.width < 280) badgeWidth = Math.min(badgeWidth, 43);
+                    int nameWidth = UiTheme.textWidth(listG.getFontMetrics(UiTheme.FONT_PIXEL_BODY),item.getName());
+                    if (nameRight - row.x - badgeWidth < nameWidth + 56) badgeWidth = Math.min(badgeWidth, 43);
                     RarityStyle.paintBadge(listG, nameRight - badgeWidth, row.y + 7, 20, badgeWidth, item.getRarity());
                     nameRight -= badgeWidth + 7;
                 }
-                paintItemName(listG, item, new Rectangle(row.x + 32, row.y + 4,
-                        nameRight - row.x - 32, 26), UiTheme.FONT_PIXEL_BODY_BOLD);
+                int nameX = row.x + (displayNumbers[index] >= 10 ? 45 : 32);
+                paintItemName(listG, item, new Rectangle(nameX, row.y + 4,
+                        nameRight - nameX, 26), UiTheme.FONT_PIXEL_BODY_BOLD);
                 if (equipped) {
                     listG.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
                     listG.setColor(UiTheme.ACCENT_CYAN);
@@ -694,6 +752,8 @@ public final class OverlayRenderer {
     }
 
     private static String itemCategoryLabel(Item item) {
+        if (item instanceof dungeon.item.Accessory) return "Accessory";
+        if (item instanceof dungeon.item.Ammunition) return "Ammunition";
         if (item instanceof Weapon) {
             return "Weapon";
         }
@@ -710,6 +770,10 @@ public final class OverlayRenderer {
     }
 
     private static String itemActionLabel(Item item, Player p) {
+        if (item instanceof dungeon.item.Accessory) return p.isEquipped(item) ? "Remove (1 turn)" : "Equip (1 turn)";
+        if (item instanceof dungeon.item.Ammunition ammo) {
+            return p.selectedAmmunition(ammo.family()) == ammo.effect() ? "Selected" : "Select Ammo";
+        }
         if (item instanceof Weapon) {
             return (p.getEquippedWeapon() == item)
                     ? "Unequip"
@@ -1022,6 +1086,7 @@ public final class OverlayRenderer {
                 int lineCount = Math.max(1, wrapped.size());
                 int blockH = lineCount * 24 + 10;
                 int topY = y - blockH;
+                if (topY < logPane.y + 4 && i != endIdx) break;
 
                 g2.setColor(new Color(30, 38, 52));
                 g2.drawLine(logPane.x + 10, y + 2, logPane.x + logPane.width - 10, y + 2);

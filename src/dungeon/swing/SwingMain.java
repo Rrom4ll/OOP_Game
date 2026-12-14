@@ -181,7 +181,7 @@ public final class SwingMain {
         System.out.println("Usage:");
         System.out.println("  java -jar game.jar [--seed <code>] [--scenario <id>] [--fixed-map] [--map-size small|medium|large]");
         System.out.println("Options:");
-        System.out.println("  --seed <code>        Start with an explicit deterministic seed (replayed on Restart)");
+        System.out.println("  --seed <code>        Replay a 12- or 8-character code or integer (replayed on Restart)");
         System.out.println("  --scenario <id>      Start a deterministic playable review scenario (authoritative rules)");
         System.out.println("  --list-scenarios     List available deterministic review scenarios and exit");
         System.out.println("  --fixed-map          Use the deterministic 35x25 Floor 1 geometry fixture (current gameplay rules)");

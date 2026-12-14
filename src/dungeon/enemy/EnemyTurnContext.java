@@ -13,9 +13,16 @@ public final class EnemyTurnContext {
     private final EnemyAiConfig config;
     private final int worldTurn;
     private final Enemy provokedEnemy;
+    private final boolean floorHunting;
 
     public EnemyTurnContext(DungeonMap map, Player player, EnemyAiConfig config, int worldTurn, Enemy provokedEnemy) {
+        this(map, player, config, worldTurn, provokedEnemy, false);
+    }
+
+    public EnemyTurnContext(DungeonMap map, Player player, EnemyAiConfig config, int worldTurn,
+                            Enemy provokedEnemy, boolean floorHunting) {
         this.map = map;
+        this.floorHunting = floorHunting;
         this.player = player;
         this.config = config != null ? config : EnemyAiConfig.DEFAULT;
         this.worldTurn = worldTurn;
@@ -42,6 +49,14 @@ public final class EnemyTurnContext {
         return enemy != null && enemy == provokedEnemy;
     }
 
+    public boolean isHunting(Enemy enemy) {
+        return floorHunting && enemy != map.getBoss();
+    }
+
+    public int chaseLeash(Enemy enemy) {
+        return isHunting(enemy) ? map.getWidth() + map.getHeight() : config.getLeashRadius();
+    }
+
     public int distanceToPlayer(Enemy enemy) {
         return EnemyPathfinder.manhattan(enemy.getX(), enemy.getY(), player.getX(), player.getY());
     }
@@ -52,12 +67,12 @@ public final class EnemyTurnContext {
 
     public boolean isPlayerWithinHomeZone(Enemy enemy) {
         return EnemyPathfinder.manhattan(player.getX(), player.getY(), enemy.getHomeX(), enemy.getHomeY())
-                <= config.getLeashRadius();
+                <= chaseLeash(enemy);
     }
 
     public boolean isTileWithinHomeZone(Enemy enemy, int x, int y) {
         return EnemyPathfinder.manhattan(x, y, enemy.getHomeX(), enemy.getHomeY())
-                <= config.getLeashRadius();
+                <= chaseLeash(enemy);
     }
 
     public boolean hasLineOfSightToPlayer(Enemy enemy) {

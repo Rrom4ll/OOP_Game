@@ -19,8 +19,20 @@ public final class ItemDefinition {
     private final int basePower;
     private final Map<RewardRarity, Integer> rarityModifiers;
     private final String description;
+    private Firearm.Model firearmModel;
+    private ArcheryWeapon.Model archeryModel;
     private WeaponTrait weaponTrait = WeaponTrait.STANDARD;
+    private Armor.Trait armorTrait = Armor.Trait.STANDARD;
     private int manaCostModifier;
+    private Accessory.Kind accessory;
+
+    ItemDefinition(Accessory.Kind kind) {
+        this(kind.id(), kind.title, '*', kind.slot, kind.base, 0, kind.step, 2 * kind.step,
+                3 * kind.step, kind.description(kind.base));
+        accessory = kind;
+    }
+
+    public Accessory.Kind accessory() { return accessory; }
 
     public ItemDefinition(String id, String name, EquipmentSlot slot, int power, WeaponTrait trait, int manaModifier, String description) {
         this(id, name, slot == EquipmentSlot.WEAPON ? 'W' : 'A', slot, power, 0,
@@ -28,6 +40,27 @@ public final class ItemDefinition {
                 slot == EquipmentSlot.WEAPON ? 6 : 3, description);
         weaponTrait = trait != null ? trait : WeaponTrait.STANDARD;
         manaCostModifier = manaModifier;
+    }
+
+    ItemDefinition(String id, String name, int defense, int manaModifier, Armor.Trait trait) {
+        this(id, name, EquipmentSlot.ARMOR, defense, WeaponTrait.STANDARD, manaModifier,
+                trait.description(trait.protection())
+                        + (manaModifier == 0 ? "" : " Skills cost " + manaModifier + " more Mana."));
+        armorTrait = trait;
+    }
+
+    public ItemDefinition(Firearm.Model model, int power, int rareBonus, int epicBonus,
+                          int legendaryBonus, String description) {
+        this(model.id(), model.title(), 'W', EquipmentSlot.WEAPON, power, 0, rareBonus, epicBonus,
+                legendaryBonus, description);
+        this.firearmModel = model;
+    }
+
+    public ItemDefinition(ArcheryWeapon.Model model, int power, int rareBonus, int epicBonus,
+                          int legendaryBonus, String description) {
+        this(model.id(), model.title(), 'W', EquipmentSlot.WEAPON, power, 0, rareBonus, epicBonus,
+                legendaryBonus, description);
+        this.archeryModel = model;
     }
 
     public ItemDefinition(
@@ -107,7 +140,15 @@ public final class ItemDefinition {
     public Item createItem(RewardRarity rarity) {
         return createItem(rarity, 1);
     }
+    public boolean isRanged() { return firearmModel != null || archeryModel != null; }
+
+    public int shotRange() {
+        if (firearmModel != null) return firearmModel.range();
+        return archeryModel != null ? archeryModel.range() : 0;
+    }
+
     public int getPower(RewardRarity rarity, int itemLevel) {
+        if (accessory != null || isRanged()) return basePower + getRarityBonus(rarity);
         int growth = Math.max(0, itemLevel - 1);
         return Math.max(slot == EquipmentSlot.ARMOR ? 0 : 1, basePower + getRarityBonus(rarity)
                 + (slot == EquipmentSlot.WEAPON ? growth : growth / 2));
@@ -115,11 +156,14 @@ public final class ItemDefinition {
     public Item createItem(RewardRarity rarity, int itemLevel) {
         RewardRarity resolved = rarity != null ? rarity : RewardRarity.NORMAL;
         int totalPower = getPower(resolved, itemLevel);
+        if (accessory != null) return new Accessory(accessory, resolved);
+        if (firearmModel != null) return firearmModel.create(totalPower, resolved, itemLevel);
+        if (archeryModel != null) return new ArcheryWeapon(archeryModel, totalPower, resolved, itemLevel);
         switch (slot) {
             case WEAPON:
                 return new Weapon(name, symbol, totalPower, resolved, weaponTrait, itemLevel, id);
             case ARMOR:
-                return new Armor(name, symbol, totalPower, resolved, manaCostModifier, itemLevel, id);
+                return new Armor(name, symbol, totalPower, resolved, manaCostModifier, itemLevel, id, armorTrait);
             default:
                 throw new IllegalStateException("Unsupported equipment slot: " + slot);
         }

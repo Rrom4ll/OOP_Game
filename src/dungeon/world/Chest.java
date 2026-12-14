@@ -98,6 +98,13 @@ public final class Chest {
                 guardingEnemyId, RewardQualityTier.IMPROVED);
     }
 
+    /** Random accepts only 48 seed bits. Mix the entire new run ID before narrowing. */
+    public Random offerRng(long runSeed, int floor) {
+        long value = runSeed ^ ((long) getId().hashCode() * 0x9E3779B97F4A7C15L)
+                ^ (floor * 0x43E79B12A86D5F01L);
+        return new Random(runSeed < SeedCode.LEGACY_SPACE ? value : ProceduralDungeonGenerator.mix64(value));
+    }
+
     public String getId() {
         return id;
     }

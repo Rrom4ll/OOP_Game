@@ -91,12 +91,12 @@ public final class ChestVerification {
 
     private static void verifyEquipmentCatalogAndFactoryIsolation() {
         List<ItemDefinition> all = EquipmentCatalog.getAll();
-        assertEquals(8, all.size(), "Equipment pool contains eight approved definitions");
+        assertEquals(14, all.size(), "Equipment pool includes firearms and archery weapons");
         assertEquals("Iron Sword", EquipmentCatalog.IRON_SWORD.getName(), "Iron Sword name preserved");
         assertEquals("Leather Armor", EquipmentCatalog.LEATHER_ARMOR.getName(), "Leather Armor name preserved");
         assertEquals(EquipmentSlot.WEAPON, EquipmentCatalog.IRON_SWORD.getSlot(), "Iron Sword is WEAPON");
         assertEquals(EquipmentSlot.ARMOR, EquipmentCatalog.LEATHER_ARMOR.getSlot(), "Leather Armor is ARMOR");
-        assertEquals(8, RewardCatalog.getEquipmentDefinitions().size(), "RewardCatalog equipment pool mirrors EquipmentCatalog");
+        assertEquals(all.size(), RewardCatalog.getEquipmentDefinitions().size(), "RewardCatalog equipment pool mirrors EquipmentCatalog");
         assertEquals(10, RewardCatalog.getDefinitions(RewardCategory.SKILL).size(), "Skill reward pool mirrors approved catalog");
         assertEquals(6, SkillCatalog.getChestExclusiveSkills().size(), "Chest-exclusive pool has six skills");
         assertEquals(10, SkillCatalog.getAll().size(), "SkillCatalog has ten definitions");

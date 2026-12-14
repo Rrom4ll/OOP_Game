@@ -57,6 +57,17 @@ final class ScenePalette {
     static final int[] GROVE_LEAF_LIGHT = new int[DEPTH_LEVELS];
     static final int[] GROVE_GROUND = new int[DEPTH_LEVELS];
 
+    // Stone planes carry the perspective even between glyphs.
+    static final int[] WALL_NS_PLANE = new int[DEPTH_LEVELS];
+    static final int[] WALL_EW_PLANE = new int[DEPTH_LEVELS];
+    static final int[] WALL_TORCH_PLANE = new int[DEPTH_LEVELS];
+    static final int[] FLOOR_PLANE = new int[DEPTH_LEVELS];
+    static final int[] FLOOR_JOINT = new int[DEPTH_LEVELS];
+    static final int[] CEIL_PLANE = new int[DEPTH_LEVELS];
+    static final int[] GROVE_CANOPY = new int[DEPTH_LEVELS];
+    static final int[] GROVE_WALL = new int[DEPTH_LEVELS];
+    static final int[] GROVE_WOOD = new int[DEPTH_LEVELS];
+
     // Floor & ceiling depth ramps
     static final int[] FLOOR_EDGE = new int[DEPTH_LEVELS];
     static final int[] FLOOR_FILL = new int[DEPTH_LEVELS];
@@ -115,11 +126,21 @@ final class ScenePalette {
             WALL_TORCH_FACE[i] = blendDepth(194, 142, 88, 90, 66, 58, darkR, darkG, darkB, coolT, fadeT);
             WALL_TORCH_DIM[i] = blendDepth(132, 94, 64, 58, 44, 46, darkR, darkG, darkB, coolT, fadeT);
 
+            WALL_NS_PLANE[i] = lerpRgb(0x302B2C, BG_RGB, fadeT);
+            WALL_EW_PLANE[i] = lerpRgb(0x232831, BG_RGB, fadeT);
+            WALL_TORCH_PLANE[i] = lerpRgb(0x402C22, BG_RGB, fadeT);
+            FLOOR_PLANE[i] = lerpRgb(0x272B34, BG_RGB, fadeT);
+            FLOOR_JOINT[i] = lerpRgb(0x161921, BG_RGB, fadeT);
+            CEIL_PLANE[i] = lerpRgb(0x11141E, BG_RGB, fadeT);
+            GROVE_CANOPY[i] = lerpRgb(0x131D17, BG_RGB, fadeT);
+            GROVE_WALL[i] = lerpRgb(0x21291D, BG_RGB, fadeT);
+            GROVE_WOOD[i] = lerpRgb(0x392A20, BG_RGB, fadeT);
+
             GROVE_BARK[i] = lerpRgb(0x79553B, 0x1B2624, fadeT);
             GROVE_BARK_LIGHT[i] = lerpRgb(0xB58757, 0x373F31, fadeT);
             GROVE_LEAF[i] = lerpRgb(0x42693D, 0x102525, fadeT);
             GROVE_LEAF_LIGHT[i] = lerpRgb(0x83A655, 0x20473F, fadeT);
-            GROVE_GROUND[i] = lerpRgb(0x191B13, BG_RGB, fadeT);
+            GROVE_GROUND[i] = lerpRgb(0x24241A, BG_RGB, fadeT);
 
             // Floor: grounded stone perspective, darker than walls so sprites pop cleanly
             FLOOR_EDGE[i] = blendDepth(116, 110, 104, 48, 53, 76, darkR, darkG, darkB, coolT, fadeT);
@@ -169,11 +190,25 @@ final class ScenePalette {
      * Resolves a semantic sprite color mask char into a distance-shaded RGB int.
      */
     static int spriteColor(char mask, String variant, double dist, double hitFlash, double opacity, double shimmer) {
+        return shadeSprite(spriteMaterial(mask, variant), mask, dist, hitFlash, opacity, shimmer, false);
+    }
+
+    private static int spriteMaterial(char mask, String variant) {
         int base;
         if (variant.startsWith("item:")) {
             String id=variant.substring(5);
             base=swordBaseColor(mask);
             if(mask=='K') base=0x090B10;
+            else if(id.startsWith("charm_") && (mask=='H' || mask=='L')) {
+                base = switch (id) {
+                    case "charm_ember","charm_cinder","charm_ash" -> 0xFF8950;
+                    case "charm_briar","charm_root" -> 0x87DA8B;
+                    case "charm_echo","charm_prism" -> 0xCEA2FF;
+                    case "charm_vow" -> 0xFF6875;
+                    case "charm_anchor","charm_slip" -> 0x78E3F1;
+                    default -> 0xFFD978;
+                };
+            }
             else if(mask=='W') base=0xBB8559;
             else if(id.equals("equip_cloth")) base=mask=='G' ? 0xDAB76D : 0xB79DD0;
             else if(id.equals("equip_leather_armor")) base=mask=='G' ? 0xDDB26C : mask=='O' ? 0xDBB38A : 0xA8784E;
@@ -186,6 +221,9 @@ final class ScenePalette {
         } else switch (variant) {
             case "goblin":
                 base = goblinBaseColor(mask);
+                break;
+            case "goblin_archer":
+                base = mask == 'W' ? 0xE4A568 : goblinBaseColor(mask);
                 break;
             case "goblin_elite":
                 base = goblinEliteBaseColor(mask);
@@ -204,6 +242,14 @@ final class ScenePalette {
                 break;
             case "thornspitter":
                 base = mask == 'K' ? BG_RGB : mask == 'E' ? 0xF4BBC3 : mask == 'M' ? 0x83BC75 : mask == 'S' ? 0x566139 : 0xDA8BA7;
+                break;
+            case "warden":
+                base = switch (mask) {
+                    case 'E' -> 0xFFBE75;
+                    case 'M' -> 0xB7BDCC;
+                    case 'S' -> 0x7F8599;
+                    default -> 0xE5D8C2;
+                };
                 break;
             case "dragon":
                 base = dragonBaseColor(mask);
@@ -274,14 +320,37 @@ final class ScenePalette {
                 break;
         }
 
+        return base;
+    }
+
+    static int enemyColor(char mask, String variant, double distance, double flash, double shimmer) {
+        int color = spriteMaterial(mask, variant);
+        return shadeSprite(color, mask, distance, flash, 1.0, shimmer, true);
+    }
+
+    static int enemySurface(char mask, String variant, double distance) {
+        int material = spriteMaterial(mask, variant);
+        double light = switch (mask) {
+            case 'K', 'E', 'H' -> 0;
+            case 'O', 'T' -> 0.20;
+            case 'M', 'G' -> 0.33;
+            default -> 0.26;
+        };
+        int surface = lerpRgb(0x10141D, material, light);
+        double fog = Math.clamp((distance - 0.4) / 12.0, 0.0, 0.65);
+        return quantizeRgb(lerpRgb(surface, BG_RGB, fog));
+    }
+
+    private static int shadeSprite(int base, char mask, double dist, double hitFlash,
+                                   double opacity, double shimmer, boolean enemy) {
         if (shimmer > 0.0 && (mask == 'H' || mask == 'G')) {
             base = lerpRgb(base, 0xFFF9DC, shimmer * 0.45);
         }
 
         if (dist > 0.4) {
             double t = Math.min(1.0, (dist - 0.4) / 8.8);
-            double fogWeight = (mask == 'E' || mask == 'H') ? t * 0.35 : t * 0.65;
-            base = lerpRgb(base, 0x161B2B, fogWeight);
+            double fogWeight = mask == 'E' || mask == 'H' ? 0.35 : enemy ? 0.42 : 0.65;
+            base = lerpRgb(base, 0x161B2B, t * fogWeight);
         }
 
         if (hitFlash > 0.01) {
@@ -302,7 +371,7 @@ final class ScenePalette {
             case 'B': return 0x95AD86; // readable muted sage/olive goblin skin
             case 'S': return 0x63765C; // shaded goblin muscle/skin
             case 'L': return 0x9E7856; // worn leather harness & belt
-            case 'E': return 0xFF6A2B; // bright vivid glowing amber-red eyes
+            case 'E': return 0xFFB268; // bright vivid glowing amber-red eyes
             case 'T': return 0xF0E9D6; // bone teeth & claws
             case 'M': return 0xCED8E4; // notched steel cleaver blade
             case 'H': return 0xFFF2C8; // eye pupil / metal specular highlight

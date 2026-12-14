@@ -58,6 +58,8 @@ public final class CapacityRewardDefinition implements RewardDefinition {
                     case WEAPON -> "Adds room for extra weapons.";
                     case ARMOR -> "Adds room for extra armor.";
                     case CONSUMABLE -> "Adds room for extra consumables.";
+                    case AMMUNITION -> "Adds room for extra rounds and darts.";
+                    case ACCESSORY -> "Adds room for accessories.";
                     case KEY -> throw new IllegalStateException("Keys do not use slots");
                 };
         return new RewardCard(getId(), getName(), description, RewardCategory.STATUS, rarity, amount) {
@@ -78,7 +80,7 @@ public final class CapacityRewardDefinition implements RewardDefinition {
                     return "Cannot upgrade while defeated.";
                 }
                 for (InventoryPolicy.Category c : InventoryPolicy.Category.values()) {
-                    if (c != InventoryPolicy.Category.KEY && (category == null || c == category)) {
+                    if (c != InventoryPolicy.Category.KEY && c != InventoryPolicy.Category.ACCESSORY && (category == null || c == category)) {
                         p.increaseInventoryCapacity(c, amount);
                     }
                 }

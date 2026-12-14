@@ -48,7 +48,7 @@ import java.util.Map;
  */
 public final class SceneRenderer {
     private record EnemyGlyphKey(AsciiArt.Sprite art, String variant, Font font, int cellW, int cellH,
-                                 int ascent, int fog, int flash) {}
+                                 int ascent, int fog, int flash, double shimmer) {}
     private final Map<EnemyGlyphKey, BufferedImage> enemyGlyphCache =
             new LinkedHashMap<>(16, 0.75f, true) {
                 @Override protected boolean removeEldestEntry(Map.Entry<EnemyGlyphKey, BufferedImage> entry) {
@@ -78,7 +78,7 @@ public final class SceneRenderer {
     private int cachedOriginX = 0;
     private int cachedOriginY = 0;
     private Font cachedGlyphFont;
-    private Font cachedDragonGlyphFont;
+    private Font cachedEnemyGlyphFont;
     private Font cachedLabelFont;
     private Font cachedFloatFont;
 
@@ -94,6 +94,7 @@ public final class SceneRenderer {
     // Reusable primitive working buffers for zero-GC rebuilds
     private char[] rowChars = new char[0];
     private int[] rowColors = new int[0];
+    private int[] rowBackgrounds = new int[0];
     private double[] depthBuf = new double[0];
     private char[] spriteRowChars = new char[0];
     private int[] spriteRowColors = new int[0];
@@ -104,6 +105,7 @@ public final class SceneRenderer {
 
     private final ArrayList<WorldSprite> visibleSprites = new ArrayList<>(32);
     private final ArrayList<EnemyLabel> enemyLabels = new ArrayList<>(8);
+    private final ArrayList<Rectangle> enemyLabelBounds = new ArrayList<>(8);
     private final HashSet<String> overriddenEnemyIds = new HashSet<>(16);
 
     public SceneRenderer() {
@@ -121,6 +123,7 @@ public final class SceneRenderer {
         try {
             g2.clipRect(viewport.x, viewport.y, viewport.width, viewport.height);
             g2.setColor(ScenePalette.BG_COLOR);
+            g2.clip(viewport);
             g2.fillRect(viewport.x, viewport.y, viewport.width, viewport.height);
 
             if (game == null || game.getMap() == null || game.getPlayer() == null || p == null) {
@@ -186,14 +189,18 @@ public final class SceneRenderer {
             double camDy = Math.sin(qAngle);
 
             enemyLabels.clear();
-            drawWorldSprites(g2, viewport, originX, originY, map, p, qCamX, qCamY, camDx, camDy, horizonRow, zoomRows);
+            drawWorldSprites(g2, viewport, originX, originY, map, game.getWorldTurn(), p, qCamX, qCamY, camDx, camDy, horizonRow, zoomRows);
             if (p.dragonBreath != null) {
                 drawDragonBreath(g2, p.dragonBreath, originX, originY,
                         qCamX, qCamY, camDx, camDy, horizonRow, zoomRows);
             }
 
+            if (p.projectile != null) {
+                drawProjectile(g2, p, originX, originY, qCamX, qCamY, camDx, camDy, horizonRow, zoomRows);
+            }
+
             // 4. Foreground equipped sword (or unarmed strike if empty-handed & swinging)
-            drawForegroundAction(g2, originX, originY, game.getPlayer(), p);
+            drawForegroundAction(g2, viewport, originX, originY, game.getPlayer(), p, horizonRow);
 
             // 5. Crisp near-world enemy nameplates & compact HP bars
             drawEnemyLabels(g2, viewport);
@@ -257,7 +264,7 @@ public final class SceneRenderer {
         }
 
         cachedGlyphFont = bestFont;
-        cachedDragonGlyphFont = cachedGlyphFont.deriveFont(Font.BOLD);
+        cachedEnemyGlyphFont = cachedGlyphFont.deriveFont(Font.BOLD);
         cachedCellW = bestCellW;
         cachedCellH = bestCellH;
         cachedAscent = bestAscent;
@@ -275,6 +282,7 @@ public final class SceneRenderer {
         if (rowChars.length < bufLen) {
             rowChars = new char[bufLen];
             rowColors = new int[bufLen];
+            rowBackgrounds = new int[bufLen];
             depthBuf = new double[bufLen];
             spriteRowChars = new char[bufLen];
             spriteRowColors = new int[bufLen];
@@ -458,6 +466,7 @@ public final class SceneRenderer {
                         : -1.0;
 
                 for (int c = 0; c < cols; c++) {
+                    rowBackgrounds[c] = ScenePalette.BG_RGB;
                     double top = colTop[c];
                     double bottom = colBottom[c];
                     if (r >= top && r <= bottom) {
@@ -470,20 +479,25 @@ public final class SceneRenderer {
                             double v = (r - top) / span;
                             double dv = 1.0 / span;
                             int doorType = colDoorType[c];
+                            int depth = ScenePalette.depthIndex(d, WALL_MAX_DIST);
                             if (colPillar[c]) {
+                                rowBackgrounds[c] = ScenePalette.WALL_NS_PLANE[depth];
                                 double u = colU[c];
                                 rowChars[c] = (v < 0.12 || v > 0.88) ? '='
                                         : (u < 0.15 || u > 0.85) ? '|' : ':';
                                 rowColors[c] = d < 4 ? 0xB5A38C : 0x796D61;
                             } else if (doorType != 0) {
+                                rowBackgrounds[c] = ScenePalette.WALL_EW_PLANE[depth];
                                 sampleDoor(c, colU[c], v, colDu[c], dv, d, doorType);
                             } else if (colTrunk[c]) {
+                                rowBackgrounds[c] = ScenePalette.GROVE_WOOD[depth];
                                 sampleTrunk(c, colU[c], v, d, colSide[c]);
                             } else if (grove) {
+                                rowBackgrounds[c] = ScenePalette.GROVE_WALL[depth];
                                 sampleRoots(c, colU[c], v, d, colMapX[c], colMapY[c], colSide[c]);
                             } else {
                                 sampleWall(c, r, colU[c], v, colDu[c], dv, d, colSide[c],
-                                        colMapX[c], colMapY[c], colHasSconce[c], colCornerEdge[c]);
+                                        colMapX[c], colMapY[c], colHasSconce[c], colCornerEdge[c], depth);
                             }
                         }
                     } else if (r > bottom) {
@@ -495,19 +509,14 @@ public final class SceneRenderer {
                             double fy = camY + colRayY[c] * floorDist;
                             int tx = (int) Math.floor(fx), ty = (int) Math.floor(fy);
                             boolean inside = map.inBounds(tx, ty);
-                            int background;
                             if (inside && roots != null && roots[ty][tx]) {
-                                background = sampleRootThreat(c, fx, fy, floorDist);
+                                rowBackgrounds[c] = sampleRootThreat(c, fx, fy, floorDist);
                             } else if (inside && spores != null && spores[ty][tx] && !map.isDragonWarning(tx, ty) && !map.isLava(tx, ty)) {
-                                background = sampleSporeCloud(c, fx, fy, floorDist);
+                                rowBackgrounds[c] = sampleSporeCloud(c, fx, fy, floorDist);
                             } else if (grove) {
-                                background = sampleForestFloor(c, fx, fy, floorDist, inside && thornMarks[ty][tx]);
+                                rowBackgrounds[c] = sampleForestFloor(c, fx, fy, floorDist, inside && thornMarks[ty][tx]);
                             } else {
-                                background = sampleFloor(c, map, fx, fy, floorDist);
-                            }
-                            if (background != ScenePalette.BG_RGB) {
-                                sg.setColor(cachedColor(background));
-                                sg.fillRect(originX + c * cellW, originY + r * cellH, cellW, cellH);
+                                rowBackgrounds[c] = sampleFloor(c, map, fx, fy, floorDist);
                             }
                         }
                     } else {
@@ -517,13 +526,31 @@ public final class SceneRenderer {
                         } else {
                             double cx = camX + colRayX[c] * ceilDist;
                             double cy = camY + colRayY[c] * ceilDist;
-                            if (grove) sampleCanopy(c, cx, cy, ceilDist);
-                            else sampleCeiling(c, cx, cy, ceilDist);
+                            int depth = ScenePalette.depthIndex(ceilDist, CEIL_MAX_DIST);
+                            if (grove) {
+                                rowBackgrounds[c] = ScenePalette.GROVE_CANOPY[depth];
+                                sampleCanopy(c, cx, cy, depth);
+                            } else {
+                                rowBackgrounds[c] = ScenePalette.CEIL_PLANE[depth];
+                                sampleCeiling(c, cx, cy, ceilDist, depth);
+                            }
                         }
                     }
                 }
 
-                int baselineY = originY + r * cellH + ascent;
+                int rowTop = originY + r * cellH;
+                int col = 0;
+                while (col < cols) {
+                    int color = rowBackgrounds[col];
+                    int end = col + 1;
+                    while (end < cols && rowBackgrounds[end] == color) end++;
+                    if (color != ScenePalette.BG_RGB) {
+                        sg.setColor(cachedColor(color));
+                        sg.fillRect(originX + col * cellW, rowTop, (end - col) * cellW, cellH);
+                    }
+                    col = end;
+                }
+                int baselineY = rowTop + ascent;
                 flushColorRuns(sg, rowChars, rowColors, cols, originX, baselineY, cellW);
             }
         } finally {
@@ -535,8 +562,8 @@ public final class SceneRenderer {
         int depth = ScenePalette.depthIndex(distance, WALL_MAX_DIST);
         double grain = frac(u * 15 + Math.sin(v * 15 + side) * 0.22);
         boolean rim = u < 0.10 || u > 0.90;
-        rowChars[column] = rim ? '|' : grain < 0.28 ? '/' : grain < 0.56 ? '|' : ':';
-        rowColors[column] = rim || grain < 0.28 ? ScenePalette.GROVE_BARK_LIGHT[depth] : ScenePalette.GROVE_BARK[depth];
+        rowChars[column] = rim ? '|' : grain < 0.18 ? '/' : grain < 0.32 ? ':' : ' ';
+        rowColors[column] = rim ? ScenePalette.GROVE_BARK_LIGHT[depth] : ScenePalette.GROVE_BARK[depth];
     }
 
     private void sampleRoots(int column, double u, double v, double distance, int x, int y, int side) {
@@ -552,14 +579,16 @@ public final class SceneRenderer {
             double knotX = (bend + skew) * 13;
             double knotY = (v - 0.46 - skew) * 15;
             double knot = knotX * knotX + knotY * knotY;
-            rowChars[column] = knot > 0.52 && knot < 1.25 ? 'o' : groove < 0.21 ? '|' : groove < 0.46 ? ':' : '/';
-            rowColors[column] = (groove < 0.23 || branch < 0.018)
-                    ? ScenePalette.GROVE_BARK_LIGHT[depth] : ScenePalette.GROVE_BARK[depth];
+            boolean barkEdge = Math.abs(Math.abs(bend) - trunkWidth) < 0.03 || branch < 0.018;
+            rowBackgrounds[column] = ScenePalette.GROVE_WOOD[depth];
+            rowChars[column] = knot > 0.52 && knot < 1.25 ? 'o'
+                    : barkEdge ? '|' : groove < 0.16 ? '/' : groove < 0.30 ? ':' : ' ';
+            rowColors[column] = barkEdge ? ScenePalette.GROVE_BARK_LIGHT[depth] : ScenePalette.GROVE_BARK[depth];
             return;
         }
         int leaf = Math.floorMod(mixHash(x * 19 + (int) (u * 19), y * 23 + (int) (v * 23), seed), 12);
-        rowChars[column] = leaf < 2 ? '*' : leaf < 5 ? ')' : leaf < 8 ? '.' : ' ';
-        rowColors[column] = leaf < 2 ? ScenePalette.GROVE_LEAF_LIGHT[depth] : ScenePalette.GROVE_LEAF[depth];
+        rowChars[column] = leaf == 0 ? '*' : leaf < 3 ? ')' : leaf < 5 ? '.' : ' ';
+        rowColors[column] = leaf == 0 ? ScenePalette.GROVE_LEAF_LIGHT[depth] : ScenePalette.GROVE_LEAF[depth];
     }
 
     private int sampleRootThreat(int column, double x, double y, double distance) {
@@ -592,52 +621,46 @@ public final class SceneRenderer {
         return ScenePalette.GROVE_GROUND[depth];
     }
 
-    private void sampleCanopy(int column, double x, double y, double distance) {
-        int depth = ScenePalette.depthIndex(distance, CEIL_MAX_DIST);
+    private void sampleCanopy(int column, double x, double y, int depth) {
         double branch = frac((x + y) * 0.57 + Math.sin(y * 1.8) * 0.36);
         int leaf = Math.floorMod(mixHash((int) (x * 10), (int) (y * 10), 127), 17);
-        rowChars[column] = branch < 0.055 ? '\\' : leaf < 3 ? '*' : leaf < 7 ? ',' : ' ';
+        rowChars[column] = branch < 0.055 ? '\\' : leaf == 0 ? '*' : leaf < 4 ? ',' : ' ';
         rowColors[column] = branch < 0.055 ? ScenePalette.GROVE_BARK[depth]
                 : leaf == 0 ? ScenePalette.GROVE_LEAF_LIGHT[depth] : ScenePalette.GROVE_LEAF[depth];
     }
 
-    /**
-     * Screen-space-crisp architectural stonework:
-     * Large staggered ashlar stone blocks separated by clean 1-cell dark mortar channels,
-     * single-line lit top bevels, depth-discontinuity corner ridges, subtle worn interiors,
-     * and warm amber sconce light pools.
-     */
+    /** Keeps masonry quieter than actors, with visible seams and separate wall faces. */
     private void sampleWall(int c, int row, double u, double v, double du, double dv, double d,
-                            int side, int mx, int my, boolean hasSconce, boolean isCorner) {
-        int di = ScenePalette.depthIndex(d, WALL_MAX_DIST);
+                            int side, int mx, int my, boolean hasSconce, boolean isCorner, int depth) {
+        boolean litFace = side == 1;
+        int edge = litFace ? ScenePalette.WALL_NS_EDGE[depth] : ScenePalette.WALL_EW_EDGE[depth];
+        int face = litFace ? ScenePalette.WALL_NS_FACE[depth] : ScenePalette.WALL_EW_FACE[depth];
+        int dim = litFace ? ScenePalette.WALL_NS_DIM[depth] : ScenePalette.WALL_EW_DIM[depth];
+        int plane = litFace ? ScenePalette.WALL_NS_PLANE[depth] : ScenePalette.WALL_EW_PLANE[depth];
 
-        // Top ceiling crease & bottom floor shadow crease anchor walls into the corridor
-        if (v < Math.max(0.02, dv * 0.7) || v > 1.0 - Math.max(0.02, dv * 0.7)) {
-            rowChars[c] = ' ';
-            rowColors[c] = ScenePalette.BG_RGB;
+        double torchX = u - 0.50;
+        double torchY = (v - 0.44) * 1.15;
+        boolean torchWarm = hasSconce && torchX * torchX + torchY * torchY < 0.155;
+        if (torchWarm) {
+            edge = ScenePalette.WALL_TORCH_EDGE[depth];
+            face = ScenePalette.WALL_TORCH_FACE[depth];
+            dim = ScenePalette.WALL_TORCH_DIM[depth];
+            plane = ScenePalette.WALL_TORCH_PLANE[depth];
+        }
+        rowBackgrounds[c] = plane;
+
+        double border = Math.max(0.035, dv * 0.84);
+        if (v < border || v > 1.0 - border) {
+            rowChars[c] = v < border ? '-' : '_';
+            rowColors[c] = v < border ? face : edge;
             return;
         }
-
-        // Crisp architectural corner ridge where a closer wall meets a deeper passage or face turn
         if (isCorner && d < 8.5) {
             rowChars[c] = '|';
-            rowColors[c] = ScenePalette.WALL_CORNER[di];
+            rowColors[c] = ScenePalette.WALL_CORNER[depth];
             return;
         }
 
-        // Cornice lip at top and solid stone plinth at floor base
-        if (v < Math.max(0.055, dv * 1.8)) {
-            rowChars[c] = d < 6.0 ? '=' : '-';
-            rowColors[c] = side == 1 ? ScenePalette.WALL_NS_FACE[di] : ScenePalette.WALL_EW_FACE[di];
-            return;
-        }
-        if (v > 1.0 - Math.max(0.055, dv * 1.8)) {
-            rowChars[c] = d < 6.0 ? '_' : '-';
-            rowColors[c] = side == 1 ? ScenePalette.WALL_NS_FACE[di] : ScenePalette.WALL_EW_FACE[di];
-            return;
-        }
-
-        // One wall-space silhouette: flame touches the wrapped head; wood and iron share its scale.
         if (hasSconce && d < 6.4) {
             int artCol = WallTorch.columnAt(u);
             int artRow = WallTorch.rowAt(v);
@@ -656,120 +679,30 @@ public final class SceneRenderer {
             }
         }
 
-        // Large running-bond stone courses (5 vertical courses, 2 blocks per tile horizontally)
-        double usableV = (v - 0.055) / 0.89;
-        double vScaled = usableV * 5.0;
-        int course = (int) Math.floor(vScaled);
-        double vv = vScaled - course;
-        double dvCourse = dv * (5.0 / 0.89);
-
-        double uScaled = u * 2.0 + (course & 1) * 0.5;
-        int blockCol = (int) Math.floor(uScaled);
-        double uu = uScaled - blockCol;
-        double duBlock = du * 2.0;
-
-        // Screen-space-aware dark mortar gaps (~1 row tall, ~1.5 cols wide) — crisp at every distance!
-        double hGap = Math.max(0.09, Math.min(0.22, dvCourse * 1.05));
-        double vGap = Math.max(0.04, Math.min(0.16, duBlock * 1.35));
-        if (vv < hGap || uu < vGap) {
-            rowChars[c] = ' ';
-            rowColors[c] = ScenePalette.BG_RGB;
-            return;
-        }
-
-        // Warm amber torchlight pool around environmental sconces
-        boolean torchWarm = false;
-        if (hasSconce && d < 7.4) {
-            double duS = u - 0.50;
-            double dvS = (v - 0.44) * 1.15;
-            if (duS * duS + dvS * dvS < 0.155) {
-                torchWarm = true;
-            }
-        }
-
-        int edgeCol = torchWarm ? ScenePalette.WALL_TORCH_EDGE[di]
-                : (side == 1 ? ScenePalette.WALL_NS_EDGE[di] : ScenePalette.WALL_EW_EDGE[di]);
-        int faceCol = torchWarm ? ScenePalette.WALL_TORCH_FACE[di]
-                : (side == 1 ? ScenePalette.WALL_NS_FACE[di] : ScenePalette.WALL_EW_FACE[di]);
-        int dimCol = torchWarm ? ScenePalette.WALL_TORCH_DIM[di]
-                : (side == 1 ? ScenePalette.WALL_NS_DIM[di] : ScenePalette.WALL_EW_DIM[di]);
-
-        int blockHash = mixHash(mx * 19 + blockCol * 7, my * 23 + course * 11, side);
-        boolean darkBlock = (blockHash & 3) == 0;
-
-        // Distant simplification dissolving smoothly into slate-indigo fog
-        if (d > 7.4) {
-            if (vv < hGap + dvCourse * 1.25) {
-                rowChars[c] = '-';
-                rowColors[c] = faceCol;
-            } else if ((blockHash & 1) == 0 && vv > 0.50 && vv < 0.72) {
-                rowChars[c] = '.';
-                rowColors[c] = dimCol;
-            } else {
-                rowChars[c] = ' ';
-                rowColors[c] = ScenePalette.BG_RGB;
-            }
-            return;
-        }
-
-        // Crisp 1-row top lit stone bevel
-        double bevelV = hGap + Math.max(0.075, Math.min(0.16, dvCourse * 1.05));
-        if (vv < bevelV) {
-            rowChars[c] = darkBlock ? '-' : '=';
-            rowColors[c] = darkBlock ? faceCol : edgeCol;
-            return;
-        }
-
-        // Crisp 1-row underside shadow lip
-        double bottomLip = 1.0 - Math.max(0.07, Math.min(0.16, dvCourse * 1.05));
-        if (vv > bottomLip) {
-            rowChars[c] = '_';
-            rowColors[c] = dimCol;
-            return;
-        }
-
-        // Crisp 1-col vertical block edges (never wide |||| bands when close!)
-        double leftEdge = vGap + Math.max(0.025, Math.min(0.09, duBlock * 1.05));
-        double rightEdge = 1.0 - Math.max(0.025, Math.min(0.09, duBlock * 1.05));
-        if (uu < leftEdge) {
-            rowChars[c] = '|';
-            rowColors[c] = darkBlock ? faceCol : edgeCol;
-            return;
-        }
-        if (uu > rightEdge) {
-            rowChars[c] = '|';
-            rowColors[c] = dimCol;
-            return;
-        }
-
-        // Subtle, solid, non-noisy stone block interior texture
-        int tex = mixHash((int) (u * 22.0) + mx * 7, (int) (v * 18.0) + my * 13, blockHash);
-        int mod = Math.floorMod(tex, 24);
-        if (mod == 0 && d < 4.0) {
-            rowChars[c] = (blockHash & 4) == 0 ? '/' : '\\';
-            rowColors[c] = dimCol;
-        } else if (mod < 6) {
+        double vertical = v * 4.0;
+        int course = (int) vertical;
+        double horizontal = u * 1.5 + (course & 1) * 0.5;
+        int block = (int) horizontal;
+        double courseY = vertical - course;
+        double blockX = horizontal - block;
+        int seed = mixHash(mx * 19 + block * 7, my * 23 + course * 11, side);
+        int mortar = ScenePalette.lerpRgb(plane, ScenePalette.BG_RGB, 0.68);
+        rowBackgrounds[c] = (seed & 3) == 0 ? ScenePalette.lerpRgb(plane, mortar, 0.26) : plane;
+        if (courseY < Math.clamp(dv * 3.0, 0.08, 0.22)) {
+            rowBackgrounds[c] = mortar;
             rowChars[c] = '-';
-            rowColors[c] = darkBlock ? dimCol : faceCol;
-        } else if (mod < 12) {
-            rowChars[c] = '.';
-            rowColors[c] = dimCol;
-        } else if (mod < 15 && !darkBlock) {
-            rowChars[c] = ':';
-            rowColors[c] = dimCol;
-        } else if (torchWarm && mod < 19) {
-            rowChars[c] = '.';
-            rowColors[c] = faceCol;
+            rowColors[c] = dim;
+        } else if (blockX < Math.clamp(du * 1.4, 0.035, 0.10) && d < 6.8) {
+            rowBackgrounds[c] = mortar;
+            rowChars[c] = '|';
+            rowColors[c] = dim;
         } else {
-            rowChars[c] = ' ';
-            rowColors[c] = ScenePalette.BG_RGB;
+            int wear = Math.floorMod(mixHash((int) (u * 19), (int) (v * 19), seed), 41);
+            rowChars[c] = wear == 0 && d < 4.0 ? '.' : ' ';
+            rowColors[c] = dim;
         }
     }
 
-    /**
-     * Embedded arched dungeon door with carved stone arch, vertical wooden slats,
-     * twin riveted metal bands, and a crisp forged keyhole escutcheon.
-     */
     private void sampleDoor(int c, double u, double v, double du, double dv, double d, int doorType) {
         int di = ScenePalette.depthIndex(d, WALL_MAX_DIST);
         int frameCol = ScenePalette.DOOR_FRAME[di];
@@ -914,40 +847,19 @@ public final class SceneRenderer {
             }
         }
 
-        int slabRow = (int) Math.floor(fy * 2.0);
-        double sy = frac(fy * 2.0);
-        double sx = frac(fx * 2.0 + (slabRow & 1) * 0.5);
-
-        if (sx < 0.08 || sy < 0.10) {
-            rowChars[c] = ' ';
-            rowColors[c] = ScenePalette.BG_RGB;
-            return ScenePalette.BG_RGB;
-        }
-
-        if (sy < 0.185) {
-            rowChars[c] = fd < 4.0 ? '-' : '.';
+        int slabRow = (int) Math.floor(fy);
+        double sy = frac(fy);
+        double sx = frac(fx + (slabRow & 1) * 0.5);
+        if (sy < 0.135 || (sx < 0.085 && fd < 7.0)) {
+            rowChars[c] = sy < 0.135 ? '-' : '.';
             rowColors[c] = ScenePalette.FLOOR_EDGE[di];
-            return ScenePalette.BG_RGB;
-        }
-        if (sx < 0.155 && fd < 4.8) {
-            rowChars[c] = '.';
-            rowColors[c] = ScenePalette.FLOOR_EDGE[di];
-            return ScenePalette.BG_RGB;
+            return ScenePalette.FLOOR_JOINT[di];
         }
 
-        int h = mixHash((int) Math.floor(fx * 10.0), (int) Math.floor(fy * 10.0), 17);
-        int hm = Math.floorMod(h, 20);
-        if (hm == 0 && fd < 5.0) {
-            rowChars[c] = '-';
-            rowColors[c] = ScenePalette.FLOOR_FILL[di];
-        } else if (hm < 3) {
-            rowChars[c] = '.';
-            rowColors[c] = ScenePalette.FLOOR_FILL[di];
-        } else {
-            rowChars[c] = ' ';
-            rowColors[c] = ScenePalette.BG_RGB;
-        }
-        return ScenePalette.BG_RGB;
+        int grain = Math.floorMod(mixHash((int) (fx * 12), (int) (fy * 12), 17), 29);
+        rowChars[c] = grain < 2 && fd < 5.0 ? '.' : ' ';
+        rowColors[c] = ScenePalette.FLOOR_FILL[di];
+        return ScenePalette.FLOOR_PLANE[di];
     }
 
     private int sampleHazardFloor(int c, double fx, double fy, int depth, boolean warning, boolean lava) {
@@ -969,8 +881,7 @@ public final class SceneRenderer {
     /**
      * Dark vaulted dungeon ceiling fading cleanly into near-black gloom.
      */
-    private void sampleCeiling(int c, double cx, double cy, double cd) {
-        int di = ScenePalette.depthIndex(cd, CEIL_MAX_DIST);
+    private void sampleCeiling(int c, double cx, double cy, double cd, int di) {
         int slabRow = (int) Math.floor(cy * 1.5);
         double sy = frac(cy * 1.5);
         double sx = frac(cx * 1.5 + (slabRow & 1) * 0.5);
@@ -1007,7 +918,7 @@ public final class SceneRenderer {
     }
 
     private void drawWorldSprites(Graphics2D g2, Rectangle viewport, int originX, int originY,
-                                  DungeonMap map, Presentation p,
+                                  DungeonMap map, int turn, Presentation p,
                                   double camX, double camY, double camDx, double camDy,
                                   double horizonRow, double zoomRows) {
         visibleSprites.clear();
@@ -1057,9 +968,12 @@ public final class SceneRenderer {
                     && (int) Math.round(combatEnemy.y) == e.getY()) {
                 continue;
             }
+            int count = visibleSprites.size();
             addEnemySprite(e.getX(), e.getY(), e.getName(), e.getHp(), e.getMaxHp(),
                     1.0, 0.0, 0.0, e.isWindingUp(), e.isGuard(), e.isElite(), e.isDormant(),
                     camX, camY, camDx, camDy, projCols, p.timeSeconds);
+            if (visibleSprites.size() > count && e != map.getBoss())
+                visibleSprites.getLast().label += e.statusSuffix(turn);
         }
 
         // 4. Remaining uncollected floor items
@@ -1450,16 +1364,16 @@ public final class SceneRenderer {
                 && ws.clipZ <= 7.8 && count >= Math.max(3, (last - first + 1) / 5)) {
             int center = originX + (min + max + 1) * cachedCellW / 2;
             enemyLabels.add(new EnemyLabel(ws.label, ws.hp, ws.maxHp, center, (int) Math.round(top),
-                    ws.opacity, ws.windingUp, ws.guard, ws.elite, ws.dormant));
+                    ws.opacity, ws.drawZ, ws.windingUp, ws.guard, ws.elite, ws.dormant));
         }
     }
 
     /** Rasterize native glyphs once; fractional camera motion must not re-hint their strokes. */
     private BufferedImage enemyGlyphImage(WorldSprite ws) {
         AsciiArt.Sprite art = ws.sprite;
-        Font font = art == RoleAsciiArt.DRAGON ? cachedDragonGlyphFont : cachedGlyphFont;
+        Font font = cachedEnemyGlyphFont;
         int fog = (int) Math.round(ws.drawZ * 8), flash = (int) Math.round(ws.hitFlash * 16);
-        EnemyGlyphKey key = new EnemyGlyphKey(art, ws.variant, font, cachedCellW, cachedCellH, cachedAscent, fog, flash);
+        EnemyGlyphKey key = new EnemyGlyphKey(art, ws.variant, font, cachedCellW, cachedCellH, cachedAscent, fog, flash, ws.shimmer);
         BufferedImage cached = enemyGlyphCache.get(key);
         if (cached != null) return cached;
         BufferedImage texture = new BufferedImage(art.width * cachedCellW, art.height * cachedCellH, BufferedImage.TYPE_INT_ARGB);
@@ -1467,34 +1381,25 @@ public final class SceneRenderer {
         try {
             sprite.setFont(font);
             sprite.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            double distance = fog / 8.0;
             for (int row = 0; row < art.height; row++) {
                 String glyphs = art.glyphs[row], masks = art.masks[row];
-                int backgroundStart = -1;
-                for (int col = 0; col <= art.width; col++) {
-                    boolean opaque = col < art.width && masks.charAt(col) != ' ';
-                    if (opaque && backgroundStart < 0) backgroundStart = col;
-                    if (!opaque && backgroundStart >= 0) {
-                        sprite.setColor(ScenePalette.BG_COLOR);
-                        sprite.fillRect(backgroundStart * cachedCellW, row * cachedCellH,
-                                (col - backgroundStart) * cachedCellW, cachedCellH);
-                        backgroundStart = -1;
-                    }
-                }
                 int col = 0;
                 while (col < art.width) {
                     char mask = masks.charAt(col);
-                    if (mask == ' ' || mask == 'K' || glyphs.charAt(col) == ' ') { col++; continue; }
-                    int rgb = ScenePalette.spriteColor(mask, ws.variant, fog / 8.0, flash / 16.0, 1.0, ws.shimmer);
                     int end = col + 1;
-                    while (end < art.width) {
-                        char next = masks.charAt(end);
-                        if (next == ' ' || next == 'K' || glyphs.charAt(end) == ' '
-                                || ScenePalette.spriteColor(next, ws.variant, fog / 8.0, flash / 16.0, 1.0, ws.shimmer) != rgb) break;
-                        end++;
+                    while (end < art.width && masks.charAt(end) == mask) end++;
+                    if (mask != ' ') {
+                        sprite.setColor(cachedColor(ScenePalette.enemySurface(mask, ws.variant, distance)));
+                        sprite.fillRect(col * cachedCellW, row * cachedCellH,
+                                (end - col) * cachedCellW, cachedCellH);
+                        if (mask != 'K') {
+                            sprite.setColor(cachedColor(ScenePalette.enemyColor(mask, ws.variant, distance,
+                                    flash / 16.0, ws.shimmer)));
+                            sprite.drawString(glyphs.substring(col, end), col * cachedCellW,
+                                    row * cachedCellH + cachedAscent);
+                        }
                     }
-                    sprite.setColor(cachedColor(rgb));
-                    sprite.drawString(glyphs.substring(col, end), col * cachedCellW,
-                            row * cachedCellH + cachedAscent);
                     col = end;
                 }
             }
@@ -1624,7 +1529,7 @@ public final class SceneRenderer {
             int centerPx = originX + ((minVisCol + maxVisCol) * cellW) / 2;
             int topPx = originY + top * cellH;
             enemyLabels.add(new EnemyLabel(ws.label, ws.hp, ws.maxHp, centerPx, topPx,
-                    ws.opacity, ws.windingUp, ws.guard, ws.elite, ws.dormant));
+                    ws.opacity, ws.drawZ, ws.windingUp, ws.guard, ws.elite, ws.dormant));
         }
     }
 
@@ -1632,7 +1537,8 @@ public final class SceneRenderer {
      * Renders the equipped lower-right sword (with native-crisp multi-frame swing arc) OR
      * an unarmed punch strike only while swinging empty-handed.
      */
-    private void drawForegroundAction(Graphics2D g2, int originX, int originY, Player player, Presentation p) {
+    private void drawForegroundAction(Graphics2D g2, Rectangle viewport, int originX, int originY,
+                                      Player player, Presentation p, double horizonRow) {
         boolean hasWeapon = player.getEquippedWeapon() != null;
         double swing = p.swordSwing;
 
@@ -1647,10 +1553,19 @@ public final class SceneRenderer {
         String id=player.getEquippedWeapon().getArtId();
         if (id.equals("equip_iron_sword")) {
             drawEquippedSword(g2, originX, originY, swing, p.walkBob, p.timeSeconds);
+        } else if (player.getEquippedWeapon() instanceof dungeon.item.Firearm gun) {
+            FirearmView.paint(g2, viewport, p, gun);
+        } else if (player.getEquippedWeapon() instanceof dungeon.item.ArcheryWeapon bow) {
+            boolean crossbow = bow.requiresReload();
+            boolean releasing = p.projectile != null && p.projectile.family() == bow.ammoFamily();
+            boolean nocked = !crossbow && !releasing
+                    && player.ammoCount(bow.ammoFamily(), player.selectedAmmunition(bow.ammoFamily())) > 0;
+            var sprite = nocked ? ItemArtCatalog.NOCKED_BOW : ItemArtCatalog.get(id);
+            drawAimedWeapon(g2, originX, originY, p, horizonRow, id, sprite, crossbow ? 5.5 : 6.5);
         } else {
             // The same item silhouette follows the whole attack, never swapping to sword frames.
-            double x=0.81+Math.sin(p.walkBob*Math.PI*2)*0.014;
-            double bottom=1.02+Math.sin(p.timeSeconds*2)*0.008;
+            double x = 0.81 + Math.sin(p.walkBob * Math.PI * 2) * 0.014;
+            double bottom = 1.02 + Math.sin(p.timeSeconds * 2) * 0.008;
             double angle=0;
             if(swing>=0 && swing<=1) {
                 if(swing<0.22) { double t=swing/0.22; x+=0.04*t; bottom-=0.13*t; angle=0.16*t; }
@@ -1662,6 +1577,30 @@ public final class SceneRenderer {
                 weapon.rotate(angle,originX+x*cachedCols*cachedCellW,originY+bottom*cachedRows*cachedCellH);
                 renderForegroundSprite(weapon,originX,originY,ItemArtCatalog.get(id),ItemArtCatalog.variant(id),x,bottom,0.35);
             } finally { weapon.dispose(); }
+        }
+    }
+
+    private void drawAimedWeapon(Graphics2D g2, int originX, int originY, Presentation p, double horizonRow,
+                                 String id, AsciiArt.Sprite sprite, double sightRow) {
+        double swing = p.swordSwing;
+        double strike = swing >= 0 && swing <= 1 ? Math.sin(swing * Math.PI) : 0;
+        double x = 0.775 + Math.sin(p.walkBob * Math.PI * 2) * 0.009 - 0.07 * strike;
+        double bottom = 0.90 + Math.sin(p.timeSeconds * 2) * 0.004 - 0.07 * strike;
+        int rows = foregroundRows(sprite);
+        int cols = foregroundCols(sprite, rows);
+        double pivotX = originX + (Math.round(cachedCols * x - cols * 0.5) + cols * 0.5) * cachedCellW;
+        double pivotY = originY + (Math.round(cachedRows * bottom) - rows + sightRow * rows / sprite.height) * cachedCellH;
+        double aimX = originX + cachedCols * cachedCellW * 0.5;
+        double aimY = originY + horizonRow * cachedCellH;
+        // Sprites point left along their sight line. Rotate that line toward the view's vanishing point.
+        double angle = Math.atan2(pivotY - aimY, pivotX - aimX);
+
+        Graphics2D weapon = (Graphics2D) g2.create();
+        try {
+            weapon.rotate(angle, pivotX, pivotY);
+            renderForegroundSprite(weapon, originX, originY, sprite, ItemArtCatalog.variant(id), x, bottom, 0.35);
+        } finally {
+            weapon.dispose();
         }
     }
 
@@ -1737,6 +1676,15 @@ public final class SceneRenderer {
         renderForegroundSprite(g2, originX, originY, sp, "unarmed_fg", anchorColFrac, anchorBottomFrac, shimmer);
     }
 
+    private int foregroundRows(AsciiArt.Sprite sprite) {
+        return Math.min(sprite.height, Math.max(10, (int) Math.round(cachedRows * 0.56)));
+    }
+
+    private static int foregroundCols(AsciiArt.Sprite sprite, int rows) {
+        return rows == sprite.height ? sprite.width
+                : Math.max(10, (int) Math.round(rows * ((double) sprite.width / sprite.height)));
+    }
+
     /**
      * Renders foreground sword/unarmed ASCII art at exact 1:1 native glyph fidelity
      * on standard/large viewports (and clean downscale on very compact viewports)
@@ -1751,11 +1699,8 @@ public final class SceneRenderer {
         int cellH = cachedCellH;
         int ascent = cachedAscent;
 
-        int maxAllowedH = Math.max(10, (int) Math.round(rows * 0.56));
-        int targetH = Math.min(sp.height, maxAllowedH);
-        int targetW = (targetH == sp.height)
-                ? sp.width
-                : Math.max(10, (int) Math.round(targetH * ((double) sp.width / sp.height)));
+        int targetH = foregroundRows(sp);
+        int targetW = foregroundCols(sp, targetH);
 
         int left = (int) Math.round(cols * anchorColFrac - targetW * 0.5);
         int top = (int) Math.round(rows * anchorBottomFrac - targetH);
@@ -1825,6 +1770,9 @@ public final class SceneRenderer {
         g2.setFont(cachedLabelFont);
         FontMetrics fm = g2.getFontMetrics();
         Composite prevComp = g2.getComposite();
+        enemyLabels.sort(Comparator.comparing((EnemyLabel label) -> !label.windingUp)
+                .thenComparingDouble(label -> label.depth));
+        enemyLabelBounds.clear();
 
         for (int i = 0; i < enemyLabels.size(); i++) {
             EnemyLabel el = enemyLabels.get(i);
@@ -1841,7 +1789,7 @@ public final class SceneRenderer {
             String baseName = el.name == null ? "Enemy" : el.name;
             String nameStr = el.dormant ? (baseName + " [ELITE - ATTACK TO ENGAGE]")
                     : (el.elite ? (baseName + " [ELITE]")
-                            : (el.guard ? (baseName + " [Guard]") : baseName));
+                            : (el.guard && !baseName.contains("Guard") ? (baseName + " [Guard]") : baseName));
             String hpStr = Math.max(0, el.hp) + "/" + Math.max(1, el.maxHp);
             int nameW = UiTheme.textWidth(fm, nameStr);
             int hpW = UiTheme.textWidth(fm, hpStr);
@@ -1852,27 +1800,40 @@ public final class SceneRenderer {
             int barH = 7;
             int boxH = fm.getAscent() + fm.getDescent() + barH + 12;
 
-            int bx = el.centerPx - boxW / 2;
-            int by = el.topPx - boxH - 10;
-
-            bx = Math.max(viewport.x + 12, Math.min(viewport.x + viewport.width - boxW - 12, bx));
-            by = Math.max(viewport.y + (el.windingUp ? 42 : 14), Math.min(viewport.y + viewport.height - boxH - 12, by));
+            String tag = null;
+            if (el.windingUp && !baseName.equals("Gate Warden")) {
+                tag = baseName.contains("Mage") ? "! MARKED TILE - MOVE TO DODGE"
+                        : baseName.contains("Archer") ? "! BOW DRAWN" : "! WINDING UP";
+            }
+            int tagW = tag == null ? 0 : UiTheme.textWidth(fm, tag) + 18;
+            int tagH = tag == null ? 0 : fm.getAscent() + fm.getDescent() + 10;
+            int labelW = Math.max(boxW, tagW);
+            int center = Math.clamp(el.centerPx, viewport.x + labelW / 2 + 12,
+                    Math.max(viewport.x + labelW / 2 + 12, viewport.x + viewport.width - (labelW + 1) / 2 - 12));
+            int bx = center - boxW / 2;
+            int minY = viewport.y + 8 + tagH;
+            int by = Math.max(minY, Math.min(viewport.y + viewport.height - boxH - 12, el.topPx - boxH - 10));
+            Rectangle bounds = new Rectangle(center - labelW / 2 - 3, by - tagH - 3, labelW + 6, boxH + tagH + 6);
+            if (overlapsEnemyLabel(bounds)) {
+                // Give a crowded plate one tier above its normal position.
+                int rise = boxH + tagH + 7;
+                by -= rise;
+                bounds.translate(0, -rise);
+                if (by < minY || overlapsEnemyLabel(bounds)) continue;
+            }
+            enemyLabelBounds.add(bounds);
 
             Object prevTextAa = g2.getRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING);
             Object prevAa = g2.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
             UiTheme.enablePixelRendering(g2);
 
-            if (el.windingUp && !baseName.equals("Gate Warden")) {
-                String tag = baseName.contains("Mage") ? "! MARKED TILE - MOVE TO DODGE"
-                        : baseName.contains("Archer") ? "! BOW DRAWN" : "! WINDING UP";
-                int tagW = UiTheme.textWidth(fm, tag) + 18;
-                int tagH = fm.getAscent() + fm.getDescent() + 6;
-                int tx = Math.max(viewport.x + 12, Math.min(viewport.x + viewport.width - tagW - 12, el.centerPx - tagW / 2));
-                int ty = Math.max(viewport.y + 8, by - tagH - 4);
+            if (tag != null) {
+                int tx = center - tagW / 2;
+                int ty = by - tagH;
                 g2.setColor(ScenePalette.WINDUP_BADGE_BG);
-                g2.fillRect(tx, ty, tagW, tagH);
+                g2.fillRect(tx, ty, tagW, tagH - 4);
                 g2.setColor(ScenePalette.WINDUP_BORDER);
-                g2.drawRect(tx, ty, tagW - 1, tagH - 1);
+                g2.drawRect(tx, ty, tagW - 1, tagH - 5);
                 g2.setColor(ScenePalette.WINDUP_TEXT);
                 UiTheme.drawText(g2, tag, tx + 9, ty + 3 + fm.getAscent());
             }
@@ -1910,6 +1871,45 @@ public final class SceneRenderer {
             }
         }
         g2.setComposite(prevComp);
+    }
+
+    private boolean overlapsEnemyLabel(Rectangle bounds) {
+        for (Rectangle placed : enemyLabelBounds) {
+            if (placed.intersects(bounds)) return true;
+        }
+        return false;
+    }
+
+    private void drawProjectile(Graphics2D g, Presentation p, int originX, int originY,
+                                double camX, double camY, double camDx, double camDy,
+                                double horizonRow, double zoomRows) {
+        var shot = p.projectile;
+        Color color = switch (shot.effect()) {
+            case STANDARD -> new Color(255, 222, 154);
+            case PIERCING -> new Color(187, 229, 255);
+            case SCATTER -> new Color(254, 241, 194);
+            case FIRE -> new Color(255, 132, 58);
+            case POISON -> new Color(142, 255, 128);
+        };
+        g.setColor(color);
+        double head = Math.min(1, 0.16 + 1.52 * p.projectileProgress);
+        double tail = Math.max(0.1, head - 0.48);
+        double colsPerSide = (cachedCols * 0.5) / FOV_HALF;
+        for (var lane : shot.lanes()) {
+            for (int i = 0; i <= 12; i++) {
+                double progress = tail + (head - tail) * i / 12;
+                double dx = shot.fromX() + 0.5 + (lane.x() - shot.fromX()) * progress - camX;
+                double dy = shot.fromY() + 0.5 + (lane.y() - shot.fromY()) * progress - camY;
+                double depth = dx * camDx + dy * camDy;
+                if (depth < 0.32) continue;
+                double col = cachedCols * 0.5 + (-dx * camDy + dy * camDx) * colsPerSide / depth;
+                int clippedCol = (int) Math.floor(col);
+                if (clippedCol < 0 || clippedCol >= cachedCols || depth > depthBuf[clippedCol]) continue;
+                double row = horizonRow + zoomRows * (EYE_HEIGHT - 0.55) / depth;
+                g.drawString(i == 12 ? "*" : ".", originX + (int) (col * cachedCellW),
+                        originY + (int) (row * cachedCellH));
+            }
+        }
     }
 
     private void drawDragonBreath(Graphics2D g2, Presentation.DragonBreathVisual breath,
@@ -2183,12 +2183,13 @@ public final class SceneRenderer {
         final int centerPx;
         final int topPx;
         final double opacity;
+        final double depth;
         final boolean windingUp;
         final boolean guard;
         final boolean elite;
         final boolean dormant;
 
-        EnemyLabel(String name, int hp, int maxHp, int centerPx, int topPx, double opacity,
+        EnemyLabel(String name, int hp, int maxHp, int centerPx, int topPx, double opacity, double depth,
                    boolean windingUp, boolean guard, boolean elite, boolean dormant) {
             this.name = name;
             this.hp = hp;
@@ -2196,6 +2197,7 @@ public final class SceneRenderer {
             this.centerPx = centerPx;
             this.topPx = topPx;
             this.opacity = opacity;
+            this.depth = depth;
             this.windingUp = windingUp;
             this.guard = guard;
             this.elite = elite;

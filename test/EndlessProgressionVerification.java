@@ -8,14 +8,22 @@ import dungeon.enemy.EnemyPathfinder;
 import dungeon.enemy.GuardBehavior;
 import dungeon.enemy.PursuerBehavior;
 import dungeon.enemy.RoleBehavior;
+import dungeon.game.AdventurerClass;
 import dungeon.game.Game;
+import dungeon.game.Mastery;
 import dungeon.game.GameMode;
 import dungeon.game.Player;
 import dungeon.item.Antidote;
+import dungeon.item.Ammunition;
+import dungeon.item.ArcheryWeapon;
+import dungeon.item.Firearm;
+import dungeon.item.Revolver;
+import dungeon.item.SniperRifle;
 import dungeon.item.Armor;
 import dungeon.item.Bomb;
 import dungeon.item.EquipmentCatalog;
 import dungeon.item.Item;
+import dungeon.item.ItemDefinition;
 import dungeon.item.KeyItem;
 import dungeon.item.ManaPotion;
 import dungeon.item.Potion;
@@ -37,6 +45,7 @@ import dungeon.skill.SkillCatalog;
 import dungeon.swing.*;
 import dungeon.swing.ActionOutcome;
 import dungeon.swing.GameController;
+import dungeon.swing.menu.ClassSelectionPanel;
 import dungeon.swing.GamePanel;
 import dungeon.swing.OverlayMode;
 import dungeon.world.Chest;
@@ -56,6 +65,7 @@ import java.awt.image.BufferedImage;
 import java.nio.file.*;
 import java.util.*;
 import javax.imageio.ImageIO;
+import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
 
 /** New production-policy coverage, separate from focused historical geometry fixtures. */
@@ -63,7 +73,7 @@ public final class EndlessProgressionVerification {
     private static int checks;
     private static void check(boolean ok, String message) { checks++; if (!ok) throw new AssertionError(message); }
     public static void main(String[] args) throws Exception {
-        floors(); grove(); treant(); groundLoot(); chestHoarding(); backstep(); slots(); tactics(); enemyRoles(); gearAndConsumables(); runContinuity(); commandBots(); uiPreviews();
+        floors(); grove(); treant(); groundLoot(); ammunitionStacks(); revolverAndDarts(); rifleRange(); archeryRange(); rangedGallery(); tacticalArmor(); classRuns(); classCombat(); classPreviews(); chestHoarding(); backstep(); slots(); tactics(); enemyRoles(); gearAndConsumables(); runContinuity(); commandBots(); uiPreviews();
         System.out.println("EndlessProgressionVerification: " + checks + " checks passed.");
     }
     private static void floors() {
@@ -252,6 +262,11 @@ public final class EndlessProgressionVerification {
                     check(upgraded.getRarity() == RewardRarity.NORMAL, "Progression keys are never rolled");
                     continue;
                 }
+                if (item instanceof Ammunition ammo) {
+                    check(upgraded instanceof Ammunition other && ammo.family() == other.family() && ammo.effect() == other.effect(),
+                            "Ammo drops are independent of player level and rarity");
+                    continue;
+                }
                 if (item instanceof ManaPotion potion) check(potion.getManaAmount() >= 8, "World uses full-size bottles");
                 totalLoot++;
                 if (item.getRarity() != RewardRarity.NORMAL) earlyNonNormal++;
@@ -295,6 +310,813 @@ public final class EndlessProgressionVerification {
         for(Enemy e:m.getEnemies())b.append(e.getId()).append(e.getName()).append(e.getMaxHp()).append(e.getX()).append(e.getY());
         return b.toString();
     }
+    private static void ammunitionStacks() {
+        var family = Ammunition.Family.ROUND;
+        var effect = Ammunition.Effect.STANDARD;
+        var category = dungeon.game.InventoryPolicy.Category.AMMUNITION;
+        Item[][] items = new Item[6][9];
+        items[2][2] = new Ammunition(family, effect, 5);
+        Game game = chamber(List.of(), items);
+        Player player = game.getPlayer();
+        player.equipWeapon((Weapon) EquipmentCatalog.REVOLVER.createItem(RewardRarity.NORMAL));
+        check(player.addItem(new Ammunition(family, effect, 18)), "The pouch accepts several same-type pieces");
+        check(dungeon.game.InventoryPolicy.rows(player).stream().filter(row -> row.category() == category).count() == 1,
+                "Identical rounds use one inventory row");
+        game.handleCommand("W");
+        check(player.getY() == 2 && game.getLastProjectileShot() == null && player.ammoCount(family, effect) == 20
+                && game.getMap().getFloorItemAt(2, 2) instanceof Ammunition rest && rest.quantity() == 3,
+                "W walks with no target and picks up the part of the bundle that fits");
+        int before = game.getWorldTurn();
+        game.handleCommand("TAKE");
+        check(game.getWorldTurn() == before && game.getMap().getFloorItemAt(2, 2) instanceof Ammunition rest
+                && rest.quantity() == 3, "Full pouch leaves the remainder in place without a turn");
+        game.handleCommand("R");
+        game.handleCommand("R");
+        check(player.freeAmmunitionSlots() == 0 && player.ammoCount(family, effect) == 19,
+                "Moving a round into the cylinder preserves total pouch use");
+        Item spare = player.getInventory().stream().filter(Ammunition.class::isInstance).findFirst().orElseThrow();
+        player.removeItem(spare);
+        game.handleCommand("TAKE");
+        check(player.freeAmmunitionSlots() == 0 && game.getMap().getFloorItemAt(2, 2) instanceof Ammunition rest
+                && rest.quantity() == 2, "Enter picks up one spare round and leaves the rest");
+        var chance = new RunFloorFactory(new ProceduralDungeonGenerator());
+        var amounts = new java.util.HashSet<Integer>();
+        for (long seed = 0; seed < 20; seed++) {
+            DungeonMap floor = chance.createFloor(seed, 2, RewardConfig.DEFAULT);
+            for (int y = 0; y < floor.getHeight(); y++) for (int x = 0; x < floor.getWidth(); x++) {
+                if (floor.getFloorItemAt(x, y) instanceof Ammunition ammo) amounts.add(ammo.quantity());
+            }
+        }
+        check(amounts.equals(Set.of(1, 2, 3, 4, 5)), "Seeded ground pickups vary from one to five rounds");
+    }
+
+    private static void revolverAndDarts() throws Exception {
+        Game game = ReviewScenarios.createScenario(ReviewScenarios.REVOLVER_RANGE);
+        Player player = game.getPlayer();
+        Revolver gun = (Revolver) player.getEquippedWeapon();
+        var ammo = dungeon.game.InventoryPolicy.Category.AMMUNITION;
+        check(dungeon.game.InventoryPolicy.usedSlots(player, ammo) == 10 && player.getInventoryCapacity(ammo) == 20,
+                "Range begins with ten pieces in the twenty-round pouch");
+        ActionOutcome dry = ActionOutcome.execute(game, "W");
+        check(dry.projectileShot == null && !dry.worldTurnAdvanced && !game.isGunAlarmActive(), "Empty trigger is harmless");
+        game.handleCommand("B");
+        check(player.selectedAmmunition(Ammunition.Family.ROUND) == Ammunition.Effect.PIERCING && game.getWorldTurn() == 0,
+                "Round selection is free");
+        game.handleCommand("R");
+        ActionOutcome blocked = ActionOutcome.execute(game, "W");
+        check(blocked.projectileShot == null && !blocked.worldTurnAdvanced && gun.loadedCount() == 0,
+                "W does not load or fire an open revolver facing a target");
+        ActionOutcome loaded = ActionOutcome.execute(game, "R");
+        check(loaded.type == ActionOutcome.Type.RELOAD, "R inserts a round while the cylinder is open");
+        check(gun.isOpen() && gun.loadedCount() == 1 && game.getWorldTurn() == 2
+                && dungeon.game.InventoryPolicy.usedSlots(player, ammo) == 10, "Open and load each pay a turn and preserve total capacity");
+        game.handleCommand("W");
+        check(game.getWorldTurn() == 2 && gun.loadedCount() == 1, "Open chamber blocks firing after a round is loaded");
+        for (Item item : List.copyOf(player.getInventory())) {
+            if (item instanceof Ammunition a && a.family() == Ammunition.Family.ROUND) player.removeItem(item);
+        }
+        int countBeforeShot = dungeon.game.InventoryPolicy.usedSlots(player, ammo);
+        game.handleCommand("R");
+        game.getMap().getEnemyById("range_left").setPosition(8, 3);
+        var distant = game.getMap().getEnemyById("range_far");
+        int distance = dungeon.enemy.EnemyPathfinder.manhattan(distant.getX(), distant.getY(), player.getX(), player.getY());
+        ActionOutcome shot = ActionOutcome.execute(game, "W");
+        var impacts = shot.projectileShot.impacts();
+        check(!gun.isOpen() && gun.loadedCount() == 0 && shot.type == ActionOutcome.Type.PROJECTILE
+                && game.getWorldTurn() == 4 && dungeon.game.InventoryPolicy.usedSlots(player, ammo) == countBeforeShot - 1,
+                "Closing and firing each pay a turn and firing frees one ammo slot");
+        check(impacts.size() == 2 && impacts.getFirst().damage() == 9 && impacts.getLast().damage() == 6,
+                "Piercing hits two aligned targets with falloff");
+        check(game.isGunAlarmActive() && distant.isAlerted(), "A shot wakes an out-of-range guard");
+        for (int i = 0; i < 4; i++) game.handleCommand("A");
+        check(dungeon.enemy.EnemyPathfinder.manhattan(distant.getX(), distant.getY(), player.getX(), player.getY()) < distance,
+                "A distant guard follows the alarm beyond its original leash");
+        game.reset();
+        check(!game.isGunAlarmActive() && ((Revolver) game.getPlayer().getEquippedWeapon()).loadedCount() == 0,
+                "Restart restores the empty testing range");
+
+        Game empty = ReviewScenarios.createScenario(ReviewScenarios.REVOLVER_RANGE);
+        Player emptyPlayer = empty.getPlayer();
+        for (Item item : List.copyOf(emptyPlayer.getInventory())) {
+            if (item instanceof Ammunition round && round.family() == Ammunition.Family.ROUND) emptyPlayer.removeItem(item);
+        }
+        empty.handleCommand("R");
+        empty.handleCommand("W");
+        check(empty.getWorldTurn() == 1 && ((Revolver) emptyPlayer.getEquippedWeapon()).isOpen(),
+                "W with no cartridges leaves the chamber open and costs no turn");
+        empty.handleCommand("R");
+        check(empty.getWorldTurn() == 2 && !((Revolver) emptyPlayer.getEquippedWeapon()).isOpen(),
+                "R closes an empty chamber");
+
+        Game reach = ReviewScenarios.createScenario(ReviewScenarios.REVOLVER_RANGE);
+        for (int i = 0; i < 7; i++) reach.handleCommand("R");
+        reach.getMap().getEnemyById("range_front").setPosition(8, 3);
+        reach.getMap().getEnemyById("range_rear").setPosition(9, 3);
+        var edge = ActionOutcome.execute(reach, "W").projectileShot;
+        check(edge.impacts().size() == 1 && edge.impacts().getFirst().x() == 8 && edge.impacts().getFirst().damage() == 9,
+                "Normal round deals 9 at exactly six tiles, stopping on the first target");
+
+        Game full = ReviewScenarios.createScenario(ReviewScenarios.REVOLVER_RANGE);
+        full.handleCommand("R");
+        for (int i = 0; i < 5; i++) {
+            full.handleCommand("R");
+            if (i < 4) full.handleCommand("B");
+        }
+        full.handleCommand("R");
+        Revolver filled = (Revolver) full.getPlayer().getEquippedWeapon();
+        check(filled.loadedRounds().equals(List.of(Ammunition.Effect.values())) && full.getWorldTurn() == 7,
+                "Five individually selected rounds require seven reload turns and retain firing order");
+
+        for (Ammunition.Effect effect : Ammunition.Effect.values()) {
+            Game darts = ReviewScenarios.createScenario(ReviewScenarios.REVOLVER_RANGE);
+            for (int i = 0; i < effect.ordinal(); i++) darts.handleCommand("N");
+            ActionOutcome thrown = ActionOutcome.execute(darts, "H");
+            Enemy front = darts.getMap().getEnemyById("range_front");
+            int targets = switch (effect) {
+                case PIERCING -> 2;
+                case SCATTER -> 3;
+                default -> 1;
+            };
+            check(thrown.projectileShot.effect() == effect && thrown.projectileShot.impacts().size() == targets
+                    && !darts.isGunAlarmActive(), "Dart uses selected effect without gun alarm");
+            int ticks = effect == Ammunition.Effect.FIRE ? 2 : effect == Ammunition.Effect.POISON ? 3 : 0;
+            int afterThrow = front.getHp();
+            for (int i = 0; i < 4; i++) darts.handleCommand("A");
+            check(front.getHp() == afterThrow - ticks, "Ammo status ticks on later turns only");
+        }
+
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                Game practice = ReviewScenarios.createScenario(ReviewScenarios.REVOLVER_RANGE);
+                Player tester = practice.getPlayer();
+                tester.unlockSkillSlot();
+                tester.acquireOrUpgradeSkillFromChest(SkillCatalog.BRACE, RewardRarity.NORMAL, 4);
+                tester.acquireOrUpgradeSkillFromChest(SkillCatalog.FIRE_BOLT, RewardRarity.NORMAL, 7);
+                GameController controller = new GameController(practice);
+                GamePanel panel = new GamePanel(controller);
+                panel.setSize(1024, 720);
+                Path folder = Files.createDirectories(Path.of("build/revolver-previews"));
+                controller.dispatchKey("B");
+                controller.dispatchKey("R");
+                controller.completeAnimations();
+                captureRangedHud(panel, folder.resolve("revolver-reload-empty.png"));
+                controller.dispatchKey("R");
+                controller.completeAnimations();
+                captureRangedHud(panel, folder.resolve("revolver-reload.png"));
+                for (int i = 0; i < 4; i++) {
+                    controller.dispatchKey("R");
+                    controller.completeAnimations();
+                }
+                captureRangedHud(panel, folder.resolve("revolver-reload-full.png"));
+                controller.dispatchKey("R");
+                controller.completeAnimations();
+                captureRangedHud(panel, folder.resolve("revolver-ready.png"));
+                controller.dispatchKey("W");
+                check(controller.getAnimator().getPhase() == GameAnimator.Phase.PROJECTILE
+                        && controller.getPresentation().gunKick > 0
+                        && dungeon.swing.audio.ActionSoundPolicy.cuesFor(controller.getLastOutcome())
+                                .contains(dungeon.swing.audio.SoundManager.Cue.REVOLVER),
+                        "Swing uses the typed shot animation and gun cue");
+                captureRangedHud(panel, folder.resolve("revolver-fire.png"));
+                controller.getAnimator().update(0.08, practice);
+                var scene = panel.computeSceneViewport(1024, 720);
+                check(scene.y + scene.height == 614, "Revolver shares equipment space and leaves only its existing skill row");
+                BufferedImage isolated = new BufferedImage(1024, 720, BufferedImage.TYPE_INT_RGB);
+                var sceneGraphics = isolated.createGraphics();
+                sceneGraphics.setColor(java.awt.Color.MAGENTA);
+                sceneGraphics.fillRect(0, 0, 1024, 720);
+                new dungeon.swing.render.SceneRenderer().paint(sceneGraphics, scene, practice, controller.getPresentation());
+                sceneGraphics.dispose();
+                int hudTop = scene.y + scene.height;
+                int[] hudPixels = isolated.getRGB(0, hudTop, 1024, 720 - hudTop, null, 0, 1024);
+                check(Arrays.stream(hudPixels).allMatch(rgb -> rgb == java.awt.Color.MAGENTA.getRGB()),
+                        "ASCII revolver cannot draw into the HUD");
+                captureRangedHud(panel, folder.resolve("revolver-range.png"));
+                check(controller.getMessageFeed().getActiveToasts().stream().anyMatch(entry -> entry.text.equals("2 hits · 15 damage"))
+                        && controller.getMessageFeed().getActiveToasts().stream().noneMatch(entry -> entry.text.contains("Front Guard takes"))
+                        && controller.getMessageFeed().getJournalEntries().stream().anyMatch(entry -> entry.text.contains("Front Guard takes")),
+                        "Multi-hit toast is compact and the journal preserves individual impacts");
+                controller.completeAnimations();
+                check(controller.getPresentation().projectile == null, "Projectile animation clears after enemy phase");
+                int turn = practice.getWorldTurn();
+                check(controller.dispatchKey("1") && practice.getWorldTurn() == turn + 1 && tester.getBracePower() > 0,
+                        "Skill shortcut still casts while the Revolver is equipped");
+                controller.completeAnimations();
+                controller.dispatchKey("W");
+                check(controller.getLastOutcome().projectileShot != null, "The next W fires the next loaded round");
+                controller.completeAnimations();
+                check(controller.getMessageFeed().getJournalEntries().stream()
+                        .filter(entry -> entry.text.equals("Gunshot · Enemies are hunting")).count() == 1,
+                        "Additional shots do not repeat the floor alarm");
+
+                tester.equipWeapon((Weapon) EquipmentCatalog.IRON_SWORD.createItem(RewardRarity.NORMAL));
+                check(practice.isGunAlarmActive() && dungeon.game.InventoryPolicy.usedSlots(tester, ammo) > 0
+                        && panel.computeSceneViewport(1024, 720).equals(scene),
+                        "Carried ammo and ongoing pursuit do not use an extra row with a melee weapon equipped");
+                controller.getMessageFeed().update(5);
+                captureRangedHud(panel, folder.resolve("revolver-holstered.png"));
+                tester.addItem(new Ammunition(Ammunition.Family.ROUND, Ammunition.Effect.STANDARD, 4));
+                controller.dispatchKey("I");
+                var inventory = tester.getInventory();
+                int standard = java.util.stream.IntStream.range(0, inventory.size()).filter(i ->
+                        inventory.get(i) instanceof Ammunition a && a.family() == Ammunition.Family.ROUND
+                                && a.effect() == Ammunition.Effect.STANDARD).findFirst().orElseThrow();
+                controller.selectInventoryIndex(standard);
+                check(controller.getInventoryDisplayOrder().size() < inventory.size(), "Swing lists matching rounds once");
+                captureRangedHud(panel, folder.resolve("ammo-stacks.png"));
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        });
+    }
+
+    private static void rifleRange() throws Exception {
+        Game game = SwingMain.createGameFromArgs(new String[]{"--scenario", ReviewScenarios.RIFLE_RANGE});
+        Player player = game.getPlayer();
+        SniperRifle rifle = (SniperRifle) player.getEquippedWeapon();
+        var ammo = dungeon.game.InventoryPolicy.Category.AMMUNITION;
+        check(rifle.shotDamage() == 16 && rifle.model().range() == 10 && rifle.model().capacity() == 1,
+                "Normal rifle has 16 damage, 10 range and one round");
+        check(dungeon.game.InventoryPolicy.usedSlots(player, ammo) == 10, "Rifle range supplies ten rounds");
+        game.handleCommand("V");
+        check(!game.isGunAlarmActive() && game.getWorldTurn() == 0, "Empty rifle does not alert the floor");
+        game.handleCommand("R");
+        check(rifle.isOpen() && rifle.loadedCount() == 0 && game.getWorldTurn() == 1, "First R starts reload");
+        game.handleCommand("W");
+        check(rifle.isOpen() && game.getWorldTurn() == 1, "W does not fire an open rifle");
+        game.handleCommand("B");
+        game.handleCommand("R");
+        check(rifle.isOpen() && rifle.loadedRounds().equals(List.of(Ammunition.Effect.PIERCING))
+                && game.getWorldTurn() == 2 && dungeon.game.InventoryPolicy.usedSlots(player, ammo) == 10,
+                "Second R loads the newly selected round and keeps the chamber open");
+        game.handleCommand("W");
+        check(rifle.isOpen() && game.getWorldTurn() == 2 && rifle.loadedCount() == 1, "W preserves the loaded open chamber");
+        game.handleCommand("R");
+        check(!rifle.isOpen() && game.getWorldTurn() == 3 && rifle.loadedCount() == 1, "Third R closes the full rifle chamber");
+        Enemy patrol = game.getMap().getEnemyById("rifle_patrol");
+        int patrolX = patrol.getX(), patrolY = patrol.getY();
+        var shot = ActionOutcome.execute(game, "W").projectileShot;
+        check(shot.impacts().size() == 2 && shot.impacts().getFirst().damage() == 16
+                && shot.impacts().getLast().x() == 12 && shot.impacts().getLast().damage() == 10,
+                "Piercing rifle round reaches a second target at exactly ten tiles");
+        check(rifle.loadedCount() == 0 && game.getWorldTurn() == 4 && game.isGunAlarmActive() && patrol.isAlerted()
+                && (patrolX != patrol.getX() || patrolY != patrol.getY())
+                && dungeon.game.InventoryPolicy.usedSlots(player, ammo) == 9,
+                "Rifle fires one round, returns its slot and provokes the far patrol");
+        game.handleCommand("V");
+        check(game.getWorldTurn() == 4, "Another rifle shot requires a new reload");
+
+        for (String range : List.of(ReviewScenarios.REVOLVER_RANGE, ReviewScenarios.RIFLE_RANGE)) {
+            Game early = ReviewScenarios.createScenario(range);
+            var gun = (Firearm) early.getPlayer().getEquippedWeapon();
+            early.handleCommand("R");
+            var closedEmpty = ActionOutcome.execute(early, "C");
+            check(closedEmpty.type == ActionOutcome.Type.RELOAD && !gun.isOpen()
+                    && gun.loadedCount() == 0 && early.getWorldTurn() == 2, "C closes either empty chamber");
+            early.handleCommand("R");
+            early.handleCommand("R");
+            var closedLoaded = ActionOutcome.execute(early, "C");
+            check(closedLoaded.type == ActionOutcome.Type.RELOAD && !gun.isOpen()
+                    && gun.loadedCount() == 1 && early.getWorldTurn() == 5, "C keeps rounds already loaded on either firearm");
+        }
+
+        for (Ammunition.Effect effect : Ammunition.Effect.values()) {
+            Game trial = ReviewScenarios.createScenario(ReviewScenarios.RIFLE_RANGE);
+            for (int i = 0; i < effect.ordinal(); i++) trial.handleCommand("B");
+            trial.handleCommand("R");
+            trial.handleCommand("R");
+            trial.handleCommand("R");
+            if (effect == Ammunition.Effect.STANDARD) {
+                trial.getMap().getEnemyById("rifle_near").setPosition(15, 4);
+                trial.getMap().getEnemyById("rifle_edge").setPosition(13, 4);
+                check(ActionOutcome.execute(trial, "V").projectileShot.impacts().isEmpty() && trial.isGunAlarmActive(),
+                        "A round stops at range ten and even a miss alerts the floor");
+                continue;
+            }
+            var result = ActionOutcome.execute(trial, "V").projectileShot;
+            int hits = effect == Ammunition.Effect.SCATTER ? 3 : effect == Ammunition.Effect.PIERCING ? 2 : 1;
+            check(result.effect() == effect && result.impacts().size() == hits, "Rifle uses the shared ammo effects");
+            if (effect == Ammunition.Effect.FIRE || effect == Ammunition.Effect.POISON) {
+                Enemy target = trial.getMap().getEnemyById("rifle_near");
+                int hp = target.getHp();
+                for (int i = 0; i < 4; i++) trial.handleCommand("D");
+                check(target.getHp() == hp - (effect == Ammunition.Effect.FIRE ? 2 : 3),
+                        "Rifle fire and poison apply their normal delayed damage");
+            }
+        }
+
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                Game practice = ReviewScenarios.createScenario(ReviewScenarios.RIFLE_RANGE);
+                practice.getPlayer().acquireOrUpgradeSkillFromChest(SkillCatalog.BRACE, RewardRarity.NORMAL, 4);
+                GameController controller = new GameController(practice);
+                GamePanel panel = new GamePanel(controller);
+                panel.setSize(1024, 720);
+                Path folder = Files.createDirectories(Path.of("build/rifle-previews"));
+                controller.dispatchKey("B");
+                controller.dispatchKey("R");
+                controller.completeAnimations();
+                captureRangedHud(panel, folder.resolve("rifle-reload.png"));
+                controller.dispatchKey("R");
+                controller.completeAnimations();
+                captureRangedHud(panel, folder.resolve("rifle-chamber-loaded.png"));
+                check(controller.dispatchKey("C") && controller.getLastOutcome().type == ActionOutcome.Type.RELOAD
+                        && !practice.hasOpenFirearm(), "Swing C closes the loaded rifle chamber");
+                controller.completeAnimations();
+                captureRangedHud(panel, folder.resolve("rifle-ready.png"));
+                check(panel.computeSceneViewport(1024, 720).getMaxY() == 614,
+                        "Equipped rifle uses the compact equipment summary and existing skill strip");
+                controller.dispatchKey("W");
+                var fired = controller.getLastOutcome();
+                check(controller.getAnimator().getPhase() == GameAnimator.Phase.PROJECTILE
+                        && fired.projectileShot.impacts().size() == 2
+                        && dungeon.swing.audio.ActionSoundPolicy.cuesFor(fired).contains(dungeon.swing.audio.SoundManager.Cue.RIFLE),
+                        "Actual Swing keys play the rifle-specific cue and shot");
+                controller.getAnimator().update(0.08, practice);
+                captureRangedHud(panel, folder.resolve("rifle-range.png"));
+                controller.completeAnimations();
+                check(controller.dispatchKey("1") && controller.getLastOutcome().skillActivated,
+                        "Skill hotkey coexists with the rifle HUD");
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        });
+    }
+
+    private static void archeryRange() throws Exception {
+        Game game = SwingMain.createGameFromArgs(new String[]{"--scenario", ReviewScenarios.ARCHERY_RANGE});
+        Player player = game.getPlayer();
+        ArcheryWeapon bow = (ArcheryWeapon) player.getEquippedWeapon();
+        ArcheryWeapon crossbow = findCrossbow(player);
+        var ammo = dungeon.game.InventoryPolicy.Category.AMMUNITION;
+        check(bow.shotDamage() == 5 && bow.shotRange() == 5 && !bow.requiresReload(),
+                "Normal bow fires for 5 damage up to 5 tiles");
+        check(crossbow.shotDamage() == 11 && crossbow.shotRange() == 7 && crossbow.requiresReload(),
+                "Normal crossbow fires for 11 damage up to 7 tiles");
+        check(dungeon.game.InventoryPolicy.usedSlots(player, ammo) == 10, "Archery range supplies ten pieces");
+
+        var first = ActionOutcome.execute(game, "V").projectileShot;
+        check(first.family() == Ammunition.Family.ARROW && first.impacts().getFirst().x() == 7
+                && first.impacts().getFirst().damage() == 5, "Bow hits on its fifth tile");
+        game.handleCommand("B");
+        var second = ActionOutcome.execute(game, "V").projectileShot;
+        check(game.getWorldTurn() == 2 && second.effect() == Ammunition.Effect.PIERCING
+                && player.selectedAmmunition(Ammunition.Family.BOLT) == Ammunition.Effect.STANDARD
+                && dungeon.game.InventoryPolicy.usedSlots(player, ammo) == 8,
+                "Bow can fire on consecutive turns while bolt selection stays independent");
+
+        player.equipWeapon(crossbow);
+        game.handleCommand("V");
+        check(game.getWorldTurn() == 2, "An empty crossbow cannot fire");
+        game.handleCommand("R");
+        game.handleCommand("R");
+        check(game.getWorldTurn() == 3 && crossbow.loadedRounds().equals(List.of(Ammunition.Effect.STANDARD))
+                && dungeon.game.InventoryPolicy.usedSlots(player, ammo) == 8, "One R readies the crossbow and preserves ammo count");
+        player.equipWeapon(bow);
+        player.equipWeapon(crossbow);
+        game.getMap().getEnemyById("archery_near").setPosition(7, 6);
+        var third = ActionOutcome.execute(game, "V").projectileShot;
+        check(game.getWorldTurn() == 4 && crossbow.loadedCount() == 0 && third.family() == Ammunition.Family.BOLT
+                && third.impacts().getFirst().x() == 9 && third.impacts().getFirst().damage() == 11
+                && dungeon.game.InventoryPolicy.usedSlots(player, ammo) == 7, "Crossbow retains its bolt on swap and hits at seven tiles");
+        Enemy patrol = game.getMap().getEnemyById("archery_patrol");
+        check(!game.isGunAlarmActive() && !patrol.isAlerted() && patrol.getX() == 17 && patrol.getY() == 1,
+                "Neither ranged shot alerts the far patrol");
+
+        for (boolean load : new boolean[]{false, true}) {
+            for (Ammunition.Effect effect : Ammunition.Effect.values()) {
+                Game trial = ReviewScenarios.createScenario(ReviewScenarios.ARCHERY_RANGE);
+                if (load) trial.getPlayer().equipWeapon(findCrossbow(trial.getPlayer()));
+                for (int i = 0; i < effect.ordinal(); i++) trial.handleCommand("B");
+                Enemy target = trial.getMap().getEnemyById("archery_near");
+                Enemy edge = trial.getMap().getEnemyById("archery_edge");
+                if (effect == Ammunition.Effect.PIERCING && !load) {
+                    target.setPosition(6, 4);
+                    edge.setPosition(7, 4);
+                }
+                if (effect == Ammunition.Effect.STANDARD) {
+                    target.setPosition(load ? 10 : 8, 4);
+                    edge.setPosition(9, 6);
+                    trial.getMap().getEnemyById("archery_far").setPosition(11, 4);
+                }
+                if (load) trial.handleCommand("R");
+                var result = ActionOutcome.execute(trial, "V").projectileShot;
+                int hits = switch (effect) {
+                    case STANDARD -> 0;
+                    case PIERCING -> 2;
+                    case SCATTER -> 3;
+                    default -> 1;
+                };
+                check(result.effect() == effect && result.impacts().size() == hits && !trial.isGunAlarmActive(),
+                        "Both weapons support each ammo effect and miss beyond maximum range");
+                if (effect == Ammunition.Effect.FIRE || effect == Ammunition.Effect.POISON) {
+                    int hp = target.getHp();
+                    for (int i = 0; i < 4; i++) trial.handleCommand("D");
+                    check(target.getHp() == hp - (effect == Ammunition.Effect.FIRE ? 2 : 3),
+                            "Arrows and bolts both apply delayed burn and poison damage");
+                }
+            }
+        }
+
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                Game practice = ReviewScenarios.createScenario(ReviewScenarios.ARCHERY_RANGE);
+                practice.getPlayer().acquireOrUpgradeSkillFromChest(SkillCatalog.BRACE, RewardRarity.NORMAL, 4);
+                GameController controller = new GameController(practice);
+                GamePanel panel = new GamePanel(controller);
+                panel.setSize(1024, 720);
+                Path folder = Files.createDirectories(Path.of("build/archery-previews"));
+                captureRangedHud(panel, folder.resolve("bow.png"));
+                check(controller.dispatchKey("W") && dungeon.swing.audio.ActionSoundPolicy.cuesFor(controller.getLastOutcome())
+                        .contains(dungeon.swing.audio.SoundManager.Cue.BOW), "Swing W shoots the bow and plays its cue");
+                controller.completeAnimations();
+                check(controller.dispatchKey("I"), "Inventory opens from the archery range");
+                int index = practice.getPlayer().getInventory().indexOf(findCrossbow(practice.getPlayer()));
+                controller.selectInventoryIndex(index);
+                controller.dispatchKey("ENTER");
+                controller.dispatchKey("ESCAPE");
+                check(practice.getPlayer().getEquippedWeapon() == findCrossbow(practice.getPlayer())
+                        && controller.dispatchKey("R"), "Inventory equips crossbow and Swing R loads it");
+                controller.completeAnimations();
+                captureRangedHud(panel, folder.resolve("crossbow.png"));
+                check(panel.computeSceneViewport(1024, 720).getMaxY() == 614,
+                        "Archery uses the compact equipment HUD with the existing skill strip");
+                check(controller.dispatchKey("W") && dungeon.swing.audio.ActionSoundPolicy.cuesFor(controller.getLastOutcome())
+                        .contains(dungeon.swing.audio.SoundManager.Cue.CROSSBOW), "Swing W shoots the crossbow and plays its cue");
+                controller.completeAnimations();
+                check(controller.dispatchKey("1") && controller.getLastOutcome().skillActivated,
+                        "Skill hotkey remains usable with archery equipped");
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        });
+    }
+
+    private static void rangedGallery() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            Game game = SwingMain.createGameFromArgs(new String[]{"--scenario", ReviewScenarios.RANGED_GALLERY});
+            Player player = game.getPlayer();
+            GameController controller = new GameController(game);
+            GamePanel panel = new GamePanel(controller);
+            panel.setSize(1024, 720);
+            var pouch = dungeon.game.InventoryPolicy.Category.AMMUNITION;
+            try {
+                check(player.getInventory().stream().filter(dungeon.item.RangedWeapon.class::isInstance).count() == 4
+                        && player.getInventoryCapacity(pouch) == 20
+                        && dungeon.game.InventoryPolicy.usedSlots(player, pouch) == 20,
+                        "Gallery supplies every equipped ranged weapon and a full standard pouch");
+                for (var family : Ammunition.Family.values()) for (var effect : Ammunition.Effect.values()) {
+                    check(player.ammoCount(family, effect) == 1, "Gallery starts with all five effects of each family");
+                }
+                Path folder = Files.createDirectories(Path.of("build/ranged-gallery-previews"));
+                captureRangedHud(panel, folder.resolve("gallery.png"));
+                for (ItemDefinition definition : List.of(EquipmentCatalog.REVOLVER, EquipmentCatalog.SNIPER_RIFLE,
+                        EquipmentCatalog.SHORT_BOW, EquipmentCatalog.CROSSBOW)) {
+                    if (!definition.getId().equals(player.getEquippedWeapon().getArtId())) {
+                        check(controller.dispatchKey("I"), "Gallery enters Inventory to swap weapons");
+                        Item weapon = player.getInventory().stream()
+                                .filter(item -> item.getArtId().equals(definition.getId())).findFirst().orElseThrow();
+                        controller.selectInventoryIndex(player.getInventory().indexOf(weapon));
+                        check(controller.dispatchKey("ENTER"), "Gallery equips the selected weapon");
+                        controller.completeAnimations();
+                        check(controller.dispatchKey("ESCAPE") && player.getEquippedWeapon() == weapon,
+                                "Gallery returns to the same room with the selected weapon");
+                    }
+                    var equipped = (dungeon.item.RangedWeapon) player.getEquippedWeapon();
+                    if (equipped instanceof Firearm gun) {
+                        check(controller.dispatchKey("R"), "Gallery opens each firearm");
+                        controller.completeAnimations();
+                        check(controller.dispatchKey("R") && gun.isOpen() && gun.loadedCount() == 1,
+                                "Gallery loads each firearm while the chamber stays open");
+                        controller.completeAnimations();
+                        captureRangedHud(panel, folder.resolve(gun.model().hudLabel().toLowerCase(Locale.ROOT) + "-open.png"));
+                        check(controller.dispatchKey("C") && !gun.isOpen()
+                                && controller.getLastOutcome().type == ActionOutcome.Type.RELOAD,
+                                "Gallery C closes either firearm");
+                        controller.completeAnimations();
+                    } else if (equipped.requiresReload()) {
+                        check(controller.dispatchKey("R") && equipped.loadedCount() == 1, "Gallery R loads the crossbow");
+                        controller.completeAnimations();
+                    }
+                    check(controller.dispatchKey("W"), "Gallery W fires each equipped ranged weapon");
+                    var shot = controller.getLastOutcome().projectileShot;
+                    check(shot != null && shot.family() == equipped.ammoFamily()
+                            && shot.impacts().getFirst().x() == 7 && shot.impacts().getFirst().y() == 7,
+                            "Every weapon hits the same fixed target across swaps");
+                    controller.completeAnimations();
+                }
+                check(controller.dispatchKey("H") && controller.getLastOutcome().projectileShot.family() == Ammunition.Family.DART,
+                        "Gallery throws a dart without changing the equipped weapon");
+                controller.completeAnimations();
+                check(game.isGunAlarmActive() && game.getMap().getEnemyById("gallery_front").getX() == 7,
+                        "Gunfire uses the normal alarm while gallery targets stay at their measured distances");
+                check(dungeon.game.InventoryPolicy.usedSlots(player, pouch) == 15, "Five shots free five pouch slots");
+                check(controller.dispatchKey("S") && dungeon.game.InventoryPolicy.usedSlots(player, pouch) == 20,
+                        "The pile one tile behind the starting line refills the standard pouch");
+                controller.completeAnimations();
+                game.reset();
+                check(game.getMap().getEnemyById("gallery_front").getHp() == 120
+                        && game.getPlayer().getEquippedWeapon() instanceof Revolver
+                        && dungeon.game.InventoryPolicy.usedSlots(game.getPlayer(), pouch) == 20,
+                        "Restart restores gallery targets, weapons and ammo");
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            } finally {
+                controller.closeAudio();
+            }
+        });
+    }
+
+    private static ArcheryWeapon findCrossbow(Player player) {
+        return player.getInventory().stream().filter(ArcheryWeapon.class::isInstance).map(ArcheryWeapon.class::cast)
+                .filter(ArcheryWeapon::requiresReload).findFirst().orElseThrow();
+    }
+
+    private static void captureRangedHud(GamePanel panel, Path target) throws java.io.IOException {
+        BufferedImage image = new BufferedImage(panel.getWidth(), panel.getHeight(), BufferedImage.TYPE_INT_RGB);
+        var graphics = image.createGraphics();
+        panel.paint(graphics);
+        graphics.dispose();
+        ImageIO.write(image, "png", target.toFile());
+    }
+
+    private static void classRuns() {
+        Game baseline = new Game(42);
+        check(!SkillCatalog.getAll().contains(SkillCatalog.ARCANE_SPARK), "Class spell is outside the chest skill pool");
+        for (AdventurerClass type : AdventurerClass.PLAYABLE) {
+            Game game = Game.createClassRun(42, true, type);
+            Player p = game.getPlayer();
+            check(p.getAdventurerClass() == type && p.getGold() == 10 && p.getWishdomPoints() == 0,
+                    "Selected class preserves starting gold and WP");
+            check(p.getHp() == type.hp() && p.getMana() == type.mana() && p.getBaseAttack() == type.attack(),
+                    "Selected class uses the displayed stats");
+            check(p.getEquippedWeapon() != null && p.getEquippedWeapon().getName().equals(type.weapon().getName())
+                    && p.getEquippedSkill(0) == type.starterSkill() && p.getInventory().size() == 2,
+                    "Equipped starter and spare are installed before first turn");
+            DungeonMap map = game.getMap();
+            check(fingerprint(map).equals(fingerprint(baseline.getMap())), "Same seed preserves layout and enemy roster");
+            for (int y = 0; y < map.getHeight(); y++) {
+                for (int x = 0; x < map.getWidth(); x++) {
+                    Item actual = map.getFloorItemAt(x, y), expected = baseline.getMap().getFloorItemAt(x, y);
+                    check(actual == null ? expected == null : expected != null
+                            && actual.getName().equals(expected.getName()) && actual.getRarity() == expected.getRarity()
+                            && actual.getSummary().equals(expected.getSummary()), "Same seed preserves ground item rolls");
+                }
+            }
+            check(game.grantExp(220) == 8 && p.getLevel() == 9 && p.getWishdomPoints() == 8,
+                    "Batch level-ups still grant normal WP");
+            int masteryCount = 0;
+            int statusCount = 0;
+            while (game.getActiveRewardOffer() != null) {
+                RewardOffer offer = game.getActiveRewardOffer();
+                game.handleCommand("DISMISS");
+                if (offer.getSource() == RewardSource.MASTERY) {
+                    masteryCount++;
+                    check(game.getActiveRewardOffer() == offer && offer.getCardCount() == 2 && offer.areAllRevealed()
+                            && offer.getSourceLevel() == masteryCount * 3, "Mastery is mandatory and visible at 3/6/9");
+                    game.handleCommand(masteryCount == 2 ? "2" : "1");
+                    game.handleCommand("CONFIRM");
+                    check(offer.isClaimed() && game.getActiveRewardOffer() != offer, "Claim advances exactly once");
+                } else {
+                    check(offer.getSource() == RewardSource.LEVEL_UP, "Normal status reward stays in the queue");
+                    statusCount++;
+                }
+            }
+            check(statusCount == 8 && masteryCount == 3 && game.getWorldTurn() == 0
+                    && p.getMasteryRank(type.masteries().getFirst()) == 2
+                    && p.getMasteryRank(type.masteries().getLast()) == 1, "Mixed ranks persist without spending a turn");
+            for (Direction direction : Direction.values()) {
+                int x = map.getStairsX() - direction.getDx();
+                int y = map.getStairsY() - direction.getDy();
+                if (!map.isSolidForRay(x, y) && !map.isStationAt(x, y)
+                        && map.getLivingEnemyAt(x, y) == null && map.getChestAt(x, y) == null) {
+                    PlayerTestAccess.relocate(p, x, y, direction);
+                    game.handleCommand("W");
+                    break;
+                }
+            }
+            check(game.getFloorNumber() == 2 && game.getPlayer() == p && p.getAdventurerClass() == type
+                    && p.getMasteryRank(type.masteries().getFirst()) == 2, "Class and ranks stay active on descent");
+            game.reset();
+            check(game.getSeed() == baseline.getSeed() && game.getPlayer().getAdventurerClass() == type
+                    && game.getPlayer().getMasteryRank(type.masteries().getFirst()) == 0
+                    && game.getPlayer().getEquippedSkill(0) == type.starterSkill(), "Replay keeps class but resets mastery");
+        }
+    }
+
+    private static void classCombat() {
+        Game vanguardRun = Game.createClassRun(42, true, AdventurerClass.VANGUARD);
+        Player vanguard = vanguardRun.getPlayer();
+        check(vanguard.getMana() == 8 && vanguard.getArmorDefenseBonus() == 2, "Vanguard starts armored");
+        vanguard.equipWeapon((Weapon) EquipmentCatalog.STAFF.createItem(RewardRarity.NORMAL));
+        vanguard.equipArmor((Armor) EquipmentCatalog.CLOTH.createItem(RewardRarity.NORMAL));
+        check(vanguard.getSkillManaCost(SkillCatalog.CLEAVE) == 3 && vanguard.getSkillManaCost(SkillCatalog.BRACE) == 1,
+                "Vanguard spell surcharge survives max gear discounts and applies only to damage");
+        Enemy target = prepareClassCombatLane(vanguardRun);
+        vanguardRun.handleCommand("CAST brace");
+        check(vanguard.receiveStrike(8) == 4, "Starter Brace absorbs damage");
+        int hp = target.getHp();
+        vanguardRun.handleCommand("W");
+        check(hp - target.getHp() == vanguard.getAttack() + 2, "Brace turns prevented damage into a counterstrike");
+
+        Game duel = Game.createClassRun(42, true, AdventurerClass.DUELIST);
+        Player duelist = duel.getPlayer();
+        duelist.equipWeapon((Weapon) EquipmentCatalog.SPEAR.createItem(RewardRarity.NORMAL));
+        duelist.equipArmor((Armor) EquipmentCatalog.PLATE.createItem(RewardRarity.EPIC));
+        check(duelist.getArmorDefenseBonus() == 3, "Duelist armor drawback applies to upgraded equipment");
+        target = prepareClassCombatLane(duel);
+        hp = target.getHp();
+        duel.handleCommand("S");
+        duel.handleCommand("W");
+        check(hp - target.getHp() == duelist.getAttack() + 2, "Duelist gains damage after Step Back");
+
+        Game mage = Game.createClassRun(42, true, AdventurerClass.ARCANIST);
+        Player arcanist = mage.getPlayer();
+        target = prepareClassCombatLane(mage);
+        hp = target.getHp();
+        mage.handleCommand("CAST arcane_spark");
+        check(hp - target.getHp() == 4 && arcanist.getMana() == 13, "Arcanist can cast its class spell from the starter slot");
+        mage.handleCommand("W");
+        check(arcanist.getMana() == 13, "Arcanist cannot recover Mana with a basic attack");
+        arcanist.getInventory().stream().filter(ManaPotion.class::isInstance).findFirst().orElseThrow().useFromInventory(arcanist);
+        check(arcanist.getMana() == arcanist.getMaxMana(), "Arcanist can recover Mana with a potion");
+        classTechniques();
+    }
+
+    private static void classTechniques() {
+        Game guard = Game.createClassRun(42, true, AdventurerClass.VANGUARD);
+        Player vanguard = guard.getPlayer();
+        Enemy target = prepareClassCombatLane(guard);
+        guard.handleCommand("G");
+        check(guard.getWorldTurn() == 0 && !guard.canUseClassTechnique("G"), "Bash without a Brace block is free");
+        guard.handleCommand("CAST brace");
+        vanguard.receiveStrike(8);
+        int before = guard.getWorldTurn();
+        ActionOutcome bash = ActionOutcome.execute(guard, "G");
+        check(bash.type == ActionOutcome.Type.COMBAT && bash.enemyDamageDealt == 3
+                && target.isRooted(guard.getWorldTurn() + 1) && !vanguard.hasBraceCounter()
+                && guard.getWorldTurn() == before + 1,
+                "Shield Bash consumes the Brace counter, pays a turn, and pins movement");
+
+        Game duel = Game.createClassRun(42, true, AdventurerClass.DUELIST);
+        Player duelist = duel.getPlayer();
+        check(duelist.getEquippedWeapon().getTrait() == dungeon.item.WeaponTrait.DAGGER
+                && duelist.getInventory().stream().anyMatch(Antidote.class::isInstance), "Duelist no longer starts with reach");
+        target = prepareClassCombatLane(duel);
+        int x = duelist.getX();
+        int y = duelist.getY();
+        PlayerTestAccess.relocate(duelist, x, y + 1, Direction.EAST);
+        duelist.equipWeapon((Weapon) EquipmentCatalog.IRON_SWORD.createItem(RewardRarity.NORMAL));
+        int hp = target.getHp();
+        check(duel.canUseClassTechnique("Z"), "Free left tile enables Sidestep");
+        ActionOutcome step = ActionOutcome.execute(duel, "Z");
+        check(step.type == ActionOutcome.Type.MOVED && duelist.getX() == x && duelist.getY() == y
+                && duelist.getDirection() == Direction.EAST && duelist.getMana() == 7 && duel.getWorldTurn() == 1,
+                "Left sidestep costs two Mana and one turn, preserving heading");
+        duel.handleCommand("W");
+        check(hp - target.getHp() == duelist.getAttack() + 2, "Sidestepping prepares the same follow-up as Step Back");
+        duelist.equipWeapon((Weapon) EquipmentCatalog.SNIPER_RIFLE.createItem(RewardRarity.NORMAL));
+        duel.handleCommand("R");
+        int manaBeforeClose = duelist.getMana();
+        var closed = ActionOutcome.execute(duel, "C");
+        check(closed.type == ActionOutcome.Type.RELOAD && !duel.hasOpenFirearm()
+                && duelist.getY() == y && duelist.getMana() == manaBeforeClose,
+                "C closes an open gun on Duelist without moving or spending Mana");
+        check(duel.canUseClassTechnique("C"), "Duelist can sidestep right again with the gun closed");
+        duel.handleCommand("C");
+        y = duelist.getY();
+        check(y == step.afterY + 1 && duelist.getMana() == manaBeforeClose - 2,
+                "C with a closed gun moves right and spends Sidestep Mana");
+        duelist.spendMana(duelist.getMana());
+        before = duel.getWorldTurn();
+        duel.handleCommand("C");
+        check(duel.getWorldTurn() == before && duelist.getY() == y, "Unaffordable sidestep cannot move or spend a turn");
+
+        Game focus = Game.createClassRun(42, true, AdventurerClass.ARCANIST);
+        Player mage = focus.getPlayer();
+        prepareClassCombatLane(focus);
+        focus.handleCommand("CAST arcane_spark");
+        check(mage.getArcaneFocusProgress() == 1 && !focus.canUseClassTechnique("G"), "One spell hit builds Focus");
+        focus.handleCommand("CAST arcane_spark");
+        check(focus.canUseClassTechnique("G"), "Second damaging cast unlocks Attune");
+        int mana = mage.getMana();
+        before = focus.getWorldTurn();
+        ActionOutcome attune = ActionOutcome.execute(focus, "G");
+        check(mage.getMana() == Math.min(mage.getMaxMana(), mana + 5) && mage.usedArcaneFocus()
+                && focus.getWorldTurn() == before + 1 && attune.type == ActionOutcome.Type.SKILL_ACTION,
+                "Attune restores Mana and presents its paid enemy turn as a skill action");
+        focus.handleCommand("CAST arcane_spark");
+        check(mage.usedArcaneFocus() && !focus.canUseClassTechnique("G"), "A spell kill cannot re-earn Focus on the same floor");
+        int remainingMana = mage.getMana();
+        walkToTestStairs(focus);
+        check(focus.getFloorNumber() == 2 && !mage.usedArcaneFocus() && mage.getArcaneFocusProgress() == 0
+                && mage.getMana() == remainingMana, "New floor resets Attune charge without refilling Mana");
+
+        Game dragon = Game.createClassRun(dungeon.world.SeedCode.parse("NTV6GLCD"), true, AdventurerClass.ARCANIST);
+        for (int floor = 1; floor <= 4; floor++) walkToTestStairs(dragon);
+        check(dragon.getMap().getDragon() != null, "Boss Focus fixture reaches Dragon in the seeded run");
+        Player caster = dragon.getPlayer();
+        caster.spendMana(caster.getMana());
+        PlayerTestAccess.relocate(caster, 8, 8, Direction.NORTH);
+        dragon.handleCommand("D");
+        check(!caster.hasArcaneFocus(), "A boss warning does not grant Focus");
+        dragon.handleCommand("S");
+        check(dragon.getLastTurnEvents().stream().anyMatch(e -> e.kind() == EnemyTurnEvent.Kind.DRAGON_BREATH && !e.hitPlayer())
+                && dragon.canUseClassTechnique("G"), "A missed marked breath unlocks Attune from zero Mana");
+        dragon.handleCommand("G");
+        check(caster.getMana() == 5 && caster.usedArcaneFocus(), "Boss Attune still uses the one Focus per floor");
+    }
+
+    private static void walkToTestStairs(Game game) {
+        DungeonMap map = game.getMap();
+        for (Direction direction : Direction.values()) {
+            int x = map.getStairsX() - direction.getDx();
+            int y = map.getStairsY() - direction.getDy();
+            if (!openClassCombatTile(map, x, y) || map.getLivingEnemyAt(x, y) != null) continue;
+            PlayerTestAccess.relocate(game.getPlayer(), x, y, direction);
+            game.handleCommand("W");
+            return;
+        }
+        throw new AssertionError("No accessible tile next to test stairs");
+    }
+
+    private static Enemy prepareClassCombatLane(Game game) {
+        DungeonMap map = game.getMap();
+        Enemy target = map.getEnemies().getFirst();
+        for (Enemy enemy : map.getEnemies()) {
+            if (enemy != target) enemy.takeDamage(enemy.getHp());
+        }
+        for (int y = 1; y < map.getHeight() - 1; y++) {
+            for (int x = 2; x < map.getWidth() - 2; x++) {
+                if (openClassCombatTile(map, x - 1, y) && openClassCombatTile(map, x, y)
+                        && openClassCombatTile(map, x + 1, y) && openClassCombatTile(map, x, y + 1)) {
+                    target.setPosition(x + 1, y);
+                    PlayerTestAccess.relocate(game.getPlayer(), x, y, Direction.EAST);
+                    return target;
+                }
+            }
+        }
+        throw new AssertionError("No open lane in the test dungeon");
+    }
+
+    private static boolean openClassCombatTile(DungeonMap map, int x, int y) {
+        return !map.isSolidForRay(x, y) && map.getChestAt(x, y) == null
+                && !map.isStationAt(x, y) && !map.isStairs(x, y) && map.getFloorItemAt(x, y) == null;
+    }
+
+    private static void classPreviews() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            var chosen = new java.util.concurrent.atomic.AtomicReference<Game>();
+            var wentBack = new java.util.concurrent.atomic.AtomicBoolean();
+            ClassSelectionPanel screen = new ClassSelectionPanel(
+                    type -> chosen.set(Game.createClassRun(42, true, type)), () -> wentBack.set(true));
+            try {
+                writeClassPreview(screen, 1100, 685, "select");
+                writeClassPreview(screen, 780, 460, "select-compact");
+                for (int i = 0; i < AdventurerClass.PLAYABLE.size(); i++) {
+                    screen.getActionMap().get(Integer.toString(i + 1)).actionPerformed(null);
+                    screen.getActionMap().get("ENTER").actionPerformed(null);
+                    check(chosen.get().getPlayer().getAdventurerClass() == AdventurerClass.PLAYABLE.get(i), "Keyboard starts selected class");
+                }
+                screen.getActionMap().get("ESCAPE").actionPerformed(null);
+                check(wentBack.get(), "Class selector has a keyboard route back to the main menu");
+                Game game = chosen.get();
+                game.grantExp(25);
+                game.handleCommand("DISMISS");
+                game.handleCommand("DISMISS");
+                GameController controller = new GameController(game);
+                GamePanel panel = new GamePanel(controller);
+                check(controller.getOverlay() == OverlayMode.REWARD, "Mastery uses the in-run overlay");
+                check(controller.dispatchKey("ESCAPE") && controller.getOverlay() == OverlayMode.PAUSE,
+                        "Esc can pause during a mandatory mastery");
+                controller.dispatchKey("ESCAPE");
+                check(controller.getOverlay() == OverlayMode.REWARD, "Resume returns to the same mastery");
+                writeClassPreview(panel, 1100, 720, "mastery");
+                check(controller.dispatchKey("2") && controller.dispatchKey("ENTER")
+                        && game.getPlayer().getMasteryRank(Mastery.CHANNELING) == 1,
+                        "Mastery can be selected and confirmed from the keyboard");
+                controller.completeAnimations();
+                check(game.getPlayer().getSkillManaCost(SkillCatalog.FIRE_BOLT) == 2, "Mastery changes actual skill cost");
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        });
+    }
+
+    private static void writeClassPreview(JComponent panel, int width, int height, String name) throws java.io.IOException {
+        panel.setSize(width, height);
+        panel.doLayout();
+        for (var child : panel.getComponents()) {
+            if (child instanceof java.awt.Container container) container.doLayout();
+        }
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        var graphics = image.createGraphics();
+        panel.paint(graphics);
+        graphics.dispose();
+        Path folder = Files.createDirectories(Path.of("build/class-previews"));
+        ImageIO.write(image, "png", folder.resolve(name + ".png").toFile());
+    }
+
     private static void chestHoarding() {
         RewardGenerator g=new RewardGenerator();
         List<RewardDefinition> singleton=List.of(new SkillRewardDefinition(SkillCatalog.SURGE));
@@ -357,6 +1179,53 @@ public final class EndlessProgressionVerification {
         return Game.createTestScenario(31,m,2,3,Direction.NORTH,RewardConfig.DEFAULT,SkillCatalog.DEFAULT_REGISTRY,EnemyAiConfig.DEFAULT);
     }
     private static void learn(Player p,Skill s) { p.acquireOrUpgradeSkillFromChest(s,RewardRarity.NORMAL,s.getAttackBonus()); }
+    private static void tacticalArmor() {
+        Enemy left = new Enemy("left", 1, 4, "Left Guard", 20, 8, 0, 0, GuardBehavior.INSTANCE);
+        Enemy right = new Enemy("right", 3, 4, "Right Guard", 20, 8, 0, 0, GuardBehavior.INSTANCE);
+        left.incrementWindup();
+        right.incrementWindup();
+        Game scout = chamber(List.of(left, right));
+        Player light = scout.getPlayer();
+        light.equipArmor((Armor) EquipmentCatalog.SCOUT_LEATHERS.createItem(RewardRarity.NORMAL));
+        int hp = light.getHp();
+        scout.handleCommand("S");
+        var hits = scout.getLastTurnEvents().stream().filter(event -> event.hitPlayer())
+                .map(EnemyTurnEvent::damageToPlayer).sorted().toList();
+        check(hits.equals(List.of(5, 7)) && hp - light.getHp() == 12
+                && light.getY() == 4 && scout.getWorldTurn() == 1, "Scout armor cushions only the first hit on a backstep");
+
+        Enemy close = new Enemy("close", 2, 2, "Guard", 20, 8, 0, 0, GuardBehavior.INSTANCE);
+        close.incrementWindup();
+        Game loading = chamber(List.of(close));
+        Player heavy = loading.getPlayer();
+        heavy.equipArmor((Armor) EquipmentCatalog.BULWARK_MAIL.createItem(RewardRarity.NORMAL));
+        heavy.equipWeapon((Weapon) EquipmentCatalog.CROSSBOW.createItem(RewardRarity.NORMAL));
+        heavy.addItem(new Ammunition(Ammunition.Family.BOLT, Ammunition.Effect.STANDARD));
+        hp = heavy.getHp();
+        loading.handleCommand("R");
+        check(hp - heavy.getHp() == 3 && loading.getWorldTurn() == 1, "Bulwark Mail absorbs two damage while loading");
+        close.incrementWindup();
+        hp = heavy.getHp();
+        loading.handleCommand("A");
+        check(hp - heavy.getHp() == 5, "Bulwark has no carry-over guard on a following turn");
+
+        Enemy axeGuard = new Enemy("axe_guard", 2, 2, "Guard", 20, 8, 0, 0, GuardBehavior.INSTANCE);
+        axeGuard.incrementWindup();
+        Game winding = chamber(List.of(axeGuard));
+        Player axeman = winding.getPlayer();
+        axeman.equipArmor((Armor) EquipmentCatalog.BULWARK_MAIL.createItem(RewardRarity.NORMAL));
+        axeman.equipWeapon((Weapon) EquipmentCatalog.AXE.createItem(RewardRarity.NORMAL));
+        hp = axeman.getHp();
+        winding.handleCommand("W");
+        check(hp - axeman.getHp() == 3 && axeGuard.getHp() == 20, "Bulwark protects while raising Heavy Axe");
+
+        Player duelist = Game.createClassRun(31, true, AdventurerClass.DUELIST).getPlayer();
+        Armor mail = (Armor) EquipmentCatalog.BULWARK_MAIL.createItem(RewardRarity.NORMAL);
+        duelist.equipArmor(mail);
+        check(duelist.getArmorDefenseBonus() == 1 && duelist.effectiveArmorDefense(mail.getTrait().protection()) == 1,
+                "Duelist halves both armor DEF and temporary guard");
+    }
+
     private static void slots() {
         Game game=chamber(List.of());Player p=game.getPlayer();
         check(p.getSkillCapacity()==1,"Initial one slot");learn(p,SkillCatalog.SURGE);learn(p,SkillCatalog.BRACE);

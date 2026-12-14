@@ -23,6 +23,9 @@ public final class Presentation {
     public EnemyVisual combatEnemy = null;
     public ChestBurstVisual chestBurst = null;
     public DragonBreathVisual dragonBreath = null;
+    public dungeon.game.ProjectileShot projectile = null;
+    public double projectileProgress;
+    public double gunKick;
     public String floatingText = null;
     public Color floatingColor = Color.RED;
     public double floatingAge = 0; // seconds since impact

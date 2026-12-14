@@ -24,6 +24,8 @@ public final class SoundManager implements AutoCloseable {
     public enum BackgroundTrack { AMBIENCE, BOSS_FIGHT, SILENT }
 
     public enum Cue {
+        REVOLVER("revolver"), RIFLE("rifle"), RELOAD("revolver-reload"), DART("dart"),
+        BOW("bow"), CROSSBOW("crossbow"),
         STEP("step"), SWORD("sword"), ENEMY_HIT("enemy-hit"), PLAYER_HURT("player-hurt"),
         DOOR("door"), CHEST_OPEN("chest-unlock"), PICKUP("pickup"), POTION("potion"),
         SURGE("surge"), CLEAVE("cleave"), BRACE("brace"), FROST_BIND("frost-bind"),

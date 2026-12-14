@@ -87,7 +87,7 @@ public final class PursuerBehavior implements EnemyBehavior {
             return null;
         }
 
-        boolean canSeeNow = ctx.canDetectPlayer(enemy);
+        boolean canSeeNow = ctx.isHunting(enemy) || ctx.canDetectPlayer(enemy);
         boolean wasAlerted = enemy.isAlerted();
         boolean newlyAlerted = false;
         if (canSeeNow || (adjacent && provoked)) {
@@ -140,14 +140,14 @@ public final class PursuerBehavior implements EnemyBehavior {
         enemy.setIntent(EnemyIntent.ALERT);
 
         // Enforce slower movement cadence (at most 1 cell every moveIntervalTurns world turns).
-        if (enemy.isRooted(ctx.getWorldTurn()) || !enemy.canMoveOnTurn(ctx.getWorldTurn(), cfg)) {
+        if (enemy.isRooted(ctx.getWorldTurn()) || !enemy.canMoveOnTurn(ctx.getWorldTurn(), cfg, ctx.isHunting(enemy))) {
             return newlyAlerted ? alertEvent(enemy, player) : null;
         }
 
         int goalX = canSeeNow ? player.getX() : enemy.getLastSeenX();
         int goalY = canSeeNow ? player.getY() : enemy.getLastSeenY();
         Direction step = EnemyPathfinder.findNextStep(
-                map, enemy, goalX, goalY, player.getX(), player.getY(), cfg.getLeashRadius());
+                map, enemy, goalX, goalY, player.getX(), player.getY(), ctx.chaseLeash(enemy));
         if (step == null) {
             if (!canSeeNow) {
                 // Path to stale last-seen blocked -> stop where standing without omniscient rerouting.
@@ -176,7 +176,7 @@ public final class PursuerBehavior implements EnemyBehavior {
         int fromY = enemy.getY();
         int toX = fromX + step.getDx();
         int toY = fromY + step.getDy();
-        if (map.tryMoveEnemy(enemy, toX, toY, player.getX(), player.getY())) {
+        if (map.tryMoveEnemy(enemy, toX, toY, player.getX(), player.getY(), ctx.isHunting(enemy))) {
             enemy.markMovedOnTurn(ctx.getWorldTurn());
             // Never wind up or strike on the same turn as moving.
             return new EnemyTurnEvent(

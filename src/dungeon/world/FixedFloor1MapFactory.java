@@ -67,7 +67,8 @@ public final class FixedFloor1MapFactory implements DungeonMapFactory {
     @Override
     public DungeonMap createMap(long seed, RewardConfig rewardConfig) {
         RewardConfig cfg = rewardConfig != null ? rewardConfig : RewardConfig.DEFAULT;
-        Random chestRng = new Random(seed ^ 0x5A17C8E57L);
+        long value = seed ^ 0x5A17C8E57L;
+        Random chestRng = new Random(seed < SeedCode.LEGACY_SPACE ? value : ProceduralDungeonGenerator.mix64(value));
 
         boolean[][] walls = new boolean[FIXED_HEIGHT][FIXED_WIDTH];
         String[][] zoneNames = new String[FIXED_HEIGHT][FIXED_WIDTH];

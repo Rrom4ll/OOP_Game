@@ -5,6 +5,7 @@ import dungeon.item.Armor;
 import dungeon.item.EquipmentSlot;
 import dungeon.item.Item;
 import dungeon.item.ItemDefinition;
+import dungeon.item.RangedWeapon;
 import dungeon.item.Weapon;
 
 /**
@@ -37,6 +38,7 @@ public final class EquipmentRewardCard extends RewardCard {
         return itemDefinition;
     }
     @Override public String getDescriptionForPlayer(Player player) {
+        if (itemDefinition.accessory() != null) return itemDefinition.accessory().description(getMagnitude());
         return "iLv " + itemLevel + ". " + itemDefinition.getDescription();
     }
 
@@ -46,6 +48,8 @@ public final class EquipmentRewardCard extends RewardCard {
 
     @Override
     public String getHeadlineDelta() {
+        if (itemDefinition.accessory() != null) return itemDefinition.accessory().stat();
+        if (itemDefinition.isRanged()) return getMagnitude() + " damage / shot";
         return itemDefinition.getSlot() == EquipmentSlot.WEAPON
                 ? "ATK +" + getMagnitude()
                 : "DEF +" + getMagnitude();
@@ -54,6 +58,15 @@ public final class EquipmentRewardCard extends RewardCard {
     @Override
     public RewardPreview preview(Player player) {
         int power = getMagnitude();
+        if (itemDefinition.accessory() != null) {
+            var current = player.accessory(getSlot());
+            return new RewardPreview(getSlot().getLabel(), current == null ? "Empty" : current.kind().stat(),
+                    getHeadlineDelta(), getDescriptionForPlayer(player));
+        }
+        if (itemDefinition.isRanged()) {
+            String current = player.getEquippedWeapon() instanceof RangedWeapon gun ? Integer.toString(gun.shotDamage()) : "—";
+            return new RewardPreview("Shot damage", current, Integer.toString(power), "Range " + itemDefinition.shotRange());
+        }
         if (itemDefinition.getSlot() == EquipmentSlot.WEAPON) {
             Weapon eq = player.getEquippedWeapon();
             int curGear = eq != null ? eq.getAttackBonus() : 0;

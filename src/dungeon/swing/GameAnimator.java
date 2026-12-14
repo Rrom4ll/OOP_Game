@@ -64,6 +64,7 @@ public final class GameAnimator {
         COMBAT_ENEMY_DEATH,
         COMBAT_ENEMY_LUNGE,
         DRAGON_BREATH,
+        PROJECTILE,
         COMBAT_PLAYER_HURT
     }
 
@@ -272,6 +273,8 @@ public final class GameAnimator {
         presentation.enemyVisuals.clear();
         presentation.combatEnemy = null;
         presentation.dragonBreath = null;
+        presentation.projectile = null;
+        presentation.gunKick = 0;
         pendingEnemyMoves.clear();
         pendingEnemyStrikes.clear();
         activeEnemyStrike = null;
@@ -307,15 +310,31 @@ public final class GameAnimator {
                 startCombat(outcome, game);
                 break;
 
+            case PROJECTILE:
+                activeOutcome = outcome;
+                prepareEnemyTurnVisuals(outcome, game);
+                presentation.projectile = outcome.projectileShot;
+                presentation.projectileProgress = 0;
+                presentation.gunKick = projectileKick(outcome.projectileShot);
+                phase = Phase.PROJECTILE;
+                phaseElapsed = 0;
+                phaseDuration = outcome.projectileShot.firearm() == dungeon.item.Firearm.Model.SNIPER_RIFLE ? 0.31 : 0.24;
+                break;
+
+            case RELOAD:
             case INVENTORY_ACTION:
             case REWARD_ACTION:
             case SKILL_ACTION:
-                if (outcome.command.equals("W") && outcome.worldTurnAdvanced) {
+                if (outcome.type == ActionOutcome.Type.SKILL_ACTION
+                        && outcome.command.equals("W") && outcome.worldTurnAdvanced) {
                     setFloatingText("AXE READY", COLOR_GOLD, outcome.afterX, outcome.afterY);
                 }
                 if (outcome.skillActivated && outcome.usedSkill != null) {
                     setFloatingText(outcome.usedSkill.getName().toUpperCase(java.util.Locale.ROOT), COLOR_GOLD,
                             outcome.afterX, outcome.afterY);
+                }
+                if ("G".equals(outcome.command) && outcome.manaRestored > 0) {
+                    setFloatingText("+" + outcome.manaRestored + " MANA", COLOR_GOLD, outcome.afterX, outcome.afterY);
                 }
                 if (outcome.hpHealed > 0) {
                     triggerHealFeedback(outcome.hpHealed);
@@ -618,12 +637,36 @@ public final class GameAnimator {
             case DRAGON_BREATH:
                 updateDragonBreath(t, game);
                 break;
+            case PROJECTILE:
+                updateProjectile(t, game);
+                break;
             case COMBAT_PLAYER_HURT:
                 updateCombatPlayerHurt(t, game);
                 break;
             default:
                 break;
         }
+    }
+
+    private static double projectileKick(dungeon.game.ProjectileShot shot) {
+        return switch (shot.firearm()) {
+            case REVOLVER -> 1.0;
+            case SNIPER_RIFLE -> 1.35;
+            case null -> 0.0;
+        };
+    }
+
+    private void updateProjectile(double t, Game game) {
+        presentation.projectileProgress = t;
+        presentation.gunKick = projectileKick(activeOutcome.projectileShot) * (1 - t) * (1 - t);
+        if (t < 1) return;
+        presentation.projectile = null;
+        presentation.gunKick = 0;
+        if (!activeOutcome.projectileShot.impacts().isEmpty()) {
+            var hit = activeOutcome.projectileShot.impacts().getFirst();
+            setFloatingText("-" + hit.damage(), COLOR_DAMAGE, hit.x(), hit.y());
+        }
+        beginEnemyPhaseOrFinish(game);
     }
 
     private void updateMoveStep(double t, Game game) {

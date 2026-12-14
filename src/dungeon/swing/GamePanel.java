@@ -2,6 +2,9 @@ package dungeon.swing;
 
 import dungeon.game.Game;
 import dungeon.game.Player;
+import dungeon.item.Ammunition;
+import dungeon.item.ArcheryWeapon;
+import dungeon.item.Firearm;
 import dungeon.swing.render.OverlayRenderer;
 import dungeon.swing.render.Presentation;
 import dungeon.swing.render.SceneRenderer;
@@ -163,12 +166,18 @@ public final class GamePanel extends JPanel {
 
         bindLetterKey(im, am, KeyEvent.VK_W, "W");
         bindLetterKey(im, am, KeyEvent.VK_S, "S");
+        bindLetterKey(im, am, KeyEvent.VK_H, "H");
+        bindLetterKey(im, am, KeyEvent.VK_B, "B");
+        bindLetterKey(im, am, KeyEvent.VK_G, "G");
+        bindLetterKey(im, am, KeyEvent.VK_Z, "Z");
+        bindLetterKey(im, am, KeyEvent.VK_C, "C");
         bindLetterKey(im, am, KeyEvent.VK_A, "A");
         bindLetterKey(im, am, KeyEvent.VK_D, "D");
         bindLetterKey(im, am, KeyEvent.VK_E, "E");
         bindLetterKey(im, am, KeyEvent.VK_T, "T");
         bindLetterKey(im, am, KeyEvent.VK_F, "F");
         bindLetterKey(im, am, KeyEvent.VK_I, "I");
+        bindLetterKey(im, am, KeyEvent.VK_P, "P");
         bindLetterKey(im, am, KeyEvent.VK_M, "M");
         bindLetterKey(im, am, KeyEvent.VK_R, "R");
         bindLetterKey(im, am, KeyEvent.VK_Y, "Y");
@@ -265,6 +274,9 @@ public final class GamePanel extends JPanel {
                     repaint();
                 } else if(ov==OverlayMode.INVENTORY_CHOICE) {
                     controller.selectInventoryReplacement(controller.getInventoryChoiceIndex()+(rot>0?1:-1));repaint();
+                } else if (ov == OverlayMode.CHARACTER) {
+                    controller.selectGear(controller.gearIndex() + (rot > 0 ? 1 : -1));
+                    repaint();
                 } else if (ov == OverlayMode.INVENTORY) {
                     controller.moveInventorySelection(rot > 0 ? 1 : -1);
                     repaint();
@@ -312,7 +324,17 @@ public final class GamePanel extends JPanel {
         }
     }
 
-    private int skillStripHeight() { return controller.getGame().getPlayer().getEquippedSkillIds().isEmpty()?0:38; }
+    private int classTechniqueCount() {
+        return switch (controller.getGame().getPlayer().getAdventurerClass()) {
+            case VANGUARD, ARCANIST -> 1;
+            case DUELIST -> 2;
+            case WANDERER -> 0;
+        };
+    }
+
+    private int skillStripHeight() {
+        return controller.getGame().getPlayer().getEquippedSkillIds().isEmpty() && classTechniqueCount() == 0 ? 0 : 38;
+    }
 
     public Rectangle computeSceneViewport(int w, int h) {
         int sceneH = Math.max(120, h - TOP_BAR_HEIGHT - BOTTOM_HUD_HEIGHT - skillStripHeight());
@@ -405,7 +427,8 @@ public final class GamePanel extends JPanel {
         var treantArena = map.getTreantArena();
         String status = treantArena != null ? treantArena.getStatus() : dragonArena != null ? dragonArena.getStatus(boss)
                 : wardenArena != null && boss.isWindingUp() ? wardenArena.getStatus(boss) : null;
-        int width = Math.min(344, scene.width - 16);
+        String effects = boss.statusSuffix(controller.getGame().getWorldTurn());
+        int width = Math.min(effects.isEmpty() ? 344 : 490, scene.width - 16);
         if (width < 180) return;
         int x = scene.x + (scene.width - width) / 2;
         int y = scene.y + 10;
@@ -413,7 +436,7 @@ public final class GamePanel extends JPanel {
         g2.fillRect(x, y, width, status == null ? 38 : 54);
         g2.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
         FontMetrics fm = g2.getFontMetrics();
-        String title = boss.getName().toUpperCase(Locale.ROOT) + "  " + boss.getHp() + "/" + boss.getMaxHp();
+        String title = boss.getName().toUpperCase(Locale.ROOT) + "  " + boss.getHp() + "/" + boss.getMaxHp() + effects;
         g2.setColor(UiTheme.TEXT_PRIMARY);
         UiTheme.drawText(g2, title, x + (width - UiTheme.textWidth(fm, title)) / 2, y + 19);
         g2.setColor(new Color(64, 46, 47));
@@ -479,8 +502,10 @@ public final class GamePanel extends JPanel {
     }
 
     private int paintTopBarLinks(Graphics2D g2, int w, int baselineY, boolean registerHits) {
-        String[] labels = {"Skill [E]", "[I] Inventory", "[M] Map", "[F3] Log"};
-        OverlayMode[] modes = {OverlayMode.SKILLS, OverlayMode.INVENTORY, OverlayMode.MAP, OverlayMode.JOURNAL};
+        String[] labels = w < 920 ? new String[]{"[E]", "[I]", "[P] Gear", "[M]", "[F3]"}
+                : w < 1160 ? new String[]{"[E] Skill", "[I] Bag", "[P] Gear", "[M] Map", "[F3] Log"}
+                : new String[]{"[E] Skill", "[I] Inventory", "[P] Character", "[M] Map", "[F3] Log"};
+        OverlayMode[] modes = {OverlayMode.SKILLS, OverlayMode.INVENTORY, OverlayMode.CHARACTER, OverlayMode.MAP, OverlayMode.JOURNAL};
 
         Font linkFont = UiTheme.FONT_PIXEL_SMALL_BOLD;
         g2.setFont(linkFont);
@@ -611,10 +636,11 @@ public final class GamePanel extends JPanel {
     private void paintSkillStrip(Graphics2D g,int w,int top) {
         Player p=controller.getGame().getPlayer();
         List<String> ids=p.getEquippedSkillIds();
-        if(ids.isEmpty()) return;
+        int cells = ids.size() + classTechniqueCount();
+        if (cells == 0) return;
         g.setColor(UiTheme.BG_BAR);g.fillRect(0,top,w,38);
-        int cellWidth=Math.min(248,(w-24-8*(ids.size()-1))/ids.size());
-        int left=(w-(cellWidth+8)*ids.size()+8)/2;
+        int cellWidth=Math.min(248,(w-24-8*(cells-1))/cells);
+        int left=(w-(cellWidth+8)*cells+8)/2;
         int column = 0;
         for (int slot = 0; slot < p.getSkillCapacity(); slot++) {
             dungeon.skill.Skill skill = p.getEquippedSkill(slot);
@@ -631,6 +657,35 @@ public final class GamePanel extends JPanel {
             g.setColor(color);UiTheme.drawText(g,status.text(),box.x+box.width-stateW-7,box.y+22);
             final int hotkey = slot;
             if(controller.getOverlay()==OverlayMode.NONE && status.usable()) hitRegions.add(new OverlayRenderer.HitRegion(box,()->controller.activateSkillSlot(hotkey),null));
+        }
+        int x = left + column * (cellWidth + 8);
+        switch (p.getAdventurerClass()) {
+            case VANGUARD -> paintClassTechnique(g, new Rectangle(x, top + 3, cellWidth, 32), "G", "Shield Bash",
+                    p.hasBraceCounter() ? "Aim" : "Brace");
+            case ARCANIST -> paintClassTechnique(g, new Rectangle(x, top + 3, cellWidth, 32), "G", "Attune",
+                    p.usedArcaneFocus() ? "Spent" : p.hasArcaneFocus() ? "Full MP" : p.getArcaneFocusProgress() + "/2");
+            case DUELIST -> {
+                paintClassTechnique(g, new Rectangle(x, top + 3, cellWidth, 32), "Z", "Step Left", p.getMana() < 2 ? "2 Mana" : "Blocked");
+                paintClassTechnique(g, new Rectangle(x + cellWidth + 8, top + 3, cellWidth, 32), "C", "Step Right",
+                        p.getMana() < 2 ? "2 Mana" : "Blocked");
+            }
+            case WANDERER -> { }
+        }
+    }
+
+    private void paintClassTechnique(Graphics2D g, Rectangle box, String key, String name, String unavailable) {
+        boolean ready = controller.getGame().canUseClassTechnique(key);
+        Color accent = ready ? UiTheme.ACCENT_CYAN : UiTheme.TEXT_MUTED;
+        String state = ready ? "Ready" : unavailable;
+        UiTheme.drawBox(g, box, UiTheme.BG_PANE, accent);
+        g.setColor(UiTheme.TEXT_PRIMARY);
+        g.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
+        int stateWidth = UiTheme.textWidth(g.getFontMetrics(), state);
+        drawFittedText(g, "[" + key + "] " + name, box.x + 7, box.y + 22, box.width - stateWidth - 23);
+        g.setColor(accent);
+        UiTheme.drawText(g, state, box.x + box.width - stateWidth - 7, box.y + 22);
+        if (controller.getOverlay() == OverlayMode.NONE && ready) {
+            hitRegions.add(new OverlayRenderer.HitRegion(box, () -> controller.dispatchKey(key), null));
         }
     }
 
@@ -763,6 +818,11 @@ public final class GamePanel extends JPanel {
             hitRegions.add(new OverlayRenderer.HitRegion(eqBox, controller::openInventory, null));
         }
 
+        Firearm gun = p.getEquippedWeapon() instanceof Firearm equipped ? equipped : null;
+        if (gun != null && gun.isOpen()) {
+            paintReloadSummary(g2, eqBox, p, gun);
+            return;
+        }
         String weaponShort = p.getEquippedWeapon() != null ? p.getEquippedWeapon().getName() : "Empty Hands";
         String armorShort = p.getEquippedArmor() != null ? p.getEquippedArmor().getName() : "No Armor";
 
@@ -772,6 +832,16 @@ public final class GamePanel extends JPanel {
         String attack = p.getAttack() + (pendingBonus > 0 ? " (+" + pendingBonus + ")" : "");
         String line1 = "ATK " + attack + "   DEF " + p.getDefense() + "   Gold " + p.getGold();
         drawFittedText(g2, line1, eqBox.x + 10, eqBox.y + 21, eqBox.width - 20);
+
+        if (gun != null) {
+            paintReadyFirearmSummary(g2, eqBox, p, gun);
+            return;
+        }
+
+        if (p.getEquippedWeapon() instanceof ArcheryWeapon weapon) {
+            paintArcherySummary(g2, eqBox, p, weapon);
+            return;
+        }
 
         int copper = p.countKeys("copper");
         int silver = p.countKeys("silver");
@@ -796,6 +866,64 @@ public final class GamePanel extends JPanel {
             drawFittedText(g2, weaponShort + " | " + armorShort,
                     eqBox.x + 10, eqBox.y + 42, eqBox.width - 20);
         }
+    }
+
+    private void paintArcherySummary(Graphics2D g, Rectangle box, Player player, ArcheryWeapon weapon) {
+        Ammunition.Family family = weapon.ammoFamily();
+        Ammunition.Effect selected = player.selectedAmmunition(family);
+        int spare = player.ammoCount(family, selected);
+        boolean loaded = weapon.loadedCount() > 0;
+        String label = weapon.requiresReload() ? weapon.getName() + (loaded ? " 1/1" : "") : "Bow";
+        String detail;
+        if (loaded) {
+            detail = weapon.loadedRounds().getFirst().label();
+        } else if (spare > 0) {
+            detail = weapon.requiresReload() ? "[R] Load " + selected.label() : selected.label() + " ×" + spare;
+        } else if (player.hasAmmunition(family)) {
+            detail = "[B] Type";
+        } else {
+            detail = weapon.requiresReload() ? "No bolts" : "No arrows";
+        }
+        g.setFont(UiTheme.FONT_PIXEL_SMALL);
+        g.setColor(loaded || spare > 0 ? UiTheme.TEXT_SECONDARY : UiTheme.ACCENT_AMBER);
+        drawFittedText(g, label + " · " + detail, box.x + 10, box.y + 42, box.width - 20);
+    }
+
+    private void paintReadyFirearmSummary(Graphics2D g, Rectangle box, Player player, Firearm gun) {
+        String detail;
+        if (gun.loadedCount() == 0) {
+            detail = player.hasAmmunition(Ammunition.Family.ROUND) ? "[R] Reload" : "No rounds";
+            g.setColor(UiTheme.ACCENT_AMBER);
+        } else {
+            detail = gun.loadedRounds().getFirst().label();
+            g.setColor(UiTheme.TEXT_SECONDARY);
+        }
+        g.setFont(UiTheme.FONT_PIXEL_SMALL);
+        drawFittedText(g, gun.model().hudLabel() + " " + chamberCount(gun) + " · " + detail,
+                box.x + 10, box.y + 42, box.width - 20);
+    }
+
+    private void paintReloadSummary(Graphics2D g, Rectangle box, Player player, Firearm gun) {
+        Ammunition.Effect selected = player.selectedAmmunition(Ammunition.Family.ROUND);
+        int spare = player.ammoCount(Ammunition.Family.ROUND, selected);
+        boolean full = gun.loadedCount() == gun.model().capacity();
+        boolean hasRounds = player.hasAmmunition(Ammunition.Family.ROUND);
+        String status = gun.model().chamberLabel() + " " + chamberCount(gun);
+        if (!full && spare > 0) status += " · " + selected.label() + " ×" + spare;
+        else if (!full && !hasRounds) status += " · No rounds";
+
+        String controls = !full && hasRounds ? "[R] Load   [C] Close" : "[R/C] Close";
+
+        g.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
+        g.setColor(UiTheme.ACCENT_AMBER);
+        drawFittedText(g, status, box.x + 10, box.y + 21, box.width - 20);
+        g.setFont(UiTheme.FONT_PIXEL_SMALL);
+        g.setColor(UiTheme.TEXT_SECONDARY);
+        drawFittedText(g, controls, box.x + 10, box.y + 42, box.width - 20);
+    }
+
+    private static String chamberCount(Firearm gun) {
+        return gun.loadedCount() + "/" + gun.model().capacity();
     }
 
     private static void paintFlatBar(

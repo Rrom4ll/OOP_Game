@@ -68,7 +68,7 @@ final class FusionRenderer {
                         list.width - 16, rowHeight - 4);
                 Item item = inventory.get(rows.get(i));
                 RarityStyle.paintRow(g, row, item.getRarity(), i == selected, UiTheme.ACCENT_CYAN);
-                boolean equipped = item == player.getEquippedWeapon() || item == player.getEquippedArmor();
+                boolean equipped = player.isEquipped(item);
                 if (equipped) {
                     g.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
                     g.setColor(UiTheme.ACCENT_CYAN);
@@ -109,6 +109,10 @@ final class FusionRenderer {
                 g.setColor(UiTheme.TEXT_SECONDARY);
                 int y = result.y + 134;
                 String summary = preview.getSummary();
+                if (preview instanceof dungeon.item.Accessory a) {
+                    g.setFont(UiTheme.FONT_PIXEL_SMALL);
+                    summary = a.effect();
+                }
                 String rarityPrefix = preview.getRarity().getLabel() + " | ";
                 if (summary.startsWith(rarityPrefix)) summary = summary.substring(rarityPrefix.length());
                 for (String line : UiTheme.wrapText(summary, g.getFontMetrics(), result.width - 28)) {
@@ -116,8 +120,8 @@ final class FusionRenderer {
                     y += 20;
                 }
                 Item second = controller.getSelectedFusionPartner();
-                if (first == player.getEquippedWeapon() || first == player.getEquippedArmor()
-                        || second == player.getEquippedWeapon() || second == player.getEquippedArmor()) {
+                if (player.isEquipped(first)
+                        || player.isEquipped(second)) {
                     g.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
                     g.setColor(UiTheme.ACCENT_GOLD);
                     UiTheme.drawText(g, "Result is equipped automatically.", result.x + 14, y);

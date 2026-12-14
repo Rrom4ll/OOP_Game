@@ -42,6 +42,16 @@ public final class ActionSoundPolicy {
         } else {
             switch (o.type) {
                 case MOVED, FLOOR_DESCENDED -> cues.add(Cue.STEP);
+                case PROJECTILE -> cues.add(switch (o.projectileShot.firearm()) {
+                    case REVOLVER -> Cue.REVOLVER;
+                    case SNIPER_RIFLE -> Cue.RIFLE;
+                    case null -> switch (o.projectileShot.family()) {
+                        case ARROW -> Cue.BOW;
+                        case BOLT -> Cue.CROSSBOW;
+                        default -> Cue.DART;
+                    };
+                });
+                case RELOAD -> cues.add(Cue.RELOAD);
                 case TURNED_LEFT, TURNED_RIGHT, BUMPED_WALL, DOOR_LOCKED,
                      RISK_PROMPT_OPENED, RISK_DECLINED, REWARD_ACTION, SKILL_ACTION -> cues.add(Cue.UI_CLICK);
                 case DOOR_UNLOCKED -> cues.add(Cue.DOOR);
@@ -93,7 +103,7 @@ public final class ActionSoundPolicy {
     }
 
     private static void addInventoryCues(ActionOutcome o, List<Cue> cues) {
-        if (o.weaponChanged || o.armorChanged) {
+        if (o.weaponChanged || o.armorChanged || o.usedItem instanceof dungeon.item.Accessory) {
             cues.add(o.unequipped ? Cue.UI_UNEQUIP : Cue.UI_EQUIP);
             return;
         }

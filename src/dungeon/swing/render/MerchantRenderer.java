@@ -60,7 +60,9 @@ final class MerchantRenderer {
                 int index = indices.get(i);
                 Item item = selling ? player.getInventory().get(index) : merchant.getOffers().get(index).item();
                 boolean sold = !selling && merchant.isSold(index);
-                String price = sold ? "Sold" : (selling ? Merchant.sellPrice(item) : merchant.getOffers().get(index).price()) + " G";
+                int quantity = selling ? 1 : merchant.getOffers().get(index).quantity();
+                String price = (quantity > 1 ? "×" + quantity + "  " : "")
+                        + (sold ? "Sold" : (selling ? Merchant.sellPrice(item) : merchant.getOffers().get(index).price()) + " G");
                 Rectangle row = new Rectangle(list.x + 7, list.y + 7 + (i - first) * rowHeight, list.width - 14, rowHeight - 4);
                 RarityStyle.paintRow(g, row, item.getRarity(), i == selected, UiTheme.ACCENT_GOLD);
                 g.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
@@ -85,7 +87,15 @@ final class MerchantRenderer {
             g.setFont(UiTheme.FONT_PIXEL_BODY);
             g.setColor(UiTheme.TEXT_SECONDARY);
             int baseline = details.y + 81;
-            for (String line : UiTheme.wrapText(item.getSummary(), g.getFontMetrics(), details.width - 28)) {
+            int quantity = selling ? 1 : merchant.getOffers().get(index).quantity();
+            String summary = (quantity > 1 ? "Bundle of " + quantity + "  |  " : "") + item.getSummary();
+            if (item instanceof dungeon.item.Accessory a) {
+                UiTheme.drawText(g, summary, details.x + 14, baseline);
+                baseline += 22;
+                summary = a.effect();
+                g.setColor(UiTheme.TEXT_PRIMARY);
+            }
+            for (String line : UiTheme.wrapText(summary, g.getFontMetrics(), details.width - 28)) {
                 UiTheme.drawText(g, line, details.x + 14, baseline);
                 baseline += 21;
             }

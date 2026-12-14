@@ -563,7 +563,7 @@ public class Renderer {
             for (int i = 0; i < items.size() && row < sh - 4; i++) {
                 Item item = items.get(i);
                 String tag = "";
-                if (item == player.getEquippedWeapon() || item == player.getEquippedArmor()) {
+                if (player.isEquipped(item)) {
                     tag = " [EQUIPPED]";
                 }
                 String line = String.format("  %2d. %-16s (%s)%s", i + 1, item.getName(), item.getSummary(), tag);

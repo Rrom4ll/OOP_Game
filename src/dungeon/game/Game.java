@@ -7,6 +7,10 @@ import dungeon.enemy.EnemyTurnEvent;
 import dungeon.enemy.EnemyTurnScheduler;
 import dungeon.enemy.RoleBehavior;
 import dungeon.item.Armor;
+import dungeon.item.Ammunition;
+import dungeon.item.Firearm;
+import dungeon.item.ArcheryWeapon;
+import dungeon.item.RangedWeapon;
 import dungeon.item.Bomb;
 import dungeon.item.Item;
 import dungeon.item.KeyItem;
@@ -47,14 +51,14 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Random;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
 public class Game {
     private static final int MAX_LOG_ENTRIES = 8;
-    private static final AtomicLong SEED_SEQUENCE = new AtomicLong(1L);
 
     private record PendingRewardRequest(RewardSource source, int sourceLevel, RewardOffer prebuiltOffer) {}
 
@@ -81,7 +85,13 @@ public class Game {
     private Random gameplayRng;
     private Random combatRng;
     private String heavyTargetId;
-    private int lastBackstepTurn;
+    private int lastFootworkTurn;
+    private boolean gunAlarm;
+    private ProjectileShot lastProjectileShot;
+
+    public boolean isGunAlarmActive() { return gunAlarm; }
+
+    public ProjectileShot getLastProjectileShot() { return lastProjectileShot; }
 
     private DungeonMap map;
     private int floorNumber = 1;
@@ -90,6 +100,14 @@ public class Game {
     private boolean running;
     private int commandCount;
     private int worldTurn;
+    private Random accessoryRng;
+    private final List<String> gearEvents = new java.util.ArrayList<>(3);
+
+    public List<String> gearEvents() { return List.copyOf(gearEvents); }
+    private void gearEvent(String text) {
+        gearEvents.add(text);
+        addLog(text);
+    }
     private boolean resolvingWorldTurn;
     private boolean pendingDeferredChestEnemyPhase;
     private InventoryDecision inventoryDecision;
@@ -163,7 +181,7 @@ public class Game {
     }
 
     public static Game createClassRun(long seed, boolean replaySeedOnReset, AdventurerClass adventurerClass) {
-        if (!AdventurerClass.PLAYABLE.contains(adventurerClass)) {
+        if (adventurerClass == null || !AdventurerClass.PLAYABLE.contains(adventurerClass)) {
             throw new IllegalArgumentException("Choose a playable class.");
         }
         return new Game(seed, replaySeedOnReset, RewardConfig.DEFAULT, RiskRewardConfig.DEFAULT,
@@ -231,6 +249,13 @@ public class Game {
                 null, scenarioMap, true,
                 startX, startY, startDirection != null ? startDirection : Direction.NORTH,
                 null, null, null);
+    }
+
+    public static Game createClassScenario(String id, String title, long seed, DungeonMap map,
+                                           AdventurerClass hero, Consumer<Game> prepare) {
+        return new Game(seed, true, RewardConfig.DEFAULT, RiskRewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY,
+                EnemyAiConfig.DEFAULT, null, map, false, map.getStartX(), map.getStartY(),
+                map.getStartDirection(), id, title, prepare, hero);
     }
 
     public static Game createPlayableScenario(
@@ -313,8 +338,7 @@ public class Game {
     }
 
     private static long nextDefaultSeed() {
-        long seq = SEED_SEQUENCE.getAndIncrement();
-        return ProceduralDungeonGenerator.mix64(System.nanoTime() ^ (seq * 0x9E3779B97F4A7C15L));
+        return SeedCode.randomSeed();
     }
 
     public boolean isReplaySeedOnReset() {
@@ -341,9 +365,11 @@ public class Game {
         this.floorNumber = 1;
         // Dedicated reward RNG stream isolated from topology/placement/cosmetic animation
         this.gameplayRng = new Random(ProceduralDungeonGenerator.mix64(runSeed ^ 0x4D5E6F778899AA04L));
+        accessoryRng = new Random(ProceduralDungeonGenerator.mix64(runSeed ^ 0x135AC71D4E28L));
         this.combatRng = new Random(ProceduralDungeonGenerator.mix64(runSeed ^ 0x7BA8392C31AA19F4L));
         this.heavyTargetId = null;
-        this.lastBackstepTurn = -1;
+        this.lastFootworkTurn = -1;
+        gunAlarm = false;
         if (this.initialScenarioMap != null) {
             if (!this.consumedInitialScenarioMap) {
                 this.consumedInitialScenarioMap = true;
@@ -441,6 +467,8 @@ public class Game {
         DungeonMap next = ((RunFloorFactory) mapFactory).createFloor(seed, floorNumber + 1, rewardConfig, player.getLevel());
         floorNumber++;
         map = next;
+        player.effects.newFloor();
+        gunAlarm = false;
         inventoryDecision=null;
         heavyTargetId = null;
         player.setFloorNumber(floorNumber);
@@ -665,11 +693,21 @@ public class Game {
      * If the player survives and level-up rewards were queued, REWARD mode activates AFTER the enemy phase.
      */
     private void commitPaidWorldTurn(Enemy provokedEnemy) {
+        commitPaidWorldTurn(provokedEnemy, Armor.Trait.STANDARD);
+    }
+
+    private void commitPaidWorldTurn(Enemy provokedEnemy, Armor.Trait armorTrigger) {
         if (!player.isAlive() || mode == GameMode.GAME_OVER || mode == GameMode.VICTORY) {
             return;
         }
         worldTurn++;
-        executeEnemyPhase(provokedEnemy);
+        player.prepareArmorGuard(armorTrigger);
+        try {
+            executeEnemyPhase(provokedEnemy);
+        } finally {
+            int absorbed = player.finishArmorGuard();
+            if (absorbed > 0) addLog(player.getEquippedArmor().getName() + " blocked " + absorbed + " damage.");
+        }
         finalizePostTurnMode();
     }
 
@@ -678,12 +716,17 @@ public class Game {
             lastTurnEvents = Collections.emptyList();
             return;
         }
+        player.effects.startPhase(worldTurn);
         tickDamageOverTime(false);
         if (map.getWardenArena() != null && !map.isStairsSealed()) {
             map.getWardenArena().onBossDefeated();
         }
-        if (player.isAlive()) applySporeCloud();
-        List<EnemyTurnEvent> events = enemyScheduler.runEnemyPhase(map, player, worldTurn, provokedEnemy);
+        if (player.isAlive()) {
+            applySporeCloud();
+            applyAmmunitionStatuses();
+            player.effects.spread(map, worldTurn, this::finishSkillKill, this::gearEvent);
+        }
+        List<EnemyTurnEvent> events = enemyScheduler.runEnemyPhase(map, player, worldTurn, provokedEnemy, gunAlarm);
         if (!pendingEnemyReactions.isEmpty()) {
             pendingEnemyReactions.addAll(events);
             events = List.copyOf(pendingEnemyReactions);
@@ -691,6 +734,7 @@ public class Game {
         }
         lastTurnEvents = events;
         for (EnemyTurnEvent ev : events) {
+            player.effects.observe(ev, this::gearEvent);
             switch (ev.kind()) {
                 case ALERTED:
                     addLog(ev.enemyName() + " spots you!");
@@ -718,6 +762,7 @@ public class Game {
                 case WARDEN_CRASH, WARDEN_BRAKE, WARDEN_PILLAR:
                     if (ev.kind() == EnemyTurnEvent.Kind.WARDEN_PILLAR) addLog("The pillar shatters.");
                     if (ev.hitPlayer()) addLog("The Gate Warden hits you for " + ev.damageToPlayer() + " damage.");
+                    else recordArcaneImpact(true);
                     break;
                 case DRAGON_WARN:
                     addLog("The Dragon takes a breath. Move off the marked tile!");
@@ -728,7 +773,10 @@ public class Game {
                     break;
                 case DRAGON_BREATH:
                     if (ev.hitPlayer()) addLog("Dragon fire hits you for " + ev.damageToPlayer() + " damage and inflicts Burn.");
-                    else addLog("You dodge the Dragon's fire. Counter while it recovers!");
+                    else {
+                        addLog("You dodge the Dragon's fire. Counter while it recovers!");
+                        recordArcaneImpact(true);
+                    }
                     addLog("Lava covers the impact tile and its open neighbors.");
                     break;
                 case TREANT_WARN:
@@ -736,6 +784,7 @@ public class Game {
                     break;
                 case TREANT_SWEEP, TREANT_SLAM:
                     if (ev.hitPlayer()) addLog("The roots hit you for " + ev.damageToPlayer() + " damage.");
+                    else recordArcaneImpact(true);
                     if (ev.kind() == EnemyTurnEvent.Kind.TREANT_SLAM && map.getTreantArena().isBarkOpen()) {
                         addLog("The roots catch on a trunk. The Treant's bark opens!");
                     }
@@ -769,6 +818,7 @@ public class Game {
     }
 
     private void clearActionEvents() {
+        lastProjectileShot = null;
         lastTurnEvents = Collections.emptyList();
         pendingEnemyReactions.clear();
         lastLavaDamage = 0;
@@ -776,6 +826,7 @@ public class Game {
     }
 
     public boolean handleCommand(String rawInput) {
+        gearEvents.clear();
         clearActionEvents();
         if (rawInput == null) {
             running = false;
@@ -1060,7 +1111,7 @@ public class Game {
             try {
                 int index=Integer.parseInt(cmd.substring(5))-1;
                 Item item=player.getInventory().get(index);
-                if(item instanceof KeyItem || item==player.getEquippedWeapon() || item==player.getEquippedArmor()) {
+                if(item instanceof KeyItem || player.isEquipped(item)) {
                     addLog("Unequip first. Keys cannot be discarded.");return;
                 }
                 inventoryDecision = new InventoryDecision(InventoryDecision.Kind.DISCARD, item, -1, -1, false);
@@ -1095,7 +1146,8 @@ public class Game {
         String result = chosen.useFromInventory(player);
         addLog(result);
 
-        boolean actionSucceeded = (player.getEquippedWeapon() != beforeWeapon)
+        boolean actionSucceeded = chosen instanceof dungeon.item.Accessory
+                || (player.getEquippedWeapon() != beforeWeapon)
                 || (player.getEquippedArmor() != beforeArmor)
                 || (player.getHp() > beforeHp)
                 || (player.getMana() > beforeMana)
@@ -1108,12 +1160,29 @@ public class Game {
     private void takeCurrentFloorItem() {
         Item item=map.getFloorItemAt(player.getX(),player.getY());
         if(item==null) { addLog("No item here.");return; }
+        if (item instanceof Ammunition) {
+            if (pickupAmmunition(player.getX(), player.getY())) commitPaidWorldTurn(null);
+            return;
+        }
         if(!player.canAddItem(item)) {
             inventoryDecision=InventoryDecision.floor(item,player.getX(),player.getY(),false);
             addLog("Inventory full. Replace a spare or leave this item.");return;
         }
         player.addItem(item);map.takeFloorItemAt(player.getX(),player.getY());
         addLog("Picked up "+item.getLootLabel()+".");commitPaidWorldTurn(null);
+    }
+
+    private boolean pickupAmmunition(int x, int y) {
+        Ammunition picked = map.takeAmmunitionAt(x, y, player.freeAmmunitionSlots());
+        if (picked == null) {
+            addLog("Ammunition pouch full.");
+            return false;
+        }
+        player.addItem(picked);
+        String remaining = map.getFloorItemAt(x, y) instanceof Ammunition rest
+                ? " " + rest.quantity() + " left here." : "";
+        addLog("Picked up " + picked.quantityLabel() + "." + remaining);
+        return true;
     }
 
     private void handleInventoryDecision(String cmd) {
@@ -1267,7 +1336,7 @@ public class Game {
                 if (result == null) {
                     addLog("Choose two of the same item and rarity below Legendary.");
                 } else {
-                    boolean equipped = result == player.getEquippedWeapon() || result == player.getEquippedArmor();
+                    boolean equipped = player.isEquipped(result);
                     addLog("Fused into " + result.getLootLabel() + (equipped ? " and equipped it." : "."));
                 }
                 return;
@@ -1282,6 +1351,7 @@ public class Game {
         if (enemy == map.getDragon()) map.getDragonArena().onBossDefeated();
         if (map.getTreantArena() != null && enemy == map.getBoss()) map.getTreantArena().onBossDefeated();
         if (!enemy.isRewardGranted()) {
+            player.effects.defeated(enemy, worldTurn);
             int gold = map.getBoss() == enemy ? 15 : enemy.isElite() ? 10 : 4;
             player.addGold(gold);
             addLog("+" + gold + " Gold.");
@@ -1290,15 +1360,28 @@ public class Game {
     }
 
     private int damageEnemy(Enemy enemy, int damage) {
-        return damageEnemy(enemy, damage, worldTurn + 1);
+        return directHit(enemy, damage, 0, null, 0, false);
+    }
+
+    private int directHit(Enemy enemy, int damage, int bypass, String spell, int cost, boolean melee) {
+        int turn = worldTurn + 1;
+        boolean primary = player.effects.firstHit(turn);
+        int bonus = player.effects.direct(enemy, turn, spell, cost, melee, this::gearEvent);
+        int dealt = damageEnemy(enemy, damage + bonus, turn, bypass);
+        if (primary && dealt > 0) player.effects.afterHit(enemy, map, turn, accessoryRng, this::gearEvent);
+        return dealt;
     }
 
     private int damageEnemy(Enemy enemy, int damage, int reactionTurn) {
+        return damageEnemy(enemy, damage, reactionTurn, 0);
+    }
+
+    private int damageEnemy(Enemy enemy, int damage, int reactionTurn, int protectionBypass) {
         int protection = enemy.getBarkProtection();
         if (damage > 0 && map.getTreantArena() != null && enemy == map.getBoss()) {
             protection = map.getTreantArena().takeBarkProtectionForHit();
         }
-        int protectedDamage = damage > 0 ? Math.max(1, damage - protection) : damage;
+        int protectedDamage = damage > 0 ? Math.max(1, damage - Math.max(0, protection - protectionBypass)) : damage;
         int dealt = enemy.takeDamage(protectedDamage);
         if (protectedDamage < damage) addLog(enemy.getName() + "'s bark absorbs " + (damage - protectedDamage) + " damage.");
         if (dealt > 0 && enemy.isAlive() && enemy == map.getDragon()) {
@@ -1335,6 +1418,25 @@ public class Game {
             }
         }
         switch (cmd) {
+            case "B", "N":
+                Ammunition.Family family = player.getEquippedWeapon() instanceof RangedWeapon ranged
+                        ? ranged.ammoFamily() : Ammunition.Family.ROUND;
+                cycleAmmo(cmd.equals("B") ? family : Ammunition.Family.DART);
+                break;
+            case "R", "CLOSE_RELOAD":
+                if ("R".equals(cmd) && player.getEquippedWeapon() instanceof ArcheryWeapon bow && bow.requiresReload()) {
+                    reloadCrossbow(bow);
+                } else {
+                    reloadFirearm(cmd.equals("CLOSE_RELOAD"));
+                }
+                break;
+            case "V":
+                if (player.getEquippedWeapon() instanceof ArcheryWeapon bow) fireArcheryWeapon(bow);
+                else fireGun();
+                break;
+            case "H":
+                throwDart();
+                break;
             case "F":
                 openFusionTable();
                 break;
@@ -1345,10 +1447,22 @@ public class Game {
                 takeCurrentFloorItem();
                 break;
             case "W":
-                resolveForward();
+                if (getRangedTarget() != null) {
+                    if (player.getEquippedWeapon() instanceof ArcheryWeapon bow) fireArcheryWeapon(bow);
+                    else fireGun();
+                } else {
+                    resolveForward();
+                }
                 break;
             case "S":
-                resolveBackstep();
+                moveWithFootwork(player.getDirection().turnLeft().turnLeft(), 0);
+                break;
+            case "C":
+                if (hasOpenFirearm()) reloadFirearm(true);
+                else resolveClassTechnique(cmd);
+                break;
+            case "G", "Z":
+                resolveClassTechnique(cmd);
                 break;
             case "OPEN":
                 resolveOpenChestAhead();
@@ -1527,6 +1641,14 @@ public class Game {
                 map.setSporeCloud(new DungeonMap.SporeCloud(sporeTarget.x(), sporeTarget.y(), power, worldTurn + 3));
                 addLog("Spore Cloud spreads across the marked tiles for 3 turns.");
             }
+            boolean spellHit = false;
+            boolean spellKill = false;
+            if (targets.size() > 1) {
+                int frontX = player.getX() + player.getDirection().getDx();
+                int frontY = player.getY() + player.getDirection().getDy();
+                targets.sort(java.util.Comparator.comparingInt((Enemy e) ->
+                        Math.abs(frontX-e.getX()) + Math.abs(frontY-e.getY())).thenComparing(Enemy::getId));
+            }
             for (Enemy enemy : targets) {
                 enemy.engage();
                 if (skill.getEffect() == TacticalSkill.Effect.FROST_BIND) {
@@ -1536,13 +1658,16 @@ public class Game {
                     if (skill.getEffect() == TacticalSkill.Effect.PINNING_SHOT) {
                         enemy.rootUntil(worldTurn + 2);
                     }
-                    int dealt = damageEnemy(enemy, power);
+                    int dealt = directHit(enemy, power, 0, skill.getId(), cost, false);
+                    spellHit |= dealt > 0;
+                    spellKill |= !enemy.isAlive();
                     if (skill.getEffect() == TacticalSkill.Effect.LIFE_DRAIN) player.heal(dealt / 2);
                     addLog(skill.getName() + " hits " + enemy.getName() + " for " + dealt + ".");
                     if (!enemy.isAlive()) finishSkillKill(enemy);
                     else if (skill.getEffect() == TacticalSkill.Effect.GRAPPLING_VINE) pullEnemy(enemy);
                 }
             }
+            if (spellHit) recordArcaneImpact(spellKill);
             commitPaidWorldTurn(targets.isEmpty() ? null : targets.get(0));
         } finally { resolvingWorldTurn = false; }
         finalizePostTurnMode();
@@ -1563,13 +1688,18 @@ public class Game {
     private void applySporeCloud() {
         DungeonMap.SporeCloud cloud = map.getSporeCloud();
         if (cloud == null) return;
+        boolean spellHit = false;
+        boolean spellKill = false;
         for (Enemy enemy : map.getEnemies()) {
             if (!enemy.isAlive() || !map.isSporeCloud(enemy.getX(), enemy.getY())) continue;
             enemy.engage();
             int dealt = damageEnemy(enemy, cloud.damage(), worldTurn);
+            spellHit |= dealt > 0;
+            spellKill |= !enemy.isAlive();
             addLog("Spores hit " + enemy.getName() + " for " + dealt + ".");
             if (!enemy.isAlive()) finishSkillKill(enemy);
         }
+        if (spellHit) recordArcaneImpact(spellKill);
         if (worldTurn >= cloud.lastTurn()) map.setSporeCloud(null);
     }
 
@@ -1580,17 +1710,292 @@ public class Game {
         addLog("Defeated " + enemy.getName() + " (+" + reward.exp() + " EXP).");
     }
 
-    private void resolveBackstep() {
-        int x = player.getX() - player.getDirection().getDx();
-        int y = player.getY() - player.getDirection().getDy();
-        if (map.isSolidForRay(x, y) || map.getChestAt(x, y) != null || map.isStationAt(x, y)
-                || map.getLivingEnemyAt(x, y) != null || map.isStairs(x, y)) {
-            addLog("The way behind you is blocked.");
+    private void recordArcaneImpact(boolean fullCharge) {
+        if (player.recordArcaneImpact(fullCharge)) addLog("Focus earned. Press G to Attune for Mana.");
+    }
+
+    private boolean canStepWithoutTurning(Direction direction) {
+        int x = player.getX() + direction.getDx();
+        int y = player.getY() + direction.getDy();
+        return !map.isSolidForRay(x, y) && map.getChestAt(x, y) == null && !map.isStationAt(x, y)
+                && map.getLivingEnemyAt(x, y) == null && !map.isStairs(x, y);
+    }
+
+    private void moveWithFootwork(Direction direction, int manaCost) {
+        if (!canStepWithoutTurning(direction)) {
+            addLog(manaCost == 0 ? "The way behind you is blocked." : "There is no room to sidestep.");
+            return;
+        }
+        if (!player.spendMana(manaCost)) {
+            addLog("Sidestep requires 2 Mana.");
             return;
         }
         heavyTargetId = null;
-        lastBackstepTurn = worldTurn + 1;
-        movePlayerTo(x, y);
+        lastFootworkTurn = worldTurn + 1;
+        movePlayerTo(player.getX() + direction.getDx(), player.getY() + direction.getDy(),
+                manaCost == 0 ? Armor.Trait.BACKSTEP_GUARD : Armor.Trait.STANDARD);
+    }
+
+    public boolean canUseClassTechnique(String command) {
+        if (mode != GameMode.EXPLORE || !player.isAlive()) return false;
+        return switch (adventurerClass) {
+            case VANGUARD -> "G".equals(command) && player.hasBraceCounter() && enemyAheadForBash() != null;
+            case ARCANIST -> "G".equals(command) && player.hasArcaneFocus() && player.getMana() < player.getMaxMana();
+            case DUELIST -> player.getMana() >= 2 && ("Z".equals(command) && canStepWithoutTurning(player.getDirection().turnLeft())
+                    || "C".equals(command) && !hasOpenFirearm() && canStepWithoutTurning(player.getDirection().turnRight()));
+            case WANDERER -> false;
+        };
+    }
+
+    private void resolveClassTechnique(String command) {
+        if (adventurerClass == AdventurerClass.DUELIST && (command.equals("Z") || command.equals("C"))) {
+            Direction facing = player.getDirection();
+            moveWithFootwork(command.equals("Z") ? facing.turnLeft() : facing.turnRight(), 2);
+            return;
+        }
+        if (!command.equals("G")) return;
+        if (adventurerClass == AdventurerClass.VANGUARD) {
+            Enemy target = enemyAheadForBash();
+            if (target == null || !player.hasBraceCounter()) {
+                addLog("Shield Bash needs a Brace block and an adjacent target ahead.");
+                return;
+            }
+            shieldBash(target);
+        } else if (adventurerClass == AdventurerClass.ARCANIST) {
+            int restored = player.consumeArcaneFocus();
+            if (restored == 0) {
+                addLog("Attune needs unused Focus and missing Mana.");
+                return;
+            }
+            addLog("Attuned: restored " + restored + " Mana.");
+            commitPaidWorldTurn(null);
+        }
+    }
+
+    private Enemy enemyAheadForBash() {
+        Direction facing = player.getDirection();
+        return map.getLivingEnemyAt(player.getX() + facing.getDx(), player.getY() + facing.getDy());
+    }
+
+    private void shieldBash(Enemy enemy) {
+        heavyTargetId = null;
+        resolvingWorldTurn = true;
+        try {
+            enemy.engage();
+            enemy.rootUntil(worldTurn + 2);
+            int dealt = directHit(enemy, 1 + player.consumeBraceCounterBonus(), 0, null, 0, true);
+            addLog("Shield Bash hits " + enemy.getName() + " for " + dealt + " and roots movement.");
+            if (!enemy.isAlive()) finishSkillKill(enemy);
+            commitPaidWorldTurn(enemy.isAlive() ? enemy : null);
+        } finally {
+            resolvingWorldTurn = false;
+        }
+        finalizePostTurnMode();
+    }
+
+    private void cycleAmmo(Ammunition.Family family) {
+        Ammunition.Effect selected = player.cycleAmmunition(family);
+        addLog("Selected " + selected.label() + " " + family.label()
+                + " (" + player.ammoCount(family, selected) + " spare).");
+    }
+
+    public boolean hasOpenFirearm() {
+        return player.getEquippedWeapon() instanceof Firearm gun && gun.isOpen();
+    }
+
+    private void reloadFirearm(boolean close) {
+        if (!(player.getEquippedWeapon() instanceof Firearm gun)) return;
+        String chamber = gun.model().chamberLabel();
+        boolean readyToClose = gun.isOpen()
+                && (gun.loadedCount() == gun.model().capacity() || !player.hasAmmunition(Ammunition.Family.ROUND));
+        if (close || readyToClose) {
+            if (!gun.isOpen()) return;
+            gun.closeChamber();
+            addLog(chamber + " closed. " + gun.loadedCount() + "/" + gun.model().capacity() + " loaded.");
+        } else if (!gun.isOpen()) {
+            gun.openChamber();
+            addLog(chamber + " open. R loads, C closes.");
+        } else {
+            loadFirearmRound(gun);
+            return;
+        }
+        heavyTargetId = null;
+        commitPaidWorldTurn(null, Armor.Trait.SET_GUARD);
+    }
+
+    private void loadFirearmRound(Firearm gun) {
+        int capacity = gun.model().capacity();
+        var family = Ammunition.Family.ROUND;
+        if (player.ammoCount(family, player.selectedAmmunition(family)) == 0) player.cycleAmmunition(family);
+        Ammunition round = player.takeSelectedAmmunition(family);
+        if (round == null) {
+            addLog("No rounds left.");
+            return;
+        }
+        gun.load(round.effect());
+        heavyTargetId = null;
+        addLog("Loaded " + round.getName() + " (" + gun.loadedCount() + "/" + capacity + ").");
+        commitPaidWorldTurn(null, Armor.Trait.SET_GUARD);
+    }
+
+    private void reloadCrossbow(ArcheryWeapon crossbow) {
+        if (crossbow.loadedCount() > 0) {
+            addLog("Crossbow is loaded.");
+            return;
+        }
+        Ammunition bolt = player.takeSelectedAmmunition(Ammunition.Family.BOLT);
+        if (bolt == null) {
+            addLog("No selected bolts left. Press B to cycle bolt types.");
+            return;
+        }
+        crossbow.loadBolt(bolt.effect());
+        heavyTargetId = null;
+        addLog("Loaded " + bolt.getName() + ".");
+        commitPaidWorldTurn(null, Armor.Trait.SET_GUARD);
+    }
+
+    private void fireArcheryWeapon(ArcheryWeapon bow) {
+        Ammunition.Effect effect;
+        if (bow.requiresReload()) {
+            effect = bow.releaseBolt();
+            if (effect == null) {
+                addLog("Crossbow empty. Press R to reload.");
+                return;
+            }
+        } else {
+            Ammunition arrow = player.takeSelectedAmmunition(Ammunition.Family.ARROW);
+            if (arrow == null) {
+                addLog("No selected arrows left. Press B to cycle arrow types.");
+                return;
+            }
+            effect = arrow.effect();
+        }
+        resolveProjectile(bow.ammoFamily(), effect, bow.shotDamage(), bow.shotRange(), null);
+    }
+
+    private void fireGun() {
+        if (!(player.getEquippedWeapon() instanceof Firearm gun)) return;
+        if (gun.isOpen()) {
+            addLog(gun.model().chamberLabel() + " open. Press C to close.");
+            return;
+        }
+        Ammunition.Effect effect = gun.fire();
+        if (effect == null) {
+            addLog(gun.getName() + " empty. Press R to reload.");
+            return;
+        }
+        if (!gunAlarm) addLog("The shot alerts the whole floor. Enemies are hunting you.");
+        gunAlarm = true;
+        resolveProjectile(Ammunition.Family.ROUND, effect, gun.shotDamage(), gun.shotRange(), gun.model());
+    }
+
+    private void throwDart() {
+        Ammunition dart = player.takeSelectedAmmunition(Ammunition.Family.DART);
+        if (dart == null) {
+            addLog("No selected darts left. Press N to cycle dart types.");
+            return;
+        }
+        resolveProjectile(Ammunition.Family.DART, dart.effect(), 4, 4, null);
+    }
+
+    public Enemy getRangedTarget() {
+        if (!(player.getEquippedWeapon() instanceof RangedWeapon ranged)) return null;
+        int x = player.getX(), y = player.getY();
+        Direction facing = player.getDirection();
+        var effect = ranged.loadedCount() == 0 ? player.selectedAmmunition(ranged.ammoFamily()) : ranged.loadedRounds().getFirst();
+        var hits = new LinkedHashMap<Enemy, Integer>();
+        traceProjectileLane(x, y, facing, ranged.shotRange(), 0, false, hits);
+        if (hits.isEmpty() && effect == Ammunition.Effect.SCATTER
+                && !blocksProjectile(x + facing.getDx(), y + facing.getDy())) {
+            traceScatterLanes(x, y, facing, ranged.shotRange(), 0, hits, new ArrayList<>());
+        }
+        return hits.isEmpty() ? null : hits.firstEntry().getKey();
+    }
+
+    private void resolveProjectile(Ammunition.Family family, Ammunition.Effect effect, int power, int range,
+                                   Firearm.Model firearm) {
+        int x = player.getX(), y = player.getY();
+        Direction facing = player.getDirection();
+        List<ProjectileShot.Lane> lanes = new ArrayList<>();
+        Map<Enemy, Integer> hits = new LinkedHashMap<>();
+        int centerPower = switch (effect) {
+            case SCATTER -> Math.max(1, power * 2 / 3);
+            case FIRE, POISON -> Math.max(1, power - 2);
+            default -> power;
+        };
+        lanes.add(traceProjectileLane(x, y, facing, range, centerPower, effect == Ammunition.Effect.PIERCING, hits));
+        if (effect == Ammunition.Effect.SCATTER && !blocksProjectile(x + facing.getDx(), y + facing.getDy())) {
+            traceScatterLanes(x, y, facing, range, Math.max(1, power / 3), hits, lanes);
+        }
+
+        heavyTargetId = null;
+        resolvingWorldTurn = true;
+        try {
+            List<ProjectileShot.Impact> impacts = new ArrayList<>();
+            addLog((family == Ammunition.Family.DART ? "Threw " : "Fired ") + effect.label() + " " + family.label() + ".");
+            for (var hit : hits.entrySet()) {
+                Enemy enemy = hit.getKey();
+                int tx = enemy.getX(), ty = enemy.getY();
+                enemy.engage();
+                int protectionBypass = effect == Ammunition.Effect.PIERCING ? 2 : 0;
+                int dealt = directHit(enemy, hit.getValue(), protectionBypass, null, 0, false);
+                if (dealt > 0 && enemy.isAlive()) {
+                    if (effect == Ammunition.Effect.FIRE) enemy.applyAmmoBurn(worldTurn + 1);
+                    if (effect == Ammunition.Effect.POISON) enemy.applyAmmoPoison(worldTurn + 1);
+                }
+                impacts.add(new ProjectileShot.Impact(enemy.getName(), tx, ty, dealt, !enemy.isAlive()));
+                addLog(enemy.getName() + " takes " + dealt + " damage.");
+                if (!enemy.isAlive()) finishSkillKill(enemy);
+            }
+            lastProjectileShot = new ProjectileShot(family, effect, firearm, x, y, lanes, impacts);
+            commitPaidWorldTurn(hits.isEmpty() ? null : hits.keySet().iterator().next());
+        } finally {
+            resolvingWorldTurn = false;
+        }
+        finalizePostTurnMode();
+    }
+
+    private void traceScatterLanes(int x, int y, Direction facing, int range, int power,
+                                   Map<Enemy, Integer> hits, List<ProjectileShot.Lane> lanes) {
+        for (Direction side : List.of(facing.turnLeft(), facing.turnRight())) {
+            int sx = x + side.getDx(), sy = y + side.getDy();
+            if (!blocksProjectile(sx, sy)) {
+                lanes.add(traceProjectileLane(sx, sy, facing, range - 1, power, false, hits));
+            }
+        }
+    }
+
+    private ProjectileShot.Lane traceProjectileLane(int x, int y, Direction facing, int range, int power,
+                                                     boolean piercing, Map<Enemy, Integer> hits) {
+        int remainingTargets = piercing ? 2 : 1;
+        for (int step = 0; step < range; step++) {
+            int tx = x + facing.getDx(), ty = y + facing.getDy();
+            if (blocksProjectile(tx, ty)) break;
+            x = tx;
+            y = ty;
+            Enemy enemy = map.getLivingEnemyAt(x, y);
+            if (enemy != null) {
+                hits.putIfAbsent(enemy, power);
+                if (--remainingTargets == 0) break;
+                power = Math.max(1, power * 2 / 3);
+            }
+        }
+        return new ProjectileShot.Lane(x, y);
+    }
+
+    private boolean blocksProjectile(int x, int y) {
+        return map.isSolidForRay(x, y) || map.getChestAt(x, y) != null || map.isStationAt(x, y);
+    }
+
+    private void applyAmmunitionStatuses() {
+        for (Enemy enemy : map.getEnemies()) {
+            if (!enemy.isAlive()) continue;
+            int tick = enemy.ammoStatusDamage(worldTurn);
+            if (tick == 0) continue;
+            int dealt = enemy.takeDamage(tick);
+            addLog(enemy.getName() + " suffers " + dealt + " damage from Burn or Poison.");
+            if (!enemy.isAlive()) finishSkillKill(enemy);
+        }
     }
 
     private void resolveForward() {
@@ -1652,10 +2057,11 @@ public class Game {
             return;
         }
 
-        movePlayerTo(nx, ny);
+        movePlayerTo(nx, ny, Armor.Trait.STANDARD);
     }
 
-    private void movePlayerTo(int nx, int ny) {
+    private void movePlayerTo(int nx, int ny, Armor.Trait armorTrigger) {
+        player.effects.moving(map, worldTurn + 1);
         player.setPosition(nx, ny);
         map.updateDiscovery(player.getX(), player.getY(), player.getDirection());
         if (map.isLava(nx, ny)) {
@@ -1670,7 +2076,9 @@ public class Game {
 
         // Automatically pick up floor item (never collect twice, never auto-equip).
         Item picked=map.getFloorItemAt(nx,ny);
-        if(picked!=null && !player.canAddItem(picked)) {
+        if (picked instanceof Ammunition) {
+            pickupAmmunition(nx, ny);
+        } else if(picked!=null && !player.canAddItem(picked)) {
             inventoryDecision=InventoryDecision.floor(picked,nx,ny,true);
             addLog("Inventory full. Replace a spare or leave this item.");
         } else if (picked != null) {
@@ -1700,7 +2108,7 @@ public class Game {
             addLog("Moved to (" + nx + ", " + ny + ") facing " + player.getDirection().getLabel() + ".");
         }
         checkFacingStairsHint();
-        commitPaidWorldTurn(null);
+        commitPaidWorldTurn(null, armorTrigger);
     }
 
     private void resolveOpenChestAhead() {
@@ -1833,9 +2241,7 @@ public class Game {
             activeRewardChest=chest;activeRewardOffer=chest.getRolledOffer();mode=GameMode.REWARD;
             pendingDeferredChestEnemyPhase=false;addLog("Returned to the same chest rewards.");return;
         }
-        long chestOfferSeed = seed ^ (((long) chest.getId().hashCode()) * 0x9E3779B97F4A7C15L)
-                ^ (floorNumber * 0x43E79B12A86D5F01L);
-        RewardOffer offer = chest.open(player, rewardGenerator, new Random(chestOfferSeed), riskConfig);
+        RewardOffer offer = chest.open(player, rewardGenerator, chest.offerRng(seed, floorNumber), riskConfig);
         if (offer == null) {
             addLog("The chest holds no usable rewards right now.");
             mode = GameMode.EXPLORE;
@@ -1872,7 +2278,7 @@ public class Game {
         if (weapon != null && weapon.getTrait() == WeaponTrait.HEAVY && !enemy.getId().equals(heavyTargetId)) {
             heavyTargetId = enemy.getId();
             addLog("Raise Heavy Axe. Repeat W to strike " + enemy.getName() + ".");
-            commitPaidWorldTurn(null);
+            commitPaidWorldTurn(null, Armor.Trait.SET_GUARD);
             return;
         }
         heavyTargetId = null;
@@ -1883,7 +2289,7 @@ public class Game {
             }
             int skillBonus = player.consumePendingAttackBonus();
             int playerAtk = player.getAttack() + skillBonus;
-            boolean stepCounter = adventurerClass == AdventurerClass.DUELIST && lastBackstepTurn == worldTurn;
+            boolean stepCounter = adventurerClass == AdventurerClass.DUELIST && lastFootworkTurn == worldTurn;
             WeaponTrait trait = weapon == null ? WeaponTrait.STANDARD : weapon.getTrait();
             int criticalChance = 25 + (stepCounter ? 10 * player.getMasteryRank(Mastery.KNIFEPLAY) : 0);
             if (trait == WeaponTrait.DAGGER && combatRng.nextInt(100) < criticalChance) {
@@ -1896,7 +2302,7 @@ public class Game {
                 if (trait == WeaponTrait.SPEAR) counterBonus += 2 * player.getMasteryRank(Mastery.SPEARWORK);
             }
             if (counterBonus > 0) addLog("Counterstrike: +" + counterBonus + " damage.");
-            int actualDealt = damageEnemy(enemy, playerAtk + counterBonus);
+            int actualDealt = directHit(enemy, playerAtk + counterBonus, 0, null, 0, true);
             // Recovery is tied to a real basic attack, never to UI/time/blocked commands.
             if (skillBonus == 0) {
                 player.restoreMana(player.getBasicAttackManaRecovery());

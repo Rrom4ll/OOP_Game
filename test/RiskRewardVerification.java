@@ -152,7 +152,7 @@ public final class RiskRewardVerification {
         assertEquals(3, customElite.getWpReward(), "Custom Elite WP 3.0x = 3");
 
         // Catalog purity: NO Relics, NO invented items, NO invented skills, ONLY 3 chest categories
-        assertEquals(8, EquipmentCatalog.getAll().size(), "EquipmentCatalog retains ONLY Iron Sword & Leather Armor");
+        assertEquals(14, EquipmentCatalog.getAll().size(), "EquipmentCatalog includes firearms and archery weapons");
         assertEquals("Iron Sword", EquipmentCatalog.IRON_SWORD.getName(), "Iron Sword preserved");
         assertEquals("Leather Armor", EquipmentCatalog.LEATHER_ARMOR.getName(), "Leather Armor preserved");
         assertEquals(10, SkillCatalog.getAll().size(), "SkillCatalog retains ten production skills");

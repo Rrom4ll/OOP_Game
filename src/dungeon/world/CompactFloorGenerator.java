@@ -14,7 +14,7 @@ import dungeon.reward.RiskRewardConfig;
 
 import java.util.*;
 
-/** Two compact wards for F1-2. Reserved routes keep every random layout solvable. */
+/** Original F1-2 geometry for eight-character replays and the bounded fallback. */
 final class CompactFloorGenerator implements DungeonMapFactory {
     private final RiskRewardConfig risk;
     CompactFloorGenerator(RiskRewardConfig risk) { this.risk = risk; }

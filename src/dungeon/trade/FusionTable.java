@@ -42,6 +42,7 @@ public record FusionTable(int x, int y) {
 
     private static boolean canUse(Item item) {
         if (item == null || item.getRarity().isLegendary()) return false;
+        if (item instanceof dungeon.item.Accessory) return true;
         if (item instanceof Weapon || item instanceof Armor) return EquipmentCatalog.findById(item.getArtId()) != null;
         return item instanceof Potion || item instanceof ManaPotion || item instanceof Bomb || item instanceof Antidote;
     }
@@ -55,6 +56,7 @@ public record FusionTable(int x, int y) {
         if (!canUse(first) || !canUse(second) || !matches(first, second)
                 || !player.getInventory().contains(first) || !player.getInventory().contains(second)) return null;
         RewardRarity next = RewardRarity.values()[first.getRarity().ordinal() + 1];
+        if (first instanceof dungeon.item.Accessory a) return new dungeon.item.Accessory(a.kind(), next);
         if (first instanceof Weapon || first instanceof Armor) {
             ItemDefinition definition = EquipmentCatalog.findById(first.getArtId());
             return definition.createItem(next, Math.max(itemLevel(first), itemLevel(second)));

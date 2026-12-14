@@ -8,6 +8,7 @@ import dungeon.game.Game;
 import dungeon.game.GameMode;
 import dungeon.game.InventoryPolicy;
 import dungeon.game.Player;
+import dungeon.item.Ammunition;
 import dungeon.item.EquipmentCatalog;
 import dungeon.item.Item;
 import dungeon.item.KeyItem;
@@ -40,6 +41,7 @@ public final class MerchantVerification {
         placementAndStock();
         narrowPassage();
         tradeAndReopen();
+        ammunitionBundle();
         economy();
         swing(Path.of(args[0]));
         System.out.println("MerchantVerification: " + checks + " checks passed.");
@@ -68,8 +70,13 @@ public final class MerchantVerification {
             check(x == replay.getX() && y == replay.getY() && stock(stall).equals(stock(replay)),
                     "Seed and level replay placement and stock");
             var categories = stall.getOffers().stream().map(o -> InventoryPolicy.category(o.item())).distinct().toList();
-            check(stall.getOffers().size() == 7 && categories.size() == 3 && !categories.contains(InventoryPolicy.Category.KEY),
-                    "The shop opens with weapons, armor and consumables");
+            check(stall.getOffers().size() == 9 && categories.size() == 5 && categories.contains(InventoryPolicy.Category.ACCESSORY) && !categories.contains(InventoryPolicy.Category.KEY),
+                    "The shop opens with weapons, armor, consumables and ammunition");
+            Merchant.Offer bundle = stall.getOffers().getLast();
+            check(bundle.item() instanceof Ammunition ammo && (ammo.family() == Ammunition.Family.ARROW
+                    || ammo.family() == Ammunition.Family.BOLT) && bundle.quantity() >= 2 && bundle.quantity() <= 3
+                    && bundle.price() == bundle.quantity() * Merchant.buyPrice(bundle.item()),
+                    "The shop has one fixed two- or three-piece arrow or bolt bundle");
         }
         check(found > 30 && found < 75, "Merchant appears on roughly thirty percent of ordinary floors");
         check(floors.createFloor(18, 5, RewardConfig.DEFAULT).getMerchant() == null, "No stall in a boss room");
@@ -86,6 +93,37 @@ public final class MerchantVerification {
                 "Consumable rarity also affects price");
     }
 
+    private static void ammunitionBundle() {
+        Game game = trial();
+        Merchant shop = game.getMap().getMerchant();
+        Player player = game.getPlayer();
+        int index = shop.getOffers().size() - 1;
+        var bundle = shop.getOffers().get(index);
+        var type = (Ammunition) bundle.item();
+        int bank = player.getGold();
+        var bolt = new Ammunition(Ammunition.Family.BOLT, Ammunition.Effect.STANDARD);
+        for (int i = 0; i < 17; i++) {
+            player.addItem(i == 0 ? bolt : new Ammunition(Ammunition.Family.BOLT, Ammunition.Effect.STANDARD));
+        }
+        var crossbow = (dungeon.item.ArcheryWeapon) EquipmentCatalog.CROSSBOW.createItem(RewardRarity.NORMAL);
+        crossbow.loadBolt(Ammunition.Effect.STANDARD);
+        player.addItem(crossbow);
+        game.handleCommand("T");
+        game.handleCommand("BUY " + (index + 1));
+        check(!shop.isSold(index) && player.getGold() == bank && player.ammoCount(type.family(), type.effect()) == 0,
+                "An insufficient pouch rejects the whole bundle and counts loaded bolts");
+        player.removeItem(bolt);
+        game.handleCommand("BUY " + (index + 1));
+        check(shop.isSold(index) && player.getGold() == bank - bundle.price()
+                && player.ammoCount(type.family(), type.effect()) == 3,
+                "Buying the bundle adds three individual shots and pays once");
+        game.handleCommand("0");
+        game.handleCommand("T");
+        game.handleCommand("BUY " + (index + 1));
+        check(shop.isSold(index) && player.getGold() == bank - bundle.price(), "Reopening the stall does not restock ammo");
+        check(shop.copyFresh().getOffers().get(index).quantity() == 3, "Fresh scenario preserves bundle size");
+    }
+
     private static void narrowPassage() {
         String[] rows = {"#########", "#.......#", "#########"};
         DungeonMap map = DungeonMap.createScenarioMap(rows, 1, 1, Direction.EAST, 7, 1,
@@ -96,7 +134,7 @@ public final class MerchantVerification {
 
     private static List<String> stock(Merchant stall) {
         return stall.getOffers().stream()
-                .map(o -> o.item().getArtId() + "/" + o.item().getRarity() + "/" + o.price()).toList();
+                .map(o -> o.item().getName() + "/" + o.item().getRarity() + "/" + o.price() + "/" + o.quantity()).toList();
     }
 
     private static void tradeAndReopen() {
@@ -209,6 +247,9 @@ public final class MerchantVerification {
                 controller.dispatchKey("T");
                 check(controller.getOverlay() == OverlayMode.TRADE, "T opens the Swing trade overlay");
                 save(panel, out.resolve("buy.png"));
+                controller.selectMerchantRow(game.getMap().getMerchant().getOffers().size() - 1);
+                save(panel, out.resolve("buy-ammo.png"));
+                controller.selectMerchantRow(0);
                 controller.dispatchKey("ENTER");
                 check(game.getMap().getMerchant().isSold(0), "Enter buys the selected item");
                 controller.dispatchKey("RIGHT");

@@ -2,9 +2,18 @@ THE SUNKEN WARD — Endless Swing v2
 
 Double-click Play.vbs to open the main menu, then choose New Run. The bundled runtime includes Java.
 Keep the entire folder together, including runtime/. Play.cmd shows launch errors.
+Press P to inspect your character. Up/Down selects a slot. Left/Right compares items.
+Enter equips or removes the selected piece for one turn. Press I for the bag or Esc to return.
+Rings, gloves, boots and amulets share six spaces including equipped items.
+
 ReviewScenarios.vbs opens separate test scenarios. Select:
+  Accessory Workshop (gear-gallery, gear-duelist, gear-arcanist)
+  From the entrance, A then F opens fusion. D then T opens trade. Walk forward for combat.
   New Skills, Gear & Enemy Roles (tactical-loadout)
-for six learned skills, four slots, all gear and the new enemy roles.
+for learned skills, four slots, gear and the new enemy roles, or choose
+  Bow & Crossbow Range (archery-range)
+to try both weapons and all five arrow and bolt effects. Ranged Weapons Gallery (ranged-gallery)
+has all four ranged weapons, darts, fixed targets, and spare ammunition in one room. W fires at a target, and R loads the crossbow. For firearms, R opens, loads each round, and closes when full or out of rounds. C closes the chamber early.
 This scenario supplies test resources; normal Play starts with one skill slot.
 
 Controls: W move/attack/open; A/D turn; E skills; I inventory; M map; F3 log; T trade; F fuse;
@@ -15,7 +24,7 @@ Cards: reveal 1/2/3 one at a time, select one after all revealed, Enter to claim
 Maps grow: F1-2 17x13, F3-4 25x19, boss floors 17x13, F6-8 35x25, F9+ 45x31.
 Log/end summary shows an 8-character replay code. Paste it in ReviewScenarios
 Custom Seed with Progressive Size to replay the same version/settings.
-All 15 item types have distinct art; tactical-loadout includes the collection.
+All 25 base item types have distinct art; tactical-loadout includes the collection.
 Optional floor loot sites appear 55% of the time and use standard chest rarity odds
 at floor entry. Healing Potion and Mana Potion come in four rarities.
 
@@ -31,6 +40,7 @@ Optional flags through Play.cmd:
   --scenario fusion-table
   --scenario merchant-stall
   --scenario tactical-loadout
+  --scenario archery-range
   --list-scenarios
   --fixed-map
   --cli --plain

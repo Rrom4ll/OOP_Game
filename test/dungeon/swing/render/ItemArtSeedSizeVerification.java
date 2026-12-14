@@ -3,9 +3,12 @@ package dungeon.swing.render;
 import dungeon.enemy.Enemy;
 import dungeon.game.Game;
 import dungeon.game.Player;
+import dungeon.game.ProjectileShot;
+import dungeon.item.Ammunition;
 import dungeon.item.Antidote;
 import dungeon.item.Bomb;
 import dungeon.item.EquipmentCatalog;
+import dungeon.item.Firearm;
 import dungeon.item.Item;
 import dungeon.item.ItemDefinition;
 import dungeon.item.KeyItem;
@@ -44,18 +47,69 @@ public final class ItemArtSeedSizeVerification {
     private static void check(boolean ok,String message) { checks++; if(!ok) throw new AssertionError(message); }
     public static void main(String[] args) throws Exception {
         Path out=Path.of("build/item-art-previews"); Files.createDirectories(out);
-        codes(); floors();
+        codes(); floors(); firearmViews();
         SwingUtilities.invokeAndWait(()->{ try { art(out); } catch(Exception e) { throw new RuntimeException(e); } });
         System.out.println("ItemArtSeedSizeVerification: "+checks+" checks passed.");
     }
+    private static void firearmViews() {
+        Rectangle viewport = new Rectangle(0, 44, 1024, 570);
+        int center = viewport.width / 2;
+        var pose = new Presentation();
+        var gun = (Firearm) EquipmentCatalog.REVOLVER.createItem(RewardRarity.NORMAL);
+        BufferedImage ready = paintFirearm(viewport, pose, gun);
+        gun.openChamber();
+        BufferedImage open = paintFirearm(viewport, pose, gun);
+        check(!hash(ready).equals(hash(open)), "Opening the cylinder switches ASCII poses");
+        gun.load(Ammunition.Effect.PIERCING);
+        gun.load(Ammunition.Effect.FIRE);
+        BufferedImage filled = paintFirearm(viewport, pose, gun);
+        var colors = Arrays.stream(filled.getRGB(0, 0, 1024, 720, null, 0, 1024)).boxed().collect(java.util.stream.Collectors.toSet());
+        check(colors.contains(0xFFA8DFFF) && colors.contains(0xFFFF9050) && colors.contains(0xFF8596A4),
+                "The open cylinder shows the loaded types and its empty chambers");
+        gun.closeChamber();
+        pose.projectile = new ProjectileShot(Ammunition.Family.ROUND, Ammunition.Effect.STANDARD,
+                Firearm.Model.REVOLVER, 1, 1, List.of(), List.of());
+        pose.gunKick = 1;
+        BufferedImage fire = paintFirearm(viewport, pose, gun);
+        var shot = Arrays.stream(fire.getRGB(center - 12, viewport.y, 25, viewport.height, null, 0, 25));
+        check(shot.anyMatch(pixel -> pixel == 0xFFFFFAE4), "The muzzle flash appears on the center sight line");
+        int bottom = viewport.y + viewport.height;
+        var hud = Arrays.stream(fire.getRGB(0, bottom, 1024, 720 - bottom, null, 0, 1024));
+        check(hud.allMatch(pixel -> pixel == 0), "ASCII recoil remains inside the scene");
+        var rifle = (Firearm) EquipmentCatalog.SNIPER_RIFLE.createItem(RewardRarity.NORMAL);
+        var riflePose = new Presentation();
+        var closedRifle = paintFirearm(viewport, riflePose, rifle);
+        rifle.openChamber();
+        var emptyChamber = paintFirearm(viewport, riflePose, rifle);
+        check(!hash(closedRifle).equals(hash(emptyChamber)), "Rifle switches to an open chamber pose");
+        rifle.load(Ammunition.Effect.PIERCING);
+        var loadedChamber = paintFirearm(viewport, riflePose, rifle);
+        var loadedColors = Arrays.stream(loadedChamber.getRGB(0, 0, 1024, 720, null, 0, 1024));
+        check(rifle.isOpen() && loadedColors.anyMatch(pixel -> pixel == 0xFFA8DFFF),
+                "The rifle chamber stays open and shows the loaded round");
+    }
+
+    private static BufferedImage paintFirearm(Rectangle viewport, Presentation pose, Firearm gun) {
+        BufferedImage image = new BufferedImage(1024, 720, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = image.createGraphics();
+        try {
+            FirearmView.paint(g, viewport, pose, gun);
+        } finally {
+            g.dispose();
+        }
+        return image;
+    }
+
     private static void codes() {
         Random random=new Random(92731);
         for(int i=0;i<10000;i++) {
             long seed=random.nextLong(); String code=SeedCode.encode(seed);
-            check(code.matches("[A-HJ-NP-Z][A-HJ-NP-Z2-9]{7}"),"Eight unambiguous characters");
+            check(code.matches("[A-HJ-NP-Z](?:[A-HJ-NP-Z2-9]{7}|[A-HJ-NP-Z2-9]{11})"),
+                    "Eight or twelve unambiguous characters");
             check(SeedCode.parse(code.toLowerCase(Locale.ROOT))==SeedCode.normalize(seed),"Reversible code");
         }
-        for(long n:new long[]{0,42,SeedCode.SPACE-1,SeedCode.SPACE,Long.MIN_VALUE,Long.MAX_VALUE,-1})
+        for(long n:new long[]{0,42,SeedCode.LEGACY_SPACE-1,SeedCode.LEGACY_SPACE,
+                SeedCode.SPACE-1,SeedCode.SPACE,Long.MIN_VALUE,Long.MAX_VALUE,-1})
             check(SeedCode.parse(SeedCode.encode(n))==SeedCode.normalize(n),"Code boundary round trip");
         for(String invalid:List.of("","ABC","IO123456","AAAAAAAAA","9AAAAAAA","K7MP4X0R")) {
             try { SeedCode.parse(invalid); throw new AssertionError("Accepted invalid seed "+invalid); }
@@ -113,10 +167,14 @@ public final class ItemArtSeedSizeVerification {
         }
         items.add(new Potion("Healing Potion",'!',10));items.add(new ManaPotion("Mana Potion",'?',8));
         items.add(new Antidote());items.add(new Bomb());
+        for (var family : dungeon.item.Ammunition.Family.values()) {
+            items.add(new dungeon.item.Ammunition(family, dungeon.item.Ammunition.Effect.STANDARD));
+        }
         for(String key:List.of("copper","silver","iron"))items.add(new KeyItem(key,"k".charAt(0),key,key+" Door"));
+        for (var kind : dungeon.item.Accessory.Kind.values()) items.add(new dungeon.item.Accessory(kind, RewardRarity.NORMAL));
         Set<String> glyphs=new HashSet<>(),portraits=new HashSet<>();
-        BufferedImage sheet=new BufferedImage(1200,1280,BufferedImage.TYPE_INT_RGB);Graphics2D sg=sheet.createGraphics();
-        sg.setColor(new Color(0x10151F));sg.fillRect(0,0,1200,1280);
+        BufferedImage sheet=new BufferedImage(1200,3200,BufferedImage.TYPE_INT_RGB);Graphics2D sg=sheet.createGraphics();
+        sg.setColor(new Color(0x10151F));sg.fillRect(0,0,1200,3200);
         for(int i=0;i<items.size();i++) {
             Item item=items.get(i);AsciiArt.Sprite sprite=ItemArtCatalog.get(item.getArtId());
             glyphs.add(String.join("\n",sprite.glyphs));
@@ -126,8 +184,8 @@ public final class ItemArtSeedSizeVerification {
             int x=(i%4)*300,y=(i/4)*320;sg.drawImage(image,x+10,y+30,null);sg.setColor(Color.WHITE);
             sg.setFont(new Font(Font.MONOSPACED,Font.PLAIN,15));sg.drawString(item.getName(),x+12,y+24);
         }
-        sg.dispose();ImageIO.write(sheet,"png",out.resolve("all-15-items.png").toFile());
-        check(glyphs.size()==15&&portraits.size()==15&&ItemArtCatalog.ids().size()==15,"Every item has a unique silhouette and rendered portrait");
+        sg.dispose();ImageIO.write(sheet,"png",out.resolve("all-items.png").toFile());
+        check(glyphs.size()==items.size()&&portraits.size()==items.size()&&ItemArtCatalog.ids().size()==items.size(),"Every item has a unique silhouette and rendered portrait");
         Game game=ReviewScenarios.createScenario(ReviewScenarios.TACTICAL_LOADOUT);Player player=game.getPlayer();
         GameController controller=new GameController(game);GamePanel panel=new GamePanel(controller);
         SceneRenderer scene=new SceneRenderer();Presentation presentation=new Presentation();
@@ -142,7 +200,7 @@ public final class ItemArtSeedSizeVerification {
                 ImageIO.write(image,"png",out.resolve(item.getArtId()+"-"+swing+".png").toFile());
             }
         }
-        check(idle.size()==5&&attack.size()==5,"Five held weapons remain distinct in idle and strike frames");
+        check(idle.size()==9&&attack.size()==9,"All held weapons remain distinct in idle and strike frames");
         controller.openInventory(); int turn=game.getWorldTurn(),hp=player.getHp();
         for(int width:new int[]{1024,1440}) {
             for(int i=0;i<player.getInventory().size();i++) {

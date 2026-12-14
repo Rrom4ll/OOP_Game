@@ -28,8 +28,8 @@ public final class SkillRegistry {
         if (regularSkills != null) {
             for (Skill s : regularSkills) {
                 if (s == null) continue;
-                if (s.isChestExclusive()) {
-                    throw new IllegalArgumentException("Chest-exclusive skill cannot be registered in regular pool: " + s.getId());
+                if (s.getPoolType() != SkillPoolType.REGULAR) {
+                    throw new IllegalArgumentException("Skill is not eligible for the regular pool: " + s.getId());
                 }
                 if (!seenIds.add(s.getId().toLowerCase())) {
                     throw new IllegalArgumentException("Duplicate skill id: " + s.getId());

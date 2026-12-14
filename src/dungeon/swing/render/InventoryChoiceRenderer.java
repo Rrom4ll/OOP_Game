@@ -23,7 +23,12 @@ final class InventoryChoiceRenderer {
         UiTheme.drawText(g,discard?"Discard permanently?":"Bag full",box.x+24,box.y+38);
         OverlayRenderer.paintItemName(g,decision.item(),new Rectangle(box.x+24,box.y+56,box.width-48,32),UiTheme.FONT_PIXEL_LARGE);
         g.setFont(UiTheme.FONT_PIXEL_BODY);g.setColor(UiTheme.TEXT_SECONDARY);
-        UiTheme.drawText(g,shortStat(decision.item()),box.x+24,box.y+112);
+        String offer = shortStat(decision.item());
+        if (decision.item() instanceof dungeon.item.Accessory a) {
+            g.setFont(UiTheme.FONT_PIXEL_SMALL);
+            offer = a.getRarity().getLabel() + "    " + a.getSummary() + "    " + a.effect();
+        }
+        UiTheme.drawText(g,offer,box.x+24,box.y+112);
         int foot=box.y+box.height-60;
         Rectangle art=new Rectangle(box.x+box.width-260,box.y+140,220,Math.max(30,foot-box.y-170));
         ItemArtPainter.paint(g,decision.item().getArtId(),art);
@@ -61,6 +66,8 @@ final class InventoryChoiceRenderer {
         hits.add(new OverlayRenderer.HitRegion(confirm,c::confirmInventoryChoice,null));
     }
     private static String shortStat(Item item) {
+        if (item instanceof dungeon.item.Accessory a) return a.getRarity().getLabel()+"   "+a.kind().stat();
+        if (item instanceof dungeon.item.RangedWeapon gun) return gun.shotDamage() + " damage / shot";
         if(item instanceof Weapon weapon) return "ATK +"+weapon.getAttackBonus();
         if(item instanceof Armor armor) return "DEF +"+armor.getDefenseBonus();
         if(item instanceof Potion potion) return "HP +"+potion.getHealAmount();

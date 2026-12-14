@@ -1,6 +1,10 @@
 package dungeon.world;
 
+import dungeon.item.Ammunition;
 import dungeon.reward.RewardConfig;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Random;
 import dungeon.reward.RewardGenerator;
 import dungeon.reward.RewardQualityTier;
 import dungeon.reward.RiskRewardConfig;
@@ -31,7 +35,9 @@ public final class RunFloorFactory implements DungeonMapFactory {
         DungeonMapFactory selected = layoutFactory;
         if (layoutFactory instanceof ProceduralDungeonGenerator generator
                 && generator.getConfig().getForcedSizePreset() == null) {
-            if (floor <= 2) selected = new CompactFloorGenerator(generator.getRiskConfig());
+            if (floor <= 2) selected = seed < SeedCode.LEGACY_SPACE
+                    ? new CompactFloorGenerator(generator.getRiskConfig())
+                    : (id, rewards) -> WardLayout.generate(id, rewards, generator.getRiskConfig());
             else selected = new ProceduralDungeonGenerator(generator.getConfig().withForcedSizePreset(
                     floor < 5 ? DungeonSizePreset.SMALL : floor < 9 ? DungeonSizePreset.MEDIUM : DungeonSizePreset.LARGE),
                     generator.getAiConfig(), generator.getRiskConfig());
@@ -42,8 +48,38 @@ public final class RunFloorFactory implements DungeonMapFactory {
         FloorValidator.requireValid(map, plan);
         map.setMerchant(Merchant.roll(map, lootWeights));
         map.setFusionTable(FusionTable.roll(map));
+        placeAmmo(map);
         FloorValidator.requireValid(map, plan);
         return map;
+    }
+
+    private static void placeAmmo(DungeonMap map) {
+        Random rng = new Random(ProceduralDungeonGenerator.mix64(map.getSeed() ^ 0x61D8C720AFL));
+        Random amounts = new Random(ProceduralDungeonGenerator.mix64(map.getSeed() ^ 0xF36D17391L));
+        record Tile(int x, int y) {}
+        var open = new ArrayList<Tile>();
+        for (int y = 1; y < map.getHeight() - 1; y++) {
+            for (int x = 1; x < map.getWidth() - 1; x++) {
+                if (!map.isSolidForRay(x, y) && !map.isStationAt(x, y) && !map.isStairs(x, y)
+                        && map.getChestAt(x, y) == null && map.getLivingEnemyAt(x, y) == null
+                        && map.getFloorItemAt(x, y) == null && (x != map.getStartX() || y != map.getStartY())) {
+                    open.add(new Tile(x, y));
+                }
+            }
+        }
+        Collections.shuffle(open, rng);
+        int count = Math.min(open.size(), 2 + rng.nextInt(3));
+        for (int i = 0; i < count; i++) {
+            Tile tile = open.get(i);
+            Ammunition.Effect effect = rng.nextInt(100) < 58 ? Ammunition.Effect.STANDARD
+                    : Ammunition.Effect.values()[1 + rng.nextInt(Ammunition.Effect.values().length - 1)];
+            Ammunition.Family family = switch (i) {
+                case 0 -> Ammunition.Family.ROUND;
+                case 1 -> rng.nextBoolean() ? Ammunition.Family.ARROW : Ammunition.Family.BOLT;
+                default -> Ammunition.Family.values()[rng.nextInt(Ammunition.Family.values().length)];
+            };
+            map.placeAmmunition(new Ammunition(family, effect, 1 + amounts.nextInt(5)), tile.x(), tile.y());
+        }
     }
 
     public DungeonMap createWardenFloor(long seed, int floor, RewardConfig config) {

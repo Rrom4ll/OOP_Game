@@ -11,12 +11,23 @@ final class ItemArtPainter {
         Graphics2D g=(Graphics2D)target.create();
         try {
             g.clip(area);
-            int size=Math.max(4,Math.min(17,Math.min(area.height/sprite.height,
-                    (int)(area.width/(sprite.width*0.62)))));
-            g.setFont(new Font(Font.MONOSPACED,Font.PLAIN,size));
+            int size = Math.max(4, Math.min(19, (area.height - 2) / sprite.height));
+            Font font = new Font(Font.MONOSPACED, Font.PLAIN, size);
+            // The last row can contain underscores below the baseline. Leave room
+            // for a complete glyph there, even when the portrait exactly fills its box.
+            while (size > 4) {
+                FontMetrics metrics = g.getFontMetrics(font);
+                if (metrics.charWidth('M') * sprite.width <= area.width - 2
+                        && (sprite.height-1) * size + metrics.getHeight() <= area.height - 2) break;
+                font = font.deriveFont((float)--size);
+            }
+            g.setFont(font);
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
-            FontMetrics fm=g.getFontMetrics(); int cw=fm.charWidth('M'),ch=size;
-            int ox=area.x+(area.width-cw*sprite.width)/2,oy=area.y+(area.height-ch*sprite.height)/2;
+            FontMetrics fm=g.getFontMetrics();
+            int cw = fm.charWidth('M');
+            int ch = Math.min(size, Math.max(1, (area.height - fm.getHeight()) / Math.max(1, sprite.height-1)));
+            int ox = area.x + (area.width - cw * sprite.width)/2;
+            int oy = area.y + (area.height - ch * (sprite.height-1) - fm.getHeight())/2;
             for(int y=0;y<sprite.height;y++) for(int x=0;x<sprite.width;x++) {
                 char c=sprite.glyphs[y].charAt(x),mask=sprite.masks[y].charAt(x);
                 if(c==' ') continue;

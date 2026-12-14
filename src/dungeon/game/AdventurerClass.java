@@ -1,6 +1,7 @@
 package dungeon.game;
 
 import dungeon.item.EquipmentCatalog;
+import dungeon.item.Antidote;
 import dungeon.item.Item;
 import dungeon.item.ItemDefinition;
 import dungeon.item.ManaPotion;
@@ -13,15 +14,14 @@ import java.util.function.Supplier;
 
 public enum AdventurerClass {
     VANGUARD("Vanguard", 24, 8, 2, EquipmentCatalog.IRON_SWORD, EquipmentCatalog.LEATHER_ARMOR, null,
-            SkillCatalog.BRACE, "Brace into a hit, then strike back.",
-            "Damaging spells cost 2 extra Mana after gear discounts.", Mastery.BULWARK, Mastery.RIPOSTE),
-    DUELIST("Duelist", 18, 9, 3, EquipmentCatalog.SPEAR, null,
-            () -> EquipmentCatalog.DAGGER.createItem(RewardRarity.NORMAL), null,
-            "Step Back [S], then hit next turn for +2 damage.",
-            "Armor grants half its listed DEF, rounded down.", Mastery.KNIFEPLAY, Mastery.SPEARWORK),
+            SkillCatalog.BRACE, "After a Brace block, strike or Shield Bash [G].",
+            "Damaging spells cost +2 Mana after discounts.", Mastery.BULWARK, Mastery.RIPOSTE),
+    DUELIST("Duelist", 18, 9, 2, EquipmentCatalog.DAGGER, null, Antidote::new, null,
+            "Step [S/Z/C], then hit for +2 damage next turn.",
+            "Armor DEF is halved, rounded down.", Mastery.KNIFEPLAY, Mastery.SPEARWORK),
     ARCANIST("Arcanist", 16, 14, 2, EquipmentCatalog.STAFF, null,
             () -> new ManaPotion(RewardRarity.NORMAL), SkillCatalog.ARCANE_SPARK,
-            "Cast Arcane Spark from up to 3 tiles away.",
+            "Charge Attune [G] from spell hits or a boss miss.",
             "Basic attacks never restore Mana.", Mastery.OVERCHARGE, Mastery.CHANNELING),
     WANDERER("Wanderer", 20, 10, 2, null, null, null, null, "", "");
 

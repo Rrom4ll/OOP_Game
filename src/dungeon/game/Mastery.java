@@ -3,9 +3,9 @@ package dungeon.game;
 /** Each milestone adds a permanent rank to one of the class's two masteries. */
 public enum Mastery {
     BULWARK("Bulwark", "Brace blocks 1 more damage per rank."),
-    RIPOSTE("Riposte", "After Brace absorbs damage, your next basic hit gains 2 damage per rank."),
-    KNIFEPLAY("Knifeplay", "After Step Back, a Dagger hit gains 10 percentage points of critical chance per rank."),
-    SPEARWORK("Spearwork", "After Step Back, a Spear hit gains 2 more damage per rank."),
+    RIPOSTE("Riposte", "Each rank adds 2 damage to your Brace counter or Shield Bash."),
+    KNIFEPLAY("Knifeplay", "After a backstep or sidestep, Dagger hits gain 10 percentage points of critical chance per rank."),
+    SPEARWORK("Spearwork", "After a backstep or sidestep, Spear hits gain 2 more damage per rank."),
     OVERCHARGE("Overcharge", "Damaging spells gain 1 Power per rank."),
     CHANNELING("Channeling", "Damaging spells cost 1 less Mana per rank, minimum 1.");
 

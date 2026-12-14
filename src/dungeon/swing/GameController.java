@@ -3,16 +3,24 @@ package dungeon.swing;
 import dungeon.enemy.Enemy;
 import dungeon.enemy.EnemyTurnEvent;
 import dungeon.enemy.RoleBehavior;
+import dungeon.game.AdventurerClass;
 import dungeon.game.Game;
 import dungeon.game.GameMode;
 import dungeon.game.Player;
 import dungeon.item.Armor;
+import dungeon.item.Accessory;
+import dungeon.item.EquipmentSlot;
+import dungeon.item.Ammunition;
+import dungeon.item.ArcheryWeapon;
+import dungeon.item.Firearm;
+import dungeon.item.RangedWeapon;
 import dungeon.item.Item;
 import dungeon.item.KeyItem;
 import dungeon.item.ManaPotion;
 import dungeon.item.Potion;
 import dungeon.item.Weapon;
 import dungeon.reward.RewardOffer;
+import dungeon.reward.RewardSource;
 import dungeon.skill.Skill;
 import dungeon.swing.audio.ActionSoundPolicy;
 import dungeon.swing.audio.AudioSettings;
@@ -293,6 +301,7 @@ public final class GameController implements GameAnimator.BeatListener {
             return handleRewardKey(keyId);
         }
 
+        if (overlay == OverlayMode.CHARACTER) return handleCharacterKey(keyId);
         if (overlay == OverlayMode.TRADE) return handleMerchantKey(keyId);
         if (overlay == OverlayMode.FUSION) return handleFusionKey(keyId);
         if(overlay==OverlayMode.INVENTORY_CHOICE) return handleInventoryChoiceKey(keyId);
@@ -544,7 +553,11 @@ public final class GameController implements GameAnimator.BeatListener {
     }
 
     private boolean handleRewardKey(String keyId) {
-        if("ESCAPE".equals(keyId)) { executeCoreAction("DISMISS");return true; }
+        if ("ESCAPE".equals(keyId)) {
+            if (isClassMasteryOpen()) openPause();
+            else executeCoreAction("DISMISS");
+            return true;
+        }
         if ("R".equals(keyId)) return revealAllRewardCards();
         if ("1".equals(keyId) || "2".equals(keyId) || "3".equals(keyId)) {
             return interactRewardCard(keyId.charAt(0) - '1');
@@ -657,11 +670,31 @@ public final class GameController implements GameAnimator.BeatListener {
             case "ENTER":
                 executeCoreAction("TAKE");
                 return true;
+            case "R":
+                if (!(game.getPlayer().getEquippedWeapon() instanceof RangedWeapon weapon) || !weapon.requiresReload()) return false;
+                executeCoreAction(keyId);
+                return true;
+            case "H", "B", "N":
+                executeCoreAction(keyId);
+                return true;
             case "W":
             case "S":
             case "A":
             case "D":
                 executeCoreAction(keyId);
+                return true;
+            case "G":
+                AdventurerClass role = game.getPlayer().getAdventurerClass();
+                if (role != AdventurerClass.VANGUARD && role != AdventurerClass.ARCANIST) return false;
+                executeCoreAction(keyId);
+                return true;
+            case "Z", "C":
+                if (!("C".equals(keyId) && game.hasOpenFirearm())
+                        && game.getPlayer().getAdventurerClass() != AdventurerClass.DUELIST) return false;
+                executeCoreAction(keyId);
+                return true;
+            case "P":
+                openCharacter();
                 return true;
             case "I":
                 openInventory();
@@ -681,6 +714,7 @@ public final class GameController implements GameAnimator.BeatListener {
     }
 
     private boolean handleInventoryKey(String keyId) {
+        if ("P".equals(keyId)) { openCharacter(); return true; }
         if ("F".equals(keyId)) {
             openFusionFromInventory();
             return true;
@@ -814,6 +848,9 @@ public final class GameController implements GameAnimator.BeatListener {
             case SKILLS:
                 openSkills();
                 break;
+            case CHARACTER:
+                openCharacter();
+                break;
             case INVENTORY:
                 openInventory();
                 break;
@@ -910,9 +947,79 @@ public final class GameController implements GameAnimator.BeatListener {
         sound.play(before == player.getEquippedSkill(slot) ? Cue.UI_CLICK : Cue.UI_EQUIP);
     }
 
+    private EquipmentSlot characterSlot = EquipmentSlot.RING;
+    private int gearIndex;
+
+    public EquipmentSlot characterSlot() { return characterSlot; }
+    public int gearIndex() { return gearIndex; }
+
+    public void openCharacter() {
+        if (!canOpenOverlay() || game.getInventoryDecision() != null || isEndMode()) return;
+        boolean fromBag = overlay == OverlayMode.INVENTORY;
+        if (!fromBag) openInventory();
+        if (game.getMode() != GameMode.INVENTORY) return;
+        overlay = OverlayMode.CHARACTER;
+        var items = game.getPlayer().getInventory();
+        EquipmentSlot slot = fromBag && selectedInventoryIndex < items.size() ? slotOf(items.get(selectedInventoryIndex)) : null;
+        if (slot != null) selectSlot(slot);
+        else selectSlot(items.stream().filter(Accessory.class::isInstance).map(GameController::slotOf)
+                .findFirst().orElse(EquipmentSlot.WEAPON));
+        if (selectedInventoryIndex < items.size() && slot != null)
+            gearIndex = gearOptions().indexOf(items.get(selectedInventoryIndex));
+    }
+
+    private static EquipmentSlot slotOf(Item item) {
+        if (item instanceof Accessory a) return a.kind().slot;
+        if (item instanceof Armor) return EquipmentSlot.ARMOR;
+        return item instanceof Weapon ? EquipmentSlot.WEAPON : null;
+    }
+
+    public List<Item> gearOptions() {
+        return game.getPlayer().getInventory().stream().filter(it -> slotOf(it) == characterSlot).toList();
+    }
+
+    public void selectSlot(EquipmentSlot slot) {
+        characterSlot = slot;
+        gearIndex = Math.max(0, gearOptions().indexOf(game.getPlayer().equipped(slot)));
+        lastInventoryFeedback = "";
+    }
+
+    public void selectGear(int row) {
+        gearIndex = Math.max(0, Math.min(row, gearOptions().size() - 1));
+        lastInventoryFeedback = "";
+    }
+
+    public void wearSelected() {
+        List<Item> choices = gearOptions();
+        if (overlay != OverlayMode.CHARACTER || gearIndex >= choices.size() || animator.isInputLocked()) return;
+        useInventorySlot(game.getPlayer().getInventory().indexOf(choices.get(gearIndex)) + 1);
+    }
+
+    private boolean handleCharacterKey(String key) {
+        var slots = EquipmentSlot.values();
+        switch (key) {
+            case "I" -> openInventory();
+            case "P", "ESCAPE", "0" -> closeOverlay();
+            case "UP", "DOWN" -> selectSlot(slots[Math.floorMod(characterSlot.ordinal()
+                    + ("UP".equals(key) ? -1 : 1), slots.length)]);
+            case "LEFT", "RIGHT" -> selectGear(Math.floorMod(gearIndex + ("LEFT".equals(key) ? -1 : 1),
+                    Math.max(1, gearOptions().size())));
+            case "ENTER", "SPACE" -> wearSelected();
+            default -> { return false; }
+        }
+        return true;
+    }
+
     public void openInventory() {
         if(game.getInventoryDecision()!=null) return;
         if (!canOpenOverlay()) {
+            return;
+        }
+        if (overlay == OverlayMode.CHARACTER && game.getMode() == GameMode.INVENTORY) {
+            var choices = gearOptions();
+            if (gearIndex < choices.size()) selectedInventoryIndex = game.getPlayer().getInventory().indexOf(choices.get(gearIndex));
+            clampInventorySelection();
+            overlay = OverlayMode.INVENTORY;
             return;
         }
         ensureCoreExploreBeforeSwitching();
@@ -951,9 +1058,14 @@ public final class GameController implements GameAnimator.BeatListener {
         sound.play(Cue.UI_CLICK);
     }
 
+    private boolean isClassMasteryOpen() {
+        RewardOffer offer = game.getActiveRewardOffer();
+        return overlay == OverlayMode.REWARD && offer != null && offer.getSource() == RewardSource.MASTERY;
+    }
+
     public void openPause() {
         if(game.getInventoryDecision()!=null) return;
-        if (!canOpenOverlay()) {
+        if (!canOpenOverlay() && !(isClassMasteryOpen() && !animator.isInputLocked())) {
             return;
         }
         ensureCoreExploreBeforeSwitching();
@@ -986,6 +1098,7 @@ public final class GameController implements GameAnimator.BeatListener {
         overlay = switch (game.getMode()) {
             case GAME_OVER -> OverlayMode.GAME_OVER;
             case VICTORY -> OverlayMode.VICTORY;
+            case REWARD -> OverlayMode.REWARD;
             default -> OverlayMode.NONE;
         };
         sound.play(cue);
@@ -1044,7 +1157,7 @@ public final class GameController implements GameAnimator.BeatListener {
     }
 
     public void useInventorySlot(int oneBasedSlot) {
-        if (overlay != OverlayMode.INVENTORY || animator.isInputLocked()) {
+        if ((overlay != OverlayMode.INVENTORY && overlay != OverlayMode.CHARACTER) || animator.isInputLocked()) {
             return;
         }
         List<Item> inv = game.getPlayer().getInventory();
@@ -1063,13 +1176,15 @@ public final class GameController implements GameAnimator.BeatListener {
     }
 
     private void clampInventorySelection() {
-        int size = game.getPlayer().getInventory().size();
-        if (size <= 0) {
-            selectedInventoryIndex = 0;
-        } else if (selectedInventoryIndex >= size) {
-            selectedInventoryIndex = size - 1;
-        } else if (selectedInventoryIndex < 0) {
-            selectedInventoryIndex = 0;
+        List<Item> items = game.getPlayer().getInventory();
+        selectedInventoryIndex = Math.max(0, Math.min(items.size() - 1, selectedInventoryIndex));
+        if (!items.isEmpty() && items.get(selectedInventoryIndex) instanceof Ammunition ammo) {
+            for (int i = 0; i < selectedInventoryIndex; i++) {
+                if (items.get(i) instanceof Ammunition prior && ammo.matches(prior)) {
+                    selectedInventoryIndex = i;
+                    break;
+                }
+            }
         }
     }
 
@@ -1155,6 +1270,7 @@ public final class GameController implements GameAnimator.BeatListener {
      */
     public ActionOutcome executeCoreAction(String cmd) {
         if (overlay == OverlayMode.BOSS_INTRO) return null;
+        boolean wasHunting = game.isGunAlarmActive();
         ActionOutcome outcome = ActionOutcome.execute(game, cmd);
         lastOutcome = outcome;
 
@@ -1182,14 +1298,21 @@ public final class GameController implements GameAnimator.BeatListener {
             overlay = OverlayMode.NONE;
             lastRiskFeedback = "";
         }
-        if ((overlay == OverlayMode.INVENTORY || overlay == OverlayMode.SKILLS) && outcome.playerDefeated) {
+        if ((overlay == OverlayMode.INVENTORY || overlay == OverlayMode.CHARACTER || overlay == OverlayMode.SKILLS) && outcome.playerDefeated) {
             overlay = OverlayMode.NONE;
         }
         if (outcome.type == ActionOutcome.Type.RISK_PROMPT_OPENED) {
             lastRiskFeedback = "";
         }
         syncMandatoryOverlaysIfReady();
-        recordOutcomeMessages(outcome);
+        recordOutcomeMessages(outcome, !wasHunting && game.isGunAlarmActive());
+        var gearEvents = game.gearEvents();
+        for (String event : gearEvents) {
+            feed.recordJournalOnly(event, MessageFeed.Kind.EQUIP, game.getCommandCount());
+        }
+        if (!gearEvents.isEmpty() && !outcome.playerDefeated) {
+            feed.addToastOnly(String.join("  /  ", gearEvents), MessageFeed.Kind.EQUIP, game.getCommandCount());
+        }
         return outcome;
     }
 
@@ -1197,7 +1320,7 @@ public final class GameController implements GameAnimator.BeatListener {
         for (Cue cue : ActionSoundPolicy.cuesFor(outcome)) sound.play(cue);
     }
 
-    private void recordOutcomeMessages(ActionOutcome o) {
+    private void recordOutcomeMessages(ActionOutcome o, boolean huntStarted) {
         int turn = game.getCommandCount();
         if (o.lavaDamageTaken > 0) {
             feed.post("Lava deals " + o.lavaDamageTaken + " damage.", MessageFeed.Kind.COMBAT_HURT, turn);
@@ -1220,7 +1343,9 @@ public final class GameController implements GameAnimator.BeatListener {
                 }
                 break;
             case SKILL_ACTION:
-                if (!o.command.startsWith("VIEW ")) {
+                if ("G".equals(o.command) && o.manaRestored > 0) {
+                    feed.post("Attuned: +" + o.manaRestored + " Mana", MessageFeed.Kind.HEAL, turn);
+                } else if (!o.command.startsWith("VIEW ")) {
                     feed.post(o.lastCoreMessage, o.skillLearned || o.skillActivated
                             ? MessageFeed.Kind.EQUIP : MessageFeed.Kind.WARNING, turn);
                 }
@@ -1232,6 +1357,8 @@ public final class GameController implements GameAnimator.BeatListener {
                     if (o.pickedItem instanceof Weapon || o.pickedItem instanceof Armor) {
                         msg = "Picked up " + o.pickedItem.getLootLabel() + " (" + o.pickedItem.getSummary()
                                 + "). Press I to equip.";
+                    } else if (o.pickedItem instanceof Ammunition ammo) {
+                        msg = "Picked up " + ammo.quantityLabel() + ".";
                     } else {
                         msg = "Picked up " + o.pickedItem.getLootLabel() + " (" + o.pickedItem.getSummary() + ").";
                     }
@@ -1287,8 +1414,27 @@ public final class GameController implements GameAnimator.BeatListener {
                 }
                 break;
 
+            case PROJECTILE:
+                if (huntStarted) feed.post("Gunshot · Enemies are hunting", MessageFeed.Kind.WARNING, turn);
+                var impacts = o.projectileShot.impacts();
+                for (var hit : impacts) {
+                    feed.recordJournalOnly(hit.name() + " takes " + hit.damage() + " "
+                            + o.projectileShot.effect().label() + " damage", MessageFeed.Kind.COMBAT_HIT, turn);
+                }
+                if (impacts.size() > 1) {
+                    int damage = impacts.stream().mapToInt(dungeon.game.ProjectileShot.Impact::damage).sum();
+                    feed.addToastOnly(impacts.size() + " hits · " + damage + " damage", MessageFeed.Kind.COMBAT_HIT, turn);
+                }
+                break;
+
+            case RELOAD:
+                feed.recordJournalOnly(o.lastCoreMessage, MessageFeed.Kind.EQUIP, turn);
+                break;
+
             case NOOP:
-                if (o.lastCoreMessage != null && o.lastCoreMessage.contains("Elite Chest is sealed")) {
+                if (o.lastCoreMessage != null && (o.lastCoreMessage.contains("Elite Chest is sealed")
+                        || ("W".equals(o.command) && game.getPlayer().getEquippedWeapon() instanceof RangedWeapon)
+                        || java.util.Set.of("H", "R", "B", "N").contains(o.command))) {
                     feed.post(o.lastCoreMessage, MessageFeed.Kind.WARNING, turn);
                 }
                 break;
@@ -1298,14 +1444,14 @@ public final class GameController implements GameAnimator.BeatListener {
                 break;
 
             case COMBAT:
-                String attackVerb = o.armedStrike ? "You slash " : "You strike ";
+                String attackVerb = o.usedSkill != null && o.skillActivated ? o.usedSkill.getName() + " hits "
+                        : "G".equals(o.command) ? "Shield Bash hits " : o.armedStrike ? "You slash " : "You strike ";
                 if (!o.enemyDefeated) {
-                    feed.post(
-                            attackVerb + o.enemyName + " for " + o.enemyDamageDealt
-                                    + " damage (" + o.enemyAfterHp + "/" + o.enemyMaxHp + " HP).",
-                            MessageFeed.Kind.COMBAT_HIT,
-                            turn
-                    );
+                    String report = attackVerb + o.enemyName + " for " + o.enemyDamageDealt
+                            + " damage (" + o.enemyAfterHp + "/" + o.enemyMaxHp + " HP).";
+                    // The spell animation already shows its name and damage on the target.
+                    if (o.usedSkill != null && o.skillActivated) feed.recordJournalOnly(report, MessageFeed.Kind.COMBAT_HIT, turn);
+                    else feed.post(report, MessageFeed.Kind.COMBAT_HIT, turn);
                 } else {
                     // Defeat toast + EXP + level-up fire on the enemy death beat so timing matches visuals.
                     feed.recordJournalOnly(
@@ -1335,10 +1481,15 @@ public final class GameController implements GameAnimator.BeatListener {
                                 MessageFeed.Kind.WARNING,
                                 turn
                         );
+                    } else if (o.usedItem instanceof Accessory a) {
+                        feed.post((o.unequipped ? "Removed " : "Equipped ") + a.getName(), MessageFeed.Kind.EQUIP, turn);
                     } else if (o.weaponChanged) {
+                        String stats = o.usedItem instanceof ArcheryWeapon weapon
+                                ? weapon.shotDamage() + " damage, range " + weapon.shotRange()
+                                : "Total ATK " + o.afterAttack;
                         feed.post(
                                 (o.unequipped ? "Unequipped " : "Equipped ") + o.usedItem.getName()
-                                        + " (Total ATK " + o.afterAttack + ").",
+                                        + " (" + stats + ").",
                                 MessageFeed.Kind.EQUIP,
                                 turn
                         );
@@ -1366,6 +1517,11 @@ public final class GameController implements GameAnimator.BeatListener {
         recordEnemyPhaseMessages(o, turn);
     }
 
+    private void recordEnemyAlert(String text, int turn) {
+        if (game.isGunAlarmActive()) feed.recordJournalOnly(text, MessageFeed.Kind.WARNING, turn);
+        else feed.post(text, MessageFeed.Kind.WARNING, turn);
+    }
+
     private void recordEnemyPhaseMessages(ActionOutcome o, int turn) {
         if (o.enemyEvents == null || o.enemyEvents.isEmpty()) {
             return;
@@ -1373,11 +1529,11 @@ public final class GameController implements GameAnimator.BeatListener {
         for (EnemyTurnEvent ev : o.enemyEvents) {
             switch (ev.kind()) {
                 case ALERTED:
-                    feed.post(ev.enemyName() + " spots you!", MessageFeed.Kind.WARNING, turn);
+                    recordEnemyAlert(ev.enemyName() + " spots you!", turn);
                     break;
                 case MOVED:
                     if (ev.newlyAlerted()) {
-                        feed.post(ev.enemyName() + " spots you and closes in!", MessageFeed.Kind.WARNING, turn);
+                        recordEnemyAlert(ev.enemyName() + " spots you and closes in!", turn);
                     }
                     break;
                 case WINDUP:
@@ -1617,11 +1773,21 @@ public final class GameController implements GameAnimator.BeatListener {
             return null;
         }
 
-        Enemy enemy = map.getLivingEnemyAt(fx, fy);
+        Enemy enemy = game.getRangedTarget();
+        if (enemy == null) enemy = map.getLivingEnemyAt(fx, fy);
         if (enemy != null) {
             String baseHint = player.getEquippedWeapon() != null
                     ? "[W] Attack with " + player.getEquippedWeapon().getName()
                     : "[W] Strike unarmed (ATK " + player.getAttack() + ")";
+            if (player.getEquippedWeapon() instanceof RangedWeapon ranged) {
+                boolean open = game.hasOpenFirearm();
+                boolean hasShot = ranged.requiresReload() ? ranged.loadedCount() > 0
+                        : player.ammoCount(ranged.ammoFamily(), player.selectedAmmunition(ranged.ammoFamily())) > 0;
+                if (open) return null;
+                String action = hasShot ? "[W] Fire" : ranged.requiresReload() ? "[R] Reload" : "No selected arrows";
+                return new ContextHint(enemy.getName() + " (" + enemy.getHp() + "/" + enemy.getMaxHp() + " HP)",
+                        action, enemy.isWindingUp() ? UiTheme.ACCENT_AMBER : UiTheme.ACCENT_RED);
+            }
             String roleTag = enemy.isDormant() ? " [ELITE - DORMANT]"
                     : (enemy.isElite() ? " [ELITE]" : (enemy.isGuard() ? " [Guard]" : ""));
             boolean showWindupHint = enemy != map.getBoss() && enemy.isWindingUp();
@@ -1738,14 +1904,16 @@ public final class GameController implements GameAnimator.BeatListener {
                     : (floorItem instanceof Potion) ? UiTheme.ACCENT_GREEN
                     : UiTheme.ACCENT_CYAN;
             return new ContextHint(
-                    floorItem.getName() + " (" + floorItem.getSummary() + ")",
+                    (floorItem instanceof Ammunition ammo ? ammo.quantityLabel() : floorItem.getName())
+                            + " (" + floorItem.getSummary() + ")",
                     "[W] Step forward to pick up",
                     accent
             );
         }
 
         dungeon.item.Item ground=map.getFloorItemAt(player.getX(),player.getY());
-        if(ground!=null) return new ContextHint(ground.getName(),"[Enter] Pick up",UiTheme.ACCENT_SILVER);
+        if(ground!=null) return new ContextHint(ground instanceof Ammunition ammo ? ammo.quantityLabel() : ground.getName(),
+                "[Enter] Pick up", UiTheme.ACCENT_SILVER);
         return null;
     }
 
@@ -1754,6 +1922,27 @@ public final class GameController implements GameAnimator.BeatListener {
      */
     public String describeItemDetails(Item item) {
         Player p = game.getPlayer();
+        if (item instanceof Accessory a) return a.getRarity().getLabel() + "  " + a.effect();
+        if (item instanceof Firearm gun) {
+            String loaded = gun.loadedRounds().stream().map(Ammunition.Effect::label)
+                    .collect(java.util.stream.Collectors.joining(" / "));
+            String reload = " R opens, loads one round per press, and closes when full or out of rounds. C closes early.";
+            return "W fires at a target up to " + gun.model().range() + " tiles and alerts the entire floor."
+                    + reload + " B cycles spare rounds. Loaded: " + (loaded.isEmpty() ? "empty" : loaded) + ".";
+        }
+        if (item instanceof ArcheryWeapon weapon) {
+            String controls = weapon.requiresReload()
+                    ? "R loads one bolt. W fires at a target in range."
+                    : "W shoots an arrow at a target in range.";
+            return controls + " Enemies react through normal detection.";
+        }
+        if (item instanceof Ammunition ammo) {
+            return p.ammoCount(ammo.family(), ammo.effect()) + " in pouch. " + ammo.getSummary() + switch (ammo.family()) {
+                case ROUND, BOLT -> " Select this type for the next reload.";
+                case ARROW -> " Select this type for the next bow shot.";
+                case DART -> " Select this type for the next dart throw with H.";
+            };
+        }
         if (item instanceof Weapon) {
             Weapon w = (Weapon) item;
             Weapon cur = p.getEquippedWeapon();
@@ -1789,6 +1978,11 @@ public final class GameController implements GameAnimator.BeatListener {
                 cmp = "Not equipped (" + diffStr + " vs equipped " + cur.getName() + " +" + p.getArmorDefenseBonus() + ").";
             } else {
                 cmp = "Not equipped (no armor equipped).";
+            }
+            Armor.Trait trait = a.getTrait();
+            if (trait != Armor.Trait.STANDARD) {
+                String mana = a.getManaCostModifier() > 0 ? " Skills cost " + a.getManaCostModifier() + " more Mana." : "";
+                return "DEF +" + effectiveDefense + ". " + trait.description(p.effectiveArmorDefense(trait.protection())) + mana;
             }
             return rarityNote + "Raises Defense by +" + effectiveDefense + " (Total DEF: " + projected + "), "
                     + "reducing enemy attacks (minimum 1 damage). " + cmp;

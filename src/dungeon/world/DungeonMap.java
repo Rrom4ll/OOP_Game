@@ -273,7 +273,8 @@ public class DungeonMap {
     private static Item rollFloorItem(Item prototype, FloorPlan plan, RewardRarity rarity, java.util.Random rng) {
         if (prototype instanceof Weapon || prototype instanceof Armor) {
             EquipmentSlot slot = prototype instanceof Weapon ? EquipmentSlot.WEAPON : EquipmentSlot.ARMOR;
-            List<ItemDefinition> pool = EquipmentCatalog.getAll().stream().filter(d -> d.getSlot() == slot).toList();
+            List<ItemDefinition> pool = EquipmentCatalog.getAll().stream()
+                    .filter(d -> d.getSlot() == slot && (plan.number() > 1 || !d.isRanged())).toList();
             return pool.get(rng.nextInt(pool.size())).createItem(rarity, plan.itemLevel());
         }
         if (prototype instanceof ManaPotion) {
@@ -531,11 +532,18 @@ public class DungeonMap {
         for (Chest c : chests) {
             freshChests.add(c.copyUnopened());
         }
+        Item[][] freshItems = new Item[height][width];
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                Item item = floorItems[y][x];
+                freshItems[y][x] = item instanceof dungeon.item.RangedWeapon gun ? gun.copy() : item;
+            }
+        }
         return preserveDepth(new DungeonMap(
                 width, height, startX, startY, startDirection, stairsX, stairsY,
                 seed, sizePreset, sizeLabel, fixedFixture, fallbackUsed,
                 generationAttempts, criticalPathLength,
-                walls, zoneNames, floorItems, freshDoors, freshEnemies, freshChests
+                walls, zoneNames, freshItems, freshDoors, freshEnemies, freshChests
         ));
     }
 
@@ -708,7 +716,11 @@ public class DungeonMap {
      * Enforces map-owned collision so enemies can never stack, teleport, or enter blocked tiles.
      */
     public boolean tryMoveEnemy(Enemy enemy, int targetX, int targetY, int playerX, int playerY) {
-        if (enemy == null || !enemy.isAlive() || enemy.isGuard()) {
+        return tryMoveEnemy(enemy, targetX, targetY, playerX, playerY, false);
+    }
+
+    public boolean tryMoveEnemy(Enemy enemy, int targetX, int targetY, int playerX, int playerY, boolean hunting) {
+        if (enemy == null || !enemy.isAlive() || (enemy.isGuard() && !hunting)) {
             return false;
         }
         int stepDist = Math.abs(targetX - enemy.getX()) + Math.abs(targetY - enemy.getY());
@@ -785,6 +797,18 @@ public class DungeonMap {
             }
         }
         return count;
+    }
+
+    void placeAmmunition(dungeon.item.Ammunition ammo, int x, int y) {
+        floorItems[y][x] = ammo;
+    }
+
+    public dungeon.item.Ammunition takeAmmunitionAt(int x, int y, int limit) {
+        if (!(getFloorItemAt(x, y) instanceof dungeon.item.Ammunition ammo) || limit <= 0) return null;
+        int count = Math.min(ammo.quantity(), limit);
+        floorItems[y][x] = count == ammo.quantity() ? null
+                : new dungeon.item.Ammunition(ammo.family(), ammo.effect(), ammo.quantity() - count);
+        return count == ammo.quantity() ? ammo : new dungeon.item.Ammunition(ammo.family(), ammo.effect(), count);
     }
 
     public Item getFloorItemAt(int x, int y) {

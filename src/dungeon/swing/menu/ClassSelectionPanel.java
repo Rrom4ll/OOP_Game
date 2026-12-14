@@ -70,7 +70,7 @@ public final class ClassSelectionPanel extends JPanel {
         JButton back = button("[Esc] Back");
         back.addActionListener(event -> goBack.run());
         footer.add(back, BorderLayout.WEST);
-        start = button("");
+        start = button("[Enter] Start Run");
         start.addActionListener(event -> startRun.accept(AdventurerClass.PLAYABLE.get(selected)));
         footer.add(start, BorderLayout.EAST);
         add(footer, BorderLayout.SOUTH);
@@ -94,7 +94,6 @@ public final class ClassSelectionPanel extends JPanel {
     private void select(int index) {
         selected = index;
         cards.get(index).setSelected(true);
-        start.setText("[Enter] Play " + AdventurerClass.PLAYABLE.get(index).title());
     }
 
     private void bind(String key, Runnable action) {
@@ -117,12 +116,7 @@ public final class ClassSelectionPanel extends JPanel {
         ClassCard(AdventurerClass adventurer, int index) {
             this.adventurer = adventurer;
             this.number = index + 1;
-            this.accent = switch (adventurer) {
-                case VANGUARD -> VANGUARD;
-                case DUELIST -> DUELIST;
-                case ARCANIST -> ARCANIST;
-                default -> throw new IllegalArgumentException("Class is not selectable");
-            };
+            this.accent = accentFor(adventurer);
             preview = new Player(0, 0, Direction.NORTH, RewardConfig.DEFAULT, SkillCatalog.DEFAULT_REGISTRY,
                     new Random(0), adventurer);
             startingItems = new ArrayList<>();
@@ -156,43 +150,47 @@ public final class ClassSelectionPanel extends JPanel {
                 g.setFont(UiTheme.FONT_PIXEL_LARGE);
                 center(g, "[" + number + "] " + adventurer.title(), 0, w, 32);
 
-                int portraitHeight = Math.max(85, Math.min(176, h - 286));
-                Rectangle portrait = new Rectangle(12, 47, w - 24, portraitHeight);
+                boolean compact = w < 255 || h < 370;
+                int portraitHeight = Math.max(65, Math.min(220, h - (compact ? 253 : 286)));
+                int lineHeight = compact ? 15 : 18;
+                Font labelFont = compact ? UiTheme.FONT_PIXEL_SMALL_BOLD.deriveFont(14f) : UiTheme.FONT_PIXEL_SMALL_BOLD;
+                Font bodyFont = compact ? UiTheme.FONT_PIXEL_SMALL.deriveFont(14f) : UiTheme.FONT_PIXEL_SMALL;
+                Rectangle portrait = new Rectangle(12, 42, w - 24, portraitHeight);
                 UiTheme.drawBox(g, portrait, BACKGROUND, UiTheme.BORDER_SUBTLE);
                 paintPortrait(g, portrait, adventurer, accent);
 
                 int y = portrait.y + portrait.height + 23;
-                g.setFont(UiTheme.FONT_PIXEL_SMALL_BOLD);
+                g.setFont(labelFont);
                 g.setColor(UiTheme.TEXT_PRIMARY);
                 center(g, "HP " + preview.getMaxHp() + "    Mana " + preview.getMaxMana()
                         + "    ATK " + preview.getAttack() + "    DEF " + preview.getDefense(), 0, w, y);
                 y += 25;
                 g.setColor(accent);
                 UiTheme.drawText(g, "Starting loadout", 14, y);
-                g.setFont(UiTheme.FONT_PIXEL_SMALL);
+                g.setFont(bodyFont);
                 g.setColor(UiTheme.TEXT_PRIMARY);
                 for (String item : startingItems) {
-                    y += 18;
+                    y += lineHeight;
                     UiTheme.drawText(g, item, 14, y);
                 }
-                y = portrait.y + portrait.height + 124;
+                y = portrait.y + portrait.height + 60 + 3 * lineHeight;
                 g.setColor(UiTheme.TEXT_PRIMARY);
-                y = paragraph(g, adventurer.strength(), w, y);
+                y = paragraph(g, adventurer.strength(), w, y, lineHeight);
                 g.setColor(new Color(244, 173, 166));
-                y = paragraph(g, adventurer.drawback(), w, y + 6);
+                y = paragraph(g, adventurer.drawback(), w, y + 3, lineHeight);
                 g.setColor(accent);
                 String masteries = adventurer.masteries().get(0).title() + " / " + adventurer.masteries().get(1).title();
-                paragraph(g, masteries, w, Math.max(y + 6, h - 18));
+                paragraph(g, masteries, w, Math.max(y + 2, h - 18), lineHeight);
             } finally {
                 g.dispose();
             }
         }
     }
 
-    private static int paragraph(Graphics2D g, String text, int width, int y) {
+    private static int paragraph(Graphics2D g, String text, int width, int y, int lineHeight) {
         for (String line : UiTheme.wrapText(text, g.getFontMetrics(), width - 28)) {
             UiTheme.drawText(g, line, 14, y);
-            y += 18;
+            y += lineHeight;
         }
         return y;
     }
@@ -201,7 +199,16 @@ public final class ClassSelectionPanel extends JPanel {
         UiTheme.drawText(g, text, x + (width - g.getFontMetrics().stringWidth(text)) / 2, y);
     }
 
-    private static void paintPortrait(Graphics2D g, Rectangle area, AdventurerClass adventurer, Color accent) {
+    public static Color accentFor(AdventurerClass hero) {
+        return switch (hero) {
+            case VANGUARD -> VANGUARD;
+            case DUELIST -> DUELIST;
+            case ARCANIST -> ARCANIST;
+            default -> UiTheme.ACCENT_GOLD;
+        };
+    }
+
+    public static void paintPortrait(Graphics2D g, Rectangle area, AdventurerClass adventurer, Color accent) {
         String[] art = switch (adventurer) {
             case VANGUARD -> new String[]{
                     "          .-=====~-.        ",
@@ -242,14 +249,17 @@ public final class ClassSelectionPanel extends JPanel {
                     "    |   |####||--o--||#####|",
                     "    |   /#####\\_____/######\\"
             };
-            default -> throw new IllegalArgumentException("Class is not selectable");
+            default -> new String[]{"     ____", "   .'    '.", "  /  .--.  \\", " |  | .. |  |", "  \\  ----  /", "  /======\\", " /###/\\###\\", " |###||###|"};
         };
-        int size = Math.max(9, Math.min(16, (area.height - 12) / art.length));
-        g.setFont(new Font(Font.MONOSPACED, Font.BOLD, size));
-        int width = art[0].length() * g.getFontMetrics().charWidth('M');
-        int x = area.x + (area.width - width) / 2;
-        int y = area.y + (area.height - size * art.length) / 2 + size - 2;
+        int width = java.util.Arrays.stream(art).mapToInt(String::length).max().orElse(1);
+        int size = Math.max(5, Math.min(20, (area.height - 6) / art.length));
+        Font font = new Font(Font.MONOSPACED, Font.BOLD, size);
+        while (size > 5 && g.getFontMetrics(font).charWidth('M') * width > area.width - 4)
+            font = font.deriveFont((float)--size);
+        g.setFont(font);
         int advance = g.getFontMetrics().charWidth('M');
+        int x = area.x + (area.width - width * advance) / 2;
+        int y = area.y + (area.height - size * art.length) / 2 + size - 2;
         for (String line : art) {
             for (int i = 0; i < line.length(); i++) {
                 char c = line.charAt(i);
